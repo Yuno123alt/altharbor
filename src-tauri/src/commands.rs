@@ -2105,7 +2105,7 @@ pub(crate) async fn close_owned_instance(s: &App, id: &str, force: bool) -> Resu
     s.tracker.end_relaunch(&id);
     // Its process already gone: the next poll ends the entry.
     let Some(target) = s.tracker.mark_closing(&id) else { return Ok(()) };
-    let r = close_all(vec![target], force, grace(&s)).await?.pop().unwrap_or(Ok(()));
+    let r = close_all(vec![target], force, grace(s)).await?.pop().unwrap_or(Ok(()));
     if r.is_err() {
         s.tracker.clear_closing(&id);
     }
