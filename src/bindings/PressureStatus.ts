@@ -3,4 +3,16 @@ import type { CapacityAdvice } from "./CapacityAdvice";
 import type { PressurePolicy } from "./PressurePolicy";
 import type { PressureSample } from "./PressureSample";
 
-export type PressureStatus = { latest: PressureSample | null, gate: string | null, policy: PressurePolicy, advice: CapacityAdvice | null, history: Array<PressureSample>, };
+export type PressureStatus = { latest: PressureSample | null, 
+/**
+ * Why launches wait now; None: they don't.
+ */
+gate: string | null, policy: PressurePolicy, 
+/**
+ * None until a client runs (nothing measured yet).
+ */
+advice: CapacityAdvice | null, 
+/**
+ * Oldest first, at most `HISTORY`.
+ */
+history: Array<PressureSample>, };

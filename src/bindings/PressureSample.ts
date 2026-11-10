@@ -3,4 +3,11 @@ import type { ClientsUsage } from "./ClientsUsage";
 import type { ManagerUsage } from "./ManagerUsage";
 import type { SystemReading } from "./SystemReading";
 
-export type PressureSample = { atMs: number, system: SystemReading, manager: ManagerUsage, clients: ClientsUsage, loopLagMs: number, gated: boolean, };
+/**
+ * One point of the bounded history.
+ */
+export type PressureSample = { atMs: number, system: SystemReading, manager: ManagerUsage, clients: ClientsUsage, 
+/**
+ * How late this tick ran, a responsiveness signal for the manager's runtime.
+ */
+loopLagMs: number, gated: boolean, };

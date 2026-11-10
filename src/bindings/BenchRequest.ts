@@ -2,4 +2,16 @@
 import type { LaunchTarget } from "./LaunchTarget";
 import type { SameServer } from "./SameServer";
 
-export type BenchRequest = { accountIds: Array<number>, target: LaunchTarget, sameServer: SameServer, stages: Array<number>, delayMs: number, settleS: number, measureS: number, soakMin: number, authorized: boolean, };
+export type BenchRequest = { 
+/**
+ * Launch order; stage n uses the first n.
+ */
+accountIds: Array<number>, target: LaunchTarget, sameServer: SameServer, 
+/**
+ * Empty: `DEFAULT_STAGES` up to the number of accounts.
+ */
+stages: Array<number>, delayMs: number, settleS: number, measureS: number, soakMin: number, 
+/**
+ * The user's explicit go-ahead to launch real clients on these accounts.
+ */
+authorized: boolean, };

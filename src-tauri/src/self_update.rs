@@ -336,7 +336,7 @@ pub fn status(s: &App) -> AppUpdate {
     AppUpdate { current: CURRENT.into(), available: lock(&s.self_update.available).clone() }
 }
 
-/// Off: this fork has no release channel (upstream AltHarbor builds must not replace it).
+/// Off: this fork has no release channel (upstream RoALT builds must not replace it).
 const CHANNEL_ENABLED: bool = false;
 
 /// Asks GitHub now.
@@ -600,7 +600,7 @@ mod tests {
     /// signs `RoALT-Setup-0.6.0.exe\n` + DATA.
     const TEST_KEY: &str = "1bb1dec977d50faa29ab7620751690b318bd88e35f0b2d851d74f6440b34eacdc64b254b1782dede62cfc67f513e25d2f426e29e26e95c23a50d09d981be94e7";
     const MESSAGE: &[u8] = b"RoALT-Setup-0.6.0.exe\nRoALT self-update test vector";
-    const DATA: &[u8] = b"AltHarbor self-update test vector";
+    const DATA: &[u8] = b"RoALT self-update test vector";
     const SIGNATURE: &str = "LB7tyBAyRL8yzNJpASkt8mSei6PK6hRkdGh0YjzcF9UDsTqFmE2x7R9ejg5theR7L4bEFxa8O45e62NRjaySWg==";
 
     fn test_key() -> [u8; 64] {
