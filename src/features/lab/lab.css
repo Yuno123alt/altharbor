@@ -1,0 +1,24 @@
+/* AltHarbor Lab: static layout only, no animation. */
+.lab { display: grid; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; overflow-y: auto; height: 100%; box-sizing: border-box; }
+.lab-card { padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.lab-card h2 { font-size: 1.05rem; margin: 0; }
+.lab-card h3 { font-size: 0.95rem; margin: 6px 0 0; }
+.lab-muted { color: var(--color-fg-3); font-size: 0.85rem; }
+.lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 16px; margin: 0; }
+.lab-grid dt { color: var(--color-fg-3); font-size: 0.8rem; }
+.lab-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+.lab-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.lab-table caption { text-align: start; color: var(--color-fg-3); padding-bottom: 4px; }
+.lab-table th, .lab-table td { text-align: start; padding: 4px 8px; border-bottom: 1px solid var(--color-line); }
+.lab-scroll { overflow-x: auto; }
+.lab-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.lab-num { display: grid; gap: 2px; font-size: 0.8rem; color: var(--color-fg-2); }
+.lab-num input { width: 9rem; }
+.lab-wide input { width: min(28rem, 80vw); }
+.lab-num small { color: var(--color-fg-3); }
+.lab-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-picked { outline: 2px solid var(--color-accent-text); }
+.lab-check { display: flex; gap: 6px; align-items: center; font-size: 0.9rem; }
+.lab-accounts { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 1px solid var(--color-line); border-radius: 8px; padding: 8px 12px; max-height: 180px; overflow-y: auto; }
+.lab-confirm { padding: 12px; display: grid; gap: 8px; }

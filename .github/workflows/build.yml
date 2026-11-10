@@ -1,0 +1,127 @@
+# AltHarbor: check, test and build on a GitHub-hosted Windows runner.
+#
+# Manual only: it runs when someone presses "Run workflow" (or `gh workflow run build.yml`).
+# Nothing runs on push or pull request. It uses no secrets, publishes nothing (no release, no
+# winget, no signing) and has read-only repository access. The only output is a workflow
+# artifact holding the unsigned exe, its SHA-256, licence/notice files and build info (no
+# logs, databases, cookies or account data: the runner never has any).
+#
+# Toolchain, as the project requires it:
+# - Rust: src-tauri/Cargo.toml says rust-version = 1.95, edition 2024. Pinned here to the
+#   toolchain the source was written against (1.99.1); `cargo +1.95` would be the MSRV check.
+# - Node 24, `npm ci` from package-lock.json; `cargo --locked` from src-tauri/Cargo.lock.
+# - MSVC and the Windows SDK come with the windows runner image.
+name: Build AltHarbor (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      clippy:
+        description: "Run cargo clippy -D warnings (after the exe is uploaded)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: "1.99.1"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal --component clippy
+          rustup default $env:RUST_TOOLCHAIN
+          rustc --version
+          cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: npm ci (package-lock.json)
+        run: npm ci
+
+      # tsc, the translation check and the Vite build (which also gives
+      # tauri::generate_context! its ../dist).
+      - name: Frontend build
+        run: npm run build
+
+      - name: cargo check
+        working-directory: src-tauri
+        run: cargo check --all-targets --locked
+
+      # Also regenerates src/bindings (ts-rs, TS_RS_EXPORT_DIR in .cargo/config.toml).
+      - name: cargo test
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      # The TS bindings in this repo were written by hand while cargo couldn't run. Show (don't
+      # fail on) any difference from what ts-rs generated, and keep the generated set.
+      - name: Bindings drift
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          git status --porcelain -- src/bindings
+          git diff --stat -- src/bindings
+          if (git status --porcelain -- src/bindings) { echo "::warning::src/bindings differs from ts-rs output; see the generated-bindings artifact" }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: generated-bindings
+          path: src/bindings/
+          retention-days: 7
+
+      - name: Build exe (no installer, unsigned)
+        run: npm run tauri build -- --no-bundle -- --locked
+
+      - name: Collect exe
+        shell: pwsh
+        run: |
+          $exe = "src-tauri\target\release\altharbor.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $exe out\
+          Copy-Item LICENSE, NOTICE.md, ALTHARBOR.md, BUILD.md out\
+          $hash = (Get-FileHash out\altharbor.exe -Algorithm SHA256).Hash
+          "$hash  altharbor.exe" | Out-File out\SHA256SUMS.txt -Encoding ascii
+          @(
+            "commit: $env:GITHUB_SHA"
+            "run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            "rustc: $(rustc --version)"
+            "node: $(node --version)"
+            "unsigned: yes. Smart App Control acceptance and live Roblox behaviour are NOT verified by this build."
+          ) | Out-File out\BUILD-INFO.txt -Encoding utf8
+          Get-ChildItem out | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: altharbor-windows-x64-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: cargo clippy
+        if: ${{ inputs.clippy }}
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
