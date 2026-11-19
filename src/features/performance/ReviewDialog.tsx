@@ -11,6 +11,7 @@ import { friendly, toast } from "../../ui/Toast";
 import { setPreviewFps, storedFps, type PreviewFps } from "../dashboard/previewFps";
 import { isLive } from "../launch/Running";
 import { FACTS_SHOWN, KEYS, LABELS, ownCaps, PRESETS, same, type ProfileKey } from "./presets";
+import { capsToClear, needsRelaunch } from "./presetRules";
 
 const MODE_NAMES = { d3d11: "Direct3D 11", vulkan: "Vulkan", opengl: "OpenGL" } as const;
 const onOff = (on: boolean) => t(on ? "common.on" : "common.off");
@@ -74,14 +75,14 @@ export function ReviewDialog({ profile, settings, facts, onApplied, onClose }: {
   }, [profile]);
 
   const changes = profile
-    ? KEYS.filter((k) => profile[k] != null && !same(profile[k], s[k])).map((k) => ({ label: t(LABELS[k]), from: valueText(k, s[k]), to: valueText(k, profile[k]) }))
+    ? KEYS.filter((k) => profile[k] != null && !same(profile[k], s[k])).map((k) => ({ label: t(LABELS[k]), from: valueText(k, s[k]), to: valueText(k, profile[k]), launch: needsRelaunch(k) }))
     : [];
   const fps = profile?.previewFps as PreviewFps | undefined;
-  if (fps != null && fps !== base.fps) changes.push({ label: t("dashboard.previewFps"), from: t("dashboard.fps", { fps: base.fps }), to: t("dashboard.fps", { fps }) });
-  // A profile's FPS cap is what its clients get: an account's own looser one would win over it at launch.
-  const cap = profile?.fpsCap;
-  const clearing = typeof cap === "number" ? base.accounts.filter((a) => a.fpsCap && (cap === 0 || a.fpsCap > cap)) : [];
-  if (clearing.length) changes.push({ label: t("performance.accountCaps"), from: ownCaps(clearing), to: t("performance.capsCleared") });
+  if (fps != null && fps !== base.fps) changes.push({ label: t("dashboard.previewFps"), from: t("dashboard.fps", { fps: base.fps }), to: t("dashboard.fps", { fps }), launch: false });
+  // A profile's FPS cap is what its clients get: an alt's own looser one would win over it at launch.
+  // A Full quality account (the main) keeps its own.
+  const clearing = capsToClear(profile?.fpsCap, base.accounts);
+  if (clearing.length) changes.push({ label: t("performance.accountCaps"), from: ownCaps(clearing), to: t("performance.capsCleared"), launch: true });
   // Windows change now; what a client reads at its start waits for its next launch.
   const running = (useInstances().data ?? []).filter(isLive);
   // One still loading gets these when it reaches a game.
@@ -89,7 +90,7 @@ export function ReviewDialog({ profile, settings, facts, onApplied, onClose }: {
   // Only when this turns them on: a client since brought back stays so when nothing changes.
   const makeTiny = !!profile?.tinyOnLaunch && !s.tinyOnLaunch;
   const hide = !!profile?.minimizeOnLaunch && !s.minimizeOnLaunch;
-  if (reshape.length && (makeTiny || hide)) changes.push({ label: t("performance.runningClients"), from: "", to: t("performance.runningNow") });
+  if (reshape.length && (makeTiny || hide)) changes.push({ label: t("performance.runningClients"), from: "", to: t("performance.runningNow"), launch: false });
   // What its card had no room for.
   const notes = [...(PRESETS.find((p) => p.profile === profile)?.facts().slice(FACTS_SHOWN) ?? []), ...(facts ?? [])];
   const nextLaunch = (["fpsCap", "lowGraphics", "lighterRendering", "renderFlags"] as const).some((k) => profile?.[k] !== undefined && !same(profile[k], s[k]));
@@ -137,9 +138,13 @@ export function ReviewDialog({ profile, settings, facts, onApplied, onClose }: {
                       {c.to}
                     </span>
                   </span>
+                  <span className="perf-diff-when">{t(c.launch ? "performance.whenLaunch" : "performance.whenNow")}</span>
                 </li>
               ))}
             </ul>
+          )}
+          {nextLaunch && (
+            <p className="text-[13px] text-fg-2" data-rise>{t("performance.relaunchNote")}</p>
           )}
           {notes.length > 0 && (
             <ul className="flex flex-col gap-1 text-[13px] text-fg-2">

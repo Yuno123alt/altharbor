@@ -6,6 +6,9 @@ import { toastError } from "./ui/Toast";
 import { t } from "./i18n";
 
 export const qk = {
+  afk: ["afk"] as const,
+  keepAwake: ["keepAwake"] as const,
+  signup: ["signup"] as const,
   vault: ["vault"],
   settings: ["settings"],
   accounts: ["accounts"],
@@ -35,6 +38,7 @@ export const qk = {
   privateServers: ["privateServers"],
   client: ["client"],
   appUpdate: ["appUpdate"],
+  updateState: ["updateState"],
   dataDir: ["dataDir"],
   shutdown: ["shutdown"],
   background: ["background"],
@@ -103,6 +107,16 @@ export const useOnline = (enabled: boolean) =>
 
 /** The Roblox client and its versions; roblox://client replaces it. */
 export const useRobloxClient = () => useQuery({ queryKey: qk.client, queryFn: api.robloxClient });
+
+/** AFK's state; afk://status replaces it. A slow poll only while the window is visible, in case an
+ * event was missed: the backend schedules, the page only shows it. */
+export const useAfk = () => useQuery({ queryKey: qk.afk, queryFn: api.afkStatus, refetchInterval: 15_000, refetchIntervalInBackground: false });
+
+/** The signup assistant as the backend has it (memory only); signup://status replaces it. */
+export const useSignup = () => useQuery({ queryKey: qk.signup, queryFn: api.signupStatus });
+
+/** Keep PC awake as the backend has it; keep-awake://status replaces it. */
+export const useKeepAwake = () => useQuery({ queryKey: qk.keepAwake, queryFn: api.keepAwakeStatus });
 
 /** The running or last batch; bulk://progress replaces it, null once dismissed. */
 // A dismissed batch stays hidden when the query is fetched again (bulk_current keeps the last).

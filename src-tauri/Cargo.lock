@@ -71,12 +71,13 @@ dependencies = [
 
 [[package]]
 name = "altharbor"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "aes-gcm",
  "argon2",
  "getrandom 0.4.3",
  "log",
+ "regex",
  "reqwest",
  "rusqlite",
  "rusqlite_migration",

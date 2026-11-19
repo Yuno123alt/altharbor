@@ -22,7 +22,7 @@
   }
   .perf-presets {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
     gap: 16px;
   }
   .preset {
@@ -213,6 +213,13 @@
     display: inline-flex;
     align-items: baseline;
     gap: 6px;
+  }
+  /* When the change reaches clients: now, or at their next launch. */
+  .perf-diff-when {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--fg-3);
+    text-align: end;
   }
   .perf-diff-arrow {
     flex: none;

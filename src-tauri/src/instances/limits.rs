@@ -16,8 +16,6 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// The app is exiting and took its limits off: the tracker loop must not put them back.
-static RELEASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::{
@@ -149,11 +147,13 @@ pub struct Limiter {
     applied: Mutex<HashMap<String, Applied>>,
     free: Mutex<(Vec<String>, Option<u32>)>,
     follows: Mutex<Vec<TrimFollow>>,
+    /// `release_all` ran (AltHarbor is exiting): nothing is limited any more.
+    released: std::sync::atomic::AtomicBool,
 }
 
 impl Limiter {
     pub fn new() -> Limiter {
-        Limiter { applied: Mutex::new(HashMap::new()), free: Mutex::new((Vec::new(), None)), follows: Mutex::new(Vec::new()) }
+        Limiter { applied: Mutex::new(HashMap::new()), free: Mutex::new((Vec::new(), None)), follows: Mutex::new(Vec::new()), released: std::sync::atomic::AtomicBool::new(false) }
     }
 
     /// Trims the client and logs its memory now and at `TRIM_FOLLOW_SECS` after. The Memory column
@@ -203,6 +203,11 @@ impl Limiter {
     /// (a cap under RDS, say) doesn't cost the others; the first error is returned.
     pub fn apply(&self, id: &str, pid: u32, t0: u64, limits: Limits) -> Result<()> {
         let mut map = self.applied.lock().unwrap_or_else(|e| e.into_inner());
+        // Under the lock `release_all` empties the map with: a poll or a limits change racing the
+        // exit can't put back what it took off.
+        if self.released.load(std::sync::atomic::Ordering::SeqCst) {
+            return Ok(());
+        }
         let a = map.entry(id.to_owned()).or_insert_with(|| Applied::new(pid, t0));
         if (a.pid, a.t0) != (pid, t0) {
             *a = Applied::new(pid, t0);
@@ -316,9 +321,16 @@ impl Limiter {
     /// restarted AltHarbor, which assumes nothing is set, starts from the client's own state.
     // ponytail: a AltHarbor killed outright or aborted by a panic can't: see `reset_followed`.
     pub fn release_all(&self) {
-        RELEASED.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.released.store(true, std::sync::atomic::Ordering::SeqCst);
         let applied = std::mem::take(&mut *self.applied.lock().unwrap_or_else(|e| e.into_inner()));
         for (id, a) in applied {
+            Self::release(&id, &a);
+        }
+    }
+
+    /// Takes back what was set on one client (harmless when its process is gone).
+    fn release(id: &str, a: &Applied) {
+        {
             let mut r = Ok(());
             if let Some(job) = a.job.as_ref().filter(|_| a.limits.cpu_cap.is_some()) {
                 r = r.and(set_cap(job, None).inspect_err(|e| log::debug!("instance {id}: CPU cap not taken off: {e}")));
@@ -339,10 +351,19 @@ impl Limiter {
     /// (only what changed, plus one trim that is due) and forgets instances no longer running.
     /// Limits that failed are not tried again on the same process until they change.
     pub fn sync(&self, clients: &[(String, u32, u64, Limits)]) {
-        if RELEASED.load(std::sync::atomic::Ordering::Relaxed) {
+        if self.released.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
-        self.applied.lock().unwrap_or_else(|e| e.into_inner()).retain(|id, _| clients.iter().any(|c| c.0 == *id));
+        // An instance no longer listed may still have its process: its limits come off with its
+        // entry, or nothing would know to take them off later.
+        let dropped: Vec<(String, Applied)> = {
+            let mut map = self.applied.lock().unwrap_or_else(|e| e.into_inner());
+            let gone: Vec<String> = map.keys().filter(|id| !clients.iter().any(|c| c.0 == **id)).cloned().collect();
+            gone.into_iter().filter_map(|id| map.remove(&id).map(|a| (id, a))).collect()
+        };
+        for (id, a) in &dropped {
+            Self::release(id, a);
+        }
         for (id, pid, t0, limits) in clients {
             let failed = {
                 let map = self.applied.lock().unwrap_or_else(|e| e.into_inner());
@@ -657,6 +678,33 @@ mod tests {
         l.release_all();
         assert_eq!(affinity(pid), system(), "every core again at exit");
         assert!(l.applied.lock().unwrap().is_empty());
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+
+    /// Audit 2026-11-16: (1) an entry dropped while its process still ran kept its limits on,
+    /// with nothing left that knew to take them off; (2) a poll or a limits change racing the
+    /// exit could put limits back after `release_all` had taken them off.
+    #[test]
+    fn audit_limits_come_off_when_an_entry_is_dropped_and_stay_off_after_release() {
+        let (mut child, pid, t0) = ping();
+        let l = Limiter::new();
+        let pinned = Limits { eco: true, affinity: Some(1), ..Limits::default() };
+        l.apply("i", pid, t0, pinned).unwrap();
+        assert_eq!(affinity(pid), 1, "positive control: the limit was on");
+        l.sync(&[]);
+        assert_eq!(affinity(pid), system(), "no longer listed, still running: every core again");
+        l.apply("i", pid, t0, pinned).unwrap();
+        l.release_all();
+        assert_eq!(affinity(pid), system());
+        l.apply("i", pid, t0, pinned).unwrap();
+        assert_eq!(affinity(pid), system(), "nothing is put back once AltHarbor is exiting");
+        assert!(l.applied.lock().unwrap().is_empty());
+        // Another limiter (another test) is not silenced by this one's exit.
+        let other = Limiter::new();
+        other.apply("i", pid, t0, pinned).unwrap();
+        assert_eq!(affinity(pid), 1);
+        other.release_all();
         child.kill().unwrap();
         child.wait().unwrap();
     }

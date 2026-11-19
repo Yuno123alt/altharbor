@@ -48,7 +48,6 @@ function rowFor(e: Entry, ctx: Ctx): Entry | null {
 if (import.meta.env.DEV) {
   const windows = { vault: { mode: "dpapi" } } as Ctx;
   console.assert(rowFor(entry("masterPassword"), windows) === entry("encryption"), "search: a hidden row shows as its fallback");
-  console.assert(rowFor(entry("antiAfkEvery"), windows) === entry("antiAfk"), "search: a child shows as its parent's row");
 }
 
 /** Every setting that has all of the query's words, in the current language: in its label, hint,

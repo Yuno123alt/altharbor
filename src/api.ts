@@ -63,9 +63,13 @@ import type { PressurePolicy } from "./bindings/PressurePolicy";
 import type { PressureStatus } from "./bindings/PressureStatus";
 import type { SignupIdentity } from "./bindings/SignupIdentity";
 import type { SignupCommit } from "./bindings/SignupCommit";
+import type { SignupStatus } from "./bindings/SignupStatus";
+import type { Birthday } from "./bindings/Birthday";
+import type { NameCheck } from "./bindings/NameCheck";
+import type { FillReport } from "./bindings/FillReport";
 import type { BenchRequest } from "./bindings/BenchRequest";
 import type { BenchReport } from "./bindings/BenchReport";
-export type { PressurePolicy, PressureStatus, SignupIdentity, SignupCommit, BenchRequest, BenchReport };
+export type { PressurePolicy, PressureStatus, SignupIdentity, SignupCommit, SignupStatus, Birthday, NameCheck, FillReport, BenchRequest, BenchReport };
 export type { StageResult } from "./bindings/StageResult";
 export type { ProcessGroup } from "./bindings/ProcessGroup";
 
@@ -117,6 +121,14 @@ export type { RobloxBadge } from "./bindings/RobloxBadge";
 import type { PlayerStats } from "./bindings/PlayerStats";
 import type { PlayerValue } from "./bindings/PlayerValue";
 export type { PlayerStats, PlayerValue };
+import type { AfkStatus } from "./bindings/AfkStatus";
+import type { AfkAccount } from "./bindings/AfkAccount";
+import type { AfkAction } from "./bindings/AfkAction";
+import type { AfkState } from "./bindings/AfkState";
+export type { AfkStatus, AfkAccount, AfkAction, AfkState };
+import type { KeepAwakeStatus } from "./bindings/KeepAwakeStatus";
+import type { KeepAwakeState } from "./bindings/KeepAwakeState";
+export type { KeepAwakeStatus, KeepAwakeState };
 import type { PageCard } from "./bindings/PageCard";
 
 /** What instance_show does with a client's window (window::Show). */
@@ -128,7 +140,7 @@ export function asError(e: unknown): ErrorPayload {
   return { kind: "internal", message: String(e) };
 }
 
-/** A line into roalt.log (the Debug tab), target "ui". Never throws. */
+/** A line into altharbor.log (the Debug tab), target "ui". Never throws. */
 export function debugLog(level: "error" | "warn" | "info" | "debug", message: string) {
   rawInvoke("debug_log", { level, message }).catch(() => {});
 }
@@ -235,6 +247,13 @@ export const api = {
   instanceTrim: (id: string) => invoke<[number, number]>("instance_trim", { id }),
   /** Opts one running client in or out of anti-AFK. */
   instanceSetAntiAfk: (id: string, enabled: boolean) => invoke<void>("instance_set_anti_afk", { id, enabled }),
+  /** AFK this session (`instances::afk`): the backend schedules and sends; afk://status carries changes. */
+  afkStatus: () => invoke<AfkStatus>("afk_status"),
+  /** Keep PC awake (`instances::awake`): whether the request is in place; keep-awake://status carries changes. */
+  keepAwakeStatus: () => invoke<KeepAwakeStatus>("keep_awake_status"),
+  afkStart: () => invoke<AfkStatus>("afk_start"),
+  afkStop: () => invoke<AfkStatus>("afk_stop"),
+  afkSetAccount: (accountId: number, on: boolean) => invoke<AfkStatus>("afk_set_account", { accountId, on }),
   /** The client's preview at most maxW wide: always a 24-byte header, then RGBA unless its picture number is `known` or it has no picture (`window::Preview::to_bytes`). */
   instanceThumbnail: (id: string, maxW: number, known: number) => invoke<ArrayBuffer>("instance_thumbnail", { id, maxW, known }),
   /** Brings the client's window to the front, minimizes or restores it. */
@@ -333,10 +352,19 @@ export const api = {
   accountRevealPassword: (id: number, password?: string) => invoke<string>("account_reveal_password", { id, password }),
   accountCopyPassword: (id: number, password?: string) => invoke<void>("account_copy_password", { id, password }),
   signupSuggest: (base: string) => invoke<string[]>("signup_suggest", { base }),
-  signupStart: (username: string) => invoke<SignupIdentity>("signup_start", { username }),
-  signupGeneratedPassword: (token: string) => invoke<string>("signup_generated_password", { token }),
+  /** The signup assistant (`signup.rs`): its state lives in the backend, in memory only; signup://status carries changes. */
+  signupStatus: () => invoke<SignupStatus>("signup_status"),
+  signupDraft: (username: string, birthday: Birthday | null) => invoke<SignupStatus>("signup_draft", { username, birthday }),
+  signupNewPassword: () => invoke<SignupStatus>("signup_new_password"),
+  /** On request only (Show); never kept by the page beyond that. */
+  signupPassword: () => invoke<string>("signup_password"),
+  signupCheckName: (username: string) => invoke<NameCheck>("signup_check_name", { username }),
+  signupStart: () => invoke<SignupStatus>("signup_start"),
+  signupShowWindow: () => invoke<void>("signup_show_window"),
+  /** Counts of Roblox's signup fields the page has filled; null when it can't tell. Never values. */
+  signupFillReport: () => invoke<FillReport | null>("signup_fill_report"),
   signupCommit: (commit: SignupCommit) => invoke<AccountSummary>("signup_commit", { commit }),
-  signupCancel: () => invoke<void>("signup_cancel"),
+  signupCancel: (keepDraft: boolean) => invoke<SignupStatus>("signup_cancel", { keepDraft }),
   benchStart: (req: BenchRequest) => invoke<BenchReport>("bench_start", { req }),
   benchStatus: () => invoke<BenchReport | null>("bench_status"),
   benchCancel: () => invoke<void>("bench_cancel"),
@@ -352,17 +380,28 @@ export const api = {
   news: () => invoke<News>("news"),
   onlinePing: () => invoke<Online | null>("online_ping"),
   selfUpdateStatus: () => invoke<AppUpdate>("self_update_status"),
-  /** Asks GitHub for a newer AltHarbor now. */
+  /** Asks AltHarbor's private release channel for a newer, signed version now. */
   selfUpdateCheck: () => invoke<AppUpdate>("self_update_check"),
-  /** Downloads the newer AltHarbor, checks its signature, runs its installer and quits (the installer starts AltHarbor again). */
+  /** Install and restart: refused while Roblox clients run; the old version supervises the switch and AltHarbor quits. */
   selfUpdateInstall: () => invoke<void>("self_update_install"),
+  /** Where the update stands (also sent as `app://update-state`). */
+  selfUpdateState: () => invoke<UpdateState>("self_update_state"),
+  /** Downloads the release the last check found, in the background. */
+  selfUpdateDownload: () => invoke<void>("self_update_download"),
+  selfUpdateCancel: () => invoke<void>("self_update_cancel"),
+  /** Stores the release channel's read-only token on this PC (encrypted, apart from the vault). */
+  selfUpdateTokenSet: (token: string) => invoke<void>("self_update_token_set", { token }),
+  selfUpdateTokenClear: () => invoke<void>("self_update_token_clear"),
+  /** The UI has mounted: after an update, the health signal the update's watchdog waits for. */
+  updateUiMounted: () => invoke<void>("update_ui_mounted"),
   dataDirInfo: () => invoke<DataDir>("data_dir_info"),
   dataDirOpen: () => invoke<void>("data_dir_open"),
   /** Copies the database to `path` and restarts AltHarbor to use it (resolves only on failure). */
   dataDirMove: (path: string) => invoke<void>("data_dir_move", { path }),
   /** AltHarbor's own log folder (data folder\logs) in Explorer. */
   logsOpen: () => invoke<void>("logs_open"),
-  /** The last lines of roalt.log, oldest first. */
+  /** The last lines of altharbor.log, oldest first. */
+  debugCopyText: (text: string) => invoke<string>("debug_copy_text", { text }),
   debugTail: (lines: number) => invoke<string[]>("debug_tail", { lines }),
   backgroundSet: (path: string) => invoke<void>("background_set", { path }),
   backgroundClear: () => invoke<void>("background_clear"),
@@ -384,6 +423,17 @@ export const api = {
   settingsSet: (patch: SettingsPatch) => invoke<Settings>("settings_set", { patch }),
 };
 
+/** Release notes as the signed manifest carries them (`update::manifest::Notes`). */
+export type UpdateNotes = { added: string[]; improved: string[]; fixed: string[]; removed: string[] };
+/** `self_update::UpdateState`, tagged by `state`. */
+export type UpdateState =
+  | { state: "notConfigured" | "noToken" | "idle" | "checking" | "upToDate" }
+  | { state: "available"; version: string; notes: UpdateNotes; size: number }
+  | { state: "downloading"; version: string; done: number; total: number }
+  | { state: "ready"; version: string; notes: UpdateNotes; robloxClients: number }
+  | { state: "installing"; version: string }
+  | { state: "failed"; why: string };
+
 export const events = {
   onAccountsChanged: (f: () => void): Promise<UnlistenFn> => listen("accounts://changed", f),
   onVaultLocked: (f: () => void): Promise<UnlistenFn> => listen("vault://locked", f),
@@ -391,10 +441,14 @@ export const events = {
   onNotice: (f: (n: Notice) => void): Promise<UnlistenFn> => listen<Notice>("app://notice", (e) => f(e.payload)),
   onLog: (f: (r: LogRecord) => void): Promise<UnlistenFn> => listen<LogRecord>("log://log", (e) => f(e.payload)),
   onBulkProgress: (f: (p: BulkProgress) => void): Promise<UnlistenFn> => listen<BulkProgress>("bulk://progress", (e) => f(e.payload)),
+  onAfkStatus: (f: (s: AfkStatus) => void): Promise<UnlistenFn> => listen<AfkStatus>("afk://status", (e) => f(e.payload)),
+  onSignupStatus: (f: (s: SignupStatus) => void): Promise<UnlistenFn> => listen<SignupStatus>("signup://status", (e) => f(e.payload)),
+  onKeepAwakeStatus: (f: (s: KeepAwakeStatus) => void): Promise<UnlistenFn> => listen<KeepAwakeStatus>("keep-awake://status", (e) => f(e.payload)),
   /** The client or its versions changed (version check at start and every 30 min, an install). */
   onRobloxClient: (f: (c: RobloxClient) => void): Promise<UnlistenFn> => listen<RobloxClient>("roblox://client", (e) => f(e.payload)),
   /** A newer AltHarbor is out (checked 10 s after start and every 6 h). */
   onAppUpdate: (f: (u: AppUpdate) => void): Promise<UnlistenFn> => listen<AppUpdate>("app://update", (e) => f(e.payload)),
+  onUpdateState: (f: (u: UpdateState) => void): Promise<UnlistenFn> => listen<UpdateState>("app://update-state", (e) => f(e.payload)),
   onRobloxInstall: (f: (p: InstallProgress) => void): Promise<UnlistenFn> => listen<InstallProgress>("roblox://install", (e) => f(e.payload)),
   /** Joined or left a Public network (checked every 10 s). */
   onNetwork: (f: (n: NetworkStatus) => void): Promise<UnlistenFn> => listen<NetworkStatus>("app://network", (e) => f(e.payload)),

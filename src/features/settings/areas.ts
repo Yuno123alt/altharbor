@@ -15,7 +15,7 @@ export const AREAS: readonly AreaDef[] = [
     icon: "rocket",
     groups: [
       { ids: ["multi", "protectLogin", "launchDelay", "launchArgs", "protectMain"] },
-      { label: "settings.group.recovery", ids: ["autoRejoin", "autoRestart", "breaker", "antiAfk"] },
+      { label: "settings.group.recovery", ids: ["autoRejoin", "autoRestart", "breaker", "antiAfk", "keepAwake"] },
       { label: "settings.group.stopping", ids: ["panic", "closeGrace", "shutdown"] },
       { label: "settings.client", ids: ["client", "autoUpdate"] },
     ],
@@ -25,7 +25,7 @@ export const AREAS: readonly AreaDef[] = [
     label: "settings.section.appearance",
     icon: "palette",
     groups: [
-      { ids: ["theme", "accent", "background", "density", "tabLayout", "language", "sounds", "motion"] },
+      { ids: ["style", "theme", "accent", "background", "density", "tabLayout", "language", "sounds", "motion"] },
       { label: "settings.group.window", ids: ["closeToTray", "skipSplash"] },
     ],
   },
@@ -36,6 +36,6 @@ export const AREAS: readonly AreaDef[] = [
     groups: [{ ids: ["encryption", "masterPassword", "recoveryCode", "autoLock", "clipboard", "lockPurchases", "publicNetworks"] }],
   },
   { id: "data", label: "settings.section.data", icon: "database", groups: [{ ids: ["dataFolder", "backup", "cache", "cleanLogs", "browserData"] }] },
-  { id: "about", label: "settings.section.about", icon: "info", groups: [{ ids: ["selfUpdate", "onlineCount", "rolimons", "version", "support"] }] },
+  { id: "about", label: "settings.section.about", icon: "info", groups: [{ ids: ["selfUpdate", "onlineCount", "rolimons", "version", "whatsNew", "support"] }] },
   { id: "shortcuts", label: "settings.section.shortcuts", icon: "keyboard", groups: [{ ids: SHORTCUTS.map((s) => `key.${s.id}`) }] },
 ];

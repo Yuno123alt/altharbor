@@ -1,7 +1,7 @@
 import { useState } from "react";
 import "./dashboard.css";
 import { api, type Instance, type Limits } from "../../api";
-import { useInstances, useSettings } from "../../data";
+import { useAfk, useInstances, useSettings } from "../../data";
 import { t } from "../../i18n";
 import { Disclosure } from "../../ui/Bits";
 import { NumberField, Segmented, Switch } from "../../ui/controls";
@@ -32,7 +32,7 @@ export function LimitsDialog({ instanceId, name, onClose }: { instanceId: string
 
 function LimitsBody({ inst }: { inst: Instance }) {
   const set = (patch: Partial<Limits>) => api.instanceSetLimits(inst.id, { ...inst.limits, ...patch }).catch(toastError);
-  const afk = useSettings().data?.antiAfk;
+  const afkOn = useAfk().data?.running ?? false;
   const [trimming, setTrimming] = useState(false);
   const s = useSettings().data;
   const [winW, setWinW] = useState(s?.microWidth ?? 320);
@@ -115,7 +115,7 @@ function LimitsBody({ inst }: { inst: Instance }) {
         <span className="flex flex-col">
           <span>{t("launch.limits.antiAfk")}</span>
           <span className="text-xs text-fg-3">
-            {!afk?.enabled ? t("launch.limits.afkOff") : inst.afkAt !== null ? t("launch.limits.lastKey", { ago: uptime(inst.afkAt, Date.now()) }) : t("launch.limits.noKey")}
+            {!afkOn ? t("launch.limits.afkOff") : inst.afkAt !== null ? t("launch.limits.lastKey", { ago: uptime(inst.afkAt, Date.now()) }) : t("launch.limits.noKey")}
           </span>
         </span>
         <Switch label={t("launch.limits.antiAfkClient")} checked={inst.antiAfk} onChange={(on) => api.instanceSetAntiAfk(inst.id, on).catch(toastError)} />

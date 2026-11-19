@@ -6,6 +6,7 @@ import type { DiscordEvents } from "./DiscordEvents";
 import type { FlagScope } from "./FlagScope";
 import type { MemThrottle } from "./MemThrottle";
 import type { RenderFlags } from "./RenderFlags";
+import type { Style } from "./Style";
 import type { TabLayout } from "./TabLayout";
 import type { Theme } from "./Theme";
 import type { WindowLayout } from "./WindowLayout";
@@ -14,7 +15,11 @@ import type { WindowLayout } from "./WindowLayout";
  * App settings, stored as one JSON value. New fields need `#[serde(default)]` semantics,
  * which the struct-level default gives.
  */
-export type Settings = { theme: Theme, tabLayout: TabLayout, 
+export type Settings = { theme: Theme, style: Style, 
+/**
+ * Christmas's garland, holly and winter details; off keeps only its colours.
+ */
+decorations: boolean, tabLayout: TabLayout, 
 /**
  * `#rrggbb`, or "" for the theme's own lime.
  */
@@ -86,6 +91,10 @@ protectMain: boolean,
  * Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
  */
 muteOnLaunch: boolean, 
+/**
+ * Hold off automatic idle sleep while AltHarbor tracks a running client (`instances::awake`).
+ */
+keepAwake: boolean, 
 /**
  * Launched clients go into this layout on AltHarbor's monitor; not Off: it replaces `tiny_on_launch`.
  */

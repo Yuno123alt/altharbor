@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import type { Profile } from "../../api";
 import type { Limits } from "../../bindings/Limits";
 import { useAccounts, useSetSettings, useSettings } from "../../data";
-import { fmtNum, t, type Key } from "../../i18n";
+import { fmtList, fmtNum, t, type Key } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { NumberField, Segmented, Switch } from "../../ui/controls";
 import { Icon } from "../../ui/Icon";
@@ -20,7 +20,10 @@ import { PERFORMANCE_ENTRIES } from "./entries";
 import { benchApplied, ForThisPc } from "./ForThisPc";
 import { FpsRow } from "./FpsControl";
 import { FlagsDialog } from "./FlagsDialog";
+import { jumpTo } from "../settings/jumpTo";
+import { accountName } from "../accounts/shared";
 import { FACTS_SHOWN, isApplied, named, ownCaps, PRESETS, type Preset } from "./presets";
+import { altsWithOwnCap } from "./presetRules";
 import { ReviewDialog } from "./ReviewDialog";
 import { ShareRow } from "./ShareRow";
 
@@ -175,6 +178,7 @@ function PresetCard({ preset: p, active, onPick }: { preset: Preset; active: boo
         </span>
       </span>
       <span className="text-fg-2">{t(p.tag)}</span>
+      {p.candidate && <StatusPill tone="neutral" shape="ring" label={t("performance.candidate")} />}
       <span className="perf-preset-facts">
         {facts.slice(0, FACTS_SHOWN).map((f) => (
           <span key={f}>{f}</span>
@@ -186,6 +190,36 @@ function PresetCard({ preset: p, active, onPick }: { preset: Preset; active: boo
             <span className="sr-only">{facts.slice(FACTS_SHOWN).join(". ")}</span>
           </>
         )}
+      </span>
+    </button>
+  );
+}
+
+/** The main account's card: not a profile, since Full quality is set per account. It says what those
+ * accounts get, an FPS cap of their own included, and leads to where it is set. */
+function MainCard() {
+  const ref = useRef<HTMLButtonElement>(null);
+  useJumpTarget("mainAccount", ref);
+  const mains = (useAccounts().data ?? []).filter((a) => a.fullQuality);
+  const capped = mains.filter((a) => a.fpsCap);
+  const facts = mains.length
+    ? [
+        t("performance.mainAccounts", { names: fmtList(mains.map(accountName)) }),
+        capped.length ? t("performance.mainFpsCaps", { list: ownCaps(capped) }) : t("performance.mainFpsOwn"),
+        t("performance.mainGraphics"),
+      ]
+    : [t("performance.mainNone"), t("performance.mainGraphics")];
+  return (
+    <button ref={ref} type="button" className="btn preset" onClick={() => jumpTo("acct.fullQuality")}>
+      <span className="perf-preset-head">
+        <span className="section-title">{t("performance.preset.mainAccount")}</span>
+      </span>
+      <span className="text-fg-2">{t("performance.tagMainAccount")}</span>
+      <span className="perf-preset-facts">
+        {facts.map((f) => (
+          <span key={f}>{f}</span>
+        ))}
+        <span className="text-accent-text">{t("performance.mainAction")}</span>
       </span>
     </button>
   );
@@ -209,7 +243,8 @@ export function PerformanceView() {
   // An account's own cap beats a preset's, so it isn't what those clients get.
   // A pick naming no setting would match any settings (isApplied skips what it leaves out).
   const candidates = [...PRESETS, ...(picked && named(picked) ? [{ label: "performance.bench.title" as Key, profile: picked }] : [])];
-  const active = ownCaps(useAccounts().data ?? []) ? undefined : candidates.find((p) => isApplied(p.profile, settings));
+  // A main (Full quality) account's own cap doesn't count: the presets are for the alts.
+  const active = altsWithOwnCap(useAccounts().data ?? []).length ? undefined : candidates.find((p) => isApplied(p.profile, settings));
   const using = active ? t("performance.using", { name: t(active.label) }) : t("performance.custom");
 
   return (
@@ -229,6 +264,7 @@ export function PerformanceView() {
 
         <div className="perf-top">
           <section ref={presets} aria-label={t("performance.presets")} className="perf-presets">
+            <MainCard />
             {PRESETS.map((p) => (
               <PresetCard key={p.id} preset={p} active={p === active} onPick={() => open(p.profile)} />
             ))}
@@ -245,7 +281,7 @@ export function PerformanceView() {
 
         <Renderers value={RENDERERS}>
           {GROUPS.map((g) => (
-            <SettingSection key={g.group} label={g.group} ids={g.ids} />
+            <SettingSection key={g.group} label={g.group} ids={g.ids} note={g.group === "performance.section.cpuMemory" ? t("performance.cpuAdvanced") : undefined} />
           ))}
         </Renderers>
         <ShareRow onProfile={(p) => open(p)} />

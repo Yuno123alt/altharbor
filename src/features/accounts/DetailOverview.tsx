@@ -1,3 +1,4 @@
+import { harborSkin } from "../../app/Harbor";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -70,16 +71,57 @@ export function StatusLine({ account: a, checking, onValidate }: { account: Acco
   );
 }
 
-/** The account at a glance: its sign-in and what to do about it, where it is, where it was, and how
- * it is organised. Roblox's own details fold away. */
-export function DetailOverview({ account: a, groups, checking, instance, onValidate, onLaunch, onRemove }: {
+/** The account's sign-in and what to do about it: Play, or the fix where Play can't run, or its
+ * running client. Above the tabs, so it is there whichever tab is open. */
+export function DetailAction({ account: a, checking, instance, onValidate, onLaunch }: {
   account: AccountSummary;
-  groups: Group[];
   checking: boolean;
   /** Its client, while one is on its way or in a game. */
   instance?: Instance;
   onValidate: () => void;
   onLaunch: () => void;
+}) {
+  return (
+    <div className="acc-action flex flex-col gap-3">
+      <StatusLine account={a} checking={checking} onValidate={a.status !== "unknown" ? onValidate : undefined} />
+      {instance ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 min-w-0 text-fg-2">
+            <span aria-hidden="true" className="status-mark" data-shape={STAGE_SHAPE[instance.state]} style={{ color: STATES[instance.state][1] }} />
+            <span className="truncate">
+              {t("play.already")} · {STATES[instance.state][0]}
+            </span>
+          </span>
+          <Button size="md" icon="monitor" onClick={() => api.instanceShow(instance.id, "focus").catch(toastError)}>
+            {t("home.show")}
+          </Button>
+        </div>
+      ) : a.status === "valid" ? (
+        // Secondary: the header pill holds the screen's one primary. Harbor's approved design makes
+        // the account's own launch cobalt too.
+        <Button icon="play" block variant={harborSkin() ? "primary" : "secondary"} onClick={onLaunch}>
+          {t("common.playEllipsis")}
+        </Button>
+      ) : a.status === "unknown" ? (
+        <Button icon="refresh" block busy={checking} onClick={onValidate}>
+          {t("accounts.menu.validate")}
+        </Button>
+      ) : (
+        <Button icon="signin" block onClick={() => browseAs(a.id, "login")}>
+          {t("accounts.detail.signInAgain")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The account at a glance: where it is, where it was, and how it is organised. Roblox's own details
+ * fold away. */
+export function DetailOverview({ account: a, groups, instance, onRemove }: {
+  account: AccountSummary;
+  groups: Group[];
+  /** Its client, while one is on its way or in a game. */
+  instance?: Instance;
   onRemove: () => void;
 }) {
   const info = useAccountInfo(a.id);
@@ -96,36 +138,6 @@ export function DetailOverview({ account: a, groups, checking, instance, onValid
 
   return (
     <>
-      <Section>
-        <StatusLine account={a} checking={checking} onValidate={a.status !== "unknown" ? onValidate : undefined} />
-        {instance ? (
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 min-w-0 text-fg-2">
-              <span aria-hidden="true" className="status-mark" data-shape={STAGE_SHAPE[instance.state]} style={{ color: STATES[instance.state][1] }} />
-              <span className="truncate">
-                {t("play.already")} · {STATES[instance.state][0]}
-              </span>
-            </span>
-            <Button size="md" icon="monitor" onClick={() => api.instanceShow(instance.id, "focus").catch(toastError)}>
-              {t("home.show")}
-            </Button>
-          </div>
-        ) : a.status === "valid" ? (
-          // Secondary: the header pill holds the screen's one primary.
-          <Button icon="play" block onClick={onLaunch}>
-            {t("common.playEllipsis")}
-          </Button>
-        ) : a.status === "unknown" ? (
-          <Button icon="refresh" block busy={checking} onClick={onValidate}>
-            {t("accounts.menu.validate")}
-          </Button>
-        ) : (
-          <Button icon="signin" block onClick={() => browseAs(a.id, "login")}>
-            {t("accounts.detail.signInAgain")}
-          </Button>
-        )}
-      </Section>
-
       <Section label={t("accounts.detail.presence")}>
         {d ? <PresenceBlock p={d.presence} /> : infoError || <Skeleton width={160} height={18} />}
       </Section>

@@ -56,8 +56,14 @@ export function useModal(open: boolean, onClose: () => void, opened: (d: HTMLDia
  * Esc and a click on the backdrop call onClose. Focus goes to [data-autofocus] or the first text
  * field, else to the close button: a checkbox isn't a place to start (Space would change it).
  */
-export function Dialog({ open, onClose, title, width = 440, describedBy, children }: {
+export function Dialog({ open, onClose, title, kicker, className = "", width = 440, describedBy, secret = false, children }: {
   open: boolean;
+  /** What it shows must not outlive `open` (a recovery code when the vault locks): its content goes
+   * the moment it closes, and only the empty shell fades out. */
+  secret?: boolean;
+  /** A small line above the title ("Release notes"). */
+  kicker?: string;
+  className?: string;
   onClose: () => void;
   title: string;
   width?: number;
@@ -70,6 +76,7 @@ export function Dialog({ open, onClose, title, width = 440, describedBy, childre
   const kept = useRef<{ title: string; children: ReactNode } | null>(null);
   const [, letGo] = useReducer((n: number) => n + 1, 0);
   if (open) kept.current = { title, children };
+  else if (secret) kept.current = null;
   useEffect(() => {
     if (open) return;
     const timer = setTimeout(() => {
@@ -96,7 +103,7 @@ export function Dialog({ open, onClose, title, width = 440, describedBy, childre
   return (
     <dialog
       {...modal}
-      className="dlg"
+      className={`dlg ${className}`}
       style={{ width }}
       aria-labelledby={titleId}
       aria-describedby={describedBy}
@@ -115,6 +122,7 @@ export function Dialog({ open, onClose, title, width = 440, describedBy, childre
       <div className="dlg-head">
         {/* The title changes with the step of a flow: it cross-fades as the body slides. */}
         <h2 id={titleId} className="dlg-title relative">
+          {kicker && <span className="dlg-kicker">{kicker}</span>}
           <Swap key={opens.current} k={shown.title}>{shown.title}</Swap>
         </h2>
         <IconButton icon="x" label={t("common.close")} onClick={onClose} />

@@ -1,0 +1,135 @@
+// What's New: AltHarbor's release notes, bundled with the app (nothing is fetched), and which of them
+// this PC has yet to see. Kept free of React and the DOM so scripts/test-whatsnew.mjs can run it.
+// The notes are English, like a changelog; the panel's own labels are translated (whatsNew.*).
+
+/** How a change reads in the panel: its own heading, icon and order (added first). */
+export const CHANGE_KINDS = ["added", "improved", "fixed", "removed"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+export type ReleaseNote = { version: string; date: string; changes: { kind: ChangeKind; text: string }[] };
+
+/** Newest first. Every change describes something this version actually does. */
+export const NOTES: ReleaseNote[] = [
+  {
+    version: "0.1.5",
+    date: "2026-11-18",
+    changes: [
+      { kind: "improved", text: "Privacy in logs and reports: logs, copied Debug text, crash notes and diagnostic reports now hide GitHub tokens, recovery codes, email addresses, your Windows user folder, Roblox user IDs and your account names (in any capitalisation) before anything is saved, shown or copied." },
+      { kind: "improved", text: "Safer cookie export: a clearer warning, in every language, that anyone with the file can sign in as those accounts, and that copies, backups or synced versions can outlive AltHarbor's 10-minute clean-up." },
+      { kind: "improved", text: "Cookie export file protection: the file is readable only by your Windows account from the moment it's created. AltHarbor won't write it to a drive that can't restrict access, and never overwrites an existing export with the same name." },
+      { kind: "fixed", text: "The AltHarbor program file no longer contains the Windows user name and folder of the PC it was built on." },
+      { kind: "fixed", text: "Error and crash messages no longer save sensitive text unmasked, including fatal errors, crash handling and Debug's Copy shown." },
+    ],
+  },
+  {
+    version: "0.1.4",
+    date: "2026-11-17",
+    changes: [
+      { kind: "added", text: "Accounts: a Need attention filter for accounts that are signed out or asked to verify. Where Play can't run, the row offers the fix: Sign in again, or Check sign-in." },
+      { kind: "improved", text: "A quieter look across Accounts, Settings, the Menu, Sessions, Performance, AFK, Signup and the update dialog. Settings lists its areas at the side and shows an available update at the top." },
+      { kind: "improved", text: "Sessions says when it is loading, when it couldn't read the running clients (with Try again), and when a refresh failed. It keeps the last list, but blanks usage and turns off its actions until a refresh works." },
+      { kind: "improved", text: "A client that Stop all or Close Roblox couldn't close is reported as an error and stays followed, but is not auto-rejoined for that stop. Your auto-rejoin setting is unchanged." },
+      { kind: "fixed", text: "Cancel works on a stalled update download, and a download that receives nothing for 60 seconds is given up." },
+      { kind: "fixed", text: "Closing the window or quitting no longer drops an open or unsaved signup." },
+      { kind: "fixed", text: "Launches: a launch through a bootstrapper holds off installing an update and moving the data folder; Stop all ends a launch's waits at once; auto-rejoin waits behind a launch you started; Close also reaches a client Roblox is restarting for its own update." },
+      { kind: "fixed", text: "A backup import adds a favourite named twice only once; resource limits come off clients that have closed; Delete now reports a cookie export Windows refused to delete; the recovery code leaves the screen as soon as the vault locks." },
+      { kind: "fixed", text: "A test copy started with its own data folder keeps its update files there too, and never uses an installed copy's update token or files." },
+    ],
+  },
+  {
+    version: "0.1.3",
+    date: "2026-11-15",
+    changes: [
+      { kind: "improved", text: "After an update has finished and AltHarbor has started properly, older update recovery files are removed. The most recent recovery copy is kept, and nothing is removed while an update is unfinished or has failed." },
+    ],
+  },
+  {
+    version: "0.1.2",
+    date: "2026-11-15",
+    changes: [
+      { kind: "improved", text: "Check now opens the update dialog straight away when a newer version is available, and says so when AltHarbor is up to date or the check fails." },
+      { kind: "improved", text: "When AltHarbor's own check finds a new version, it offers it in the update dialog once you're signed in, never over another window or while you're typing. Later keeps that version from being offered again for 24 hours; the status bar still shows it." },
+      { kind: "improved", text: "A release without notes says so in the update dialog." },
+      { kind: "fixed", text: "A background check no longer resets an update you've already downloaded, or replaces the offer you're reading with a checking or error message." },
+      { kind: "fixed", text: "Check now no longer fails when AltHarbor is already checking; it waits for that check's result." },
+      { kind: "fixed", text: "The update dialog's buttons wrap in very narrow windows." },
+    ],
+  },
+  {
+    version: "0.1.1",
+    date: "2026-11-15",
+    changes: [
+      { kind: "added", text: "Private updates: AltHarbor checks its own private release channel and verifies each release's signature. Nothing downloads or installs until you click, and it waits for you to close Roblox clients instead of closing them." },
+      { kind: "added", text: "If an updated version doesn't start properly, AltHarbor puts the previous version and its database back and starts it again." },
+      { kind: "improved", text: "The update dialog reads download progress out to screen readers and works with the keyboard alone." },
+      { kind: "removed", text: "The update channel inherited from RoALT: its releases never install over AltHarbor." },
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-11-10",
+    changes: [
+      { kind: "added", text: "Resources in Tools → Lab: available memory, commit charge against the commit limit, CPU, hard page-ins, and AltHarbor's own and its WebView2 usage, each shown separately from Roblox." },
+      { kind: "added", text: "Launch pause: batch launches and auto-rejoins wait while memory, commit charge, CPU or paging stays over your limits, say why, and resume once readings are back under them." },
+      { kind: "added", text: "Capacity estimate from the clients you actually run. It is an estimate, not a guarantee, and needs at least one running client." },
+      { kind: "added", text: "Signup assistant: opens Roblox's own signup page with a suggested username and a generated password. You complete the captcha and any verification; nothing is saved until you confirm the account Roblox signed in." },
+      { kind: "added", text: "Staged benchmark with real clients (1, 2, 4, 8, 12, 16, 20). It runs only with your go-ahead and makes no capacity claim it hasn't measured." },
+      { kind: "added", text: "These release notes: shown once after an update, and again on request." },
+      { kind: "improved", text: "Stored passwords are encrypted in the vault, need the same re-authentication as a cookie to reveal or copy, and travel in encrypted backups." },
+      { kind: "improved", text: "Privacy: AltHarbor never contacts the upstream usage counter or update channel. Discord presence is off by default." },
+      { kind: "improved", text: "Motion follows Windows' animation setting by default (Settings → Appearance → Motion)." },
+      { kind: "fixed", text: "A launch pause is logged when it starts and when it ends, not every 2 seconds while it lasts." },
+      { kind: "fixed", text: "The start-up screen shows AltHarbor's name and logo." },
+      { kind: "removed", text: "The fixed 5-second start-up wait: the start-up screen leaves as soon as AltHarbor has loaded." },
+    ],
+  },
+];
+
+/** Where the acknowledged version is kept (this PC's WebView profile, so it outlives restarts). */
+export const SEEN_KEY = "altharbor.whatsNew.seen";
+
+/** Compares dotted versions numerically ("0.10.0" > "0.9.1"); a pre-release tag sorts before its release. */
+export function compareVersions(a: string, b: string): number {
+  const split = (v: string) => {
+    const [core, pre = ""] = v.trim().replace(/^v/, "").split("-", 2);
+    return { nums: core.split(".").map((n) => Number.parseInt(n, 10) || 0), pre };
+  };
+  const x = split(a);
+  const y = split(b);
+  for (let i = 0; i < Math.max(x.nums.length, y.nums.length); i++) {
+    const d = (x.nums[i] ?? 0) - (y.nums[i] ?? 0);
+    if (d) return Math.sign(d);
+  }
+  if (x.pre === y.pre) return 0;
+  if (!x.pre) return 1;
+  if (!y.pre) return -1;
+  return x.pre < y.pre ? -1 : 1;
+}
+
+/** The notes to show now, newest first. First installation (nothing seen): only the running version's.
+ * After an update: every version newer than the one acknowledged, up to the running one. Already
+ * acknowledged (or seen newer, after a downgrade): none. */
+export function pendingNotes(notes: ReleaseNote[], seen: string | null, current: string): ReleaseNote[] {
+  if (seen === null) return notes.filter((n) => compareVersions(n.version, current) === 0);
+  if (compareVersions(seen, current) >= 0) return [];
+  return notes.filter((n) => compareVersions(n.version, seen) > 0 && compareVersions(n.version, current) <= 0);
+}
+
+/** The notes for the running version (and older), for reopening from Settings. */
+export const notesUpTo = (notes: ReleaseNote[], current: string) => notes.filter((n) => compareVersions(n.version, current) <= 0);
+
+/** Minimal storage, so tests can pass a Map-backed one. Any failure reads as "nothing seen". */
+export type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };
+export function readSeen(store: Store | undefined): string | null {
+  try {
+    return store?.getItem(SEEN_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+export function acknowledge(store: Store | undefined, version: string) {
+  try {
+    store?.setItem(SEEN_KEY, version);
+  } catch {
+    // No storage: the notes show again next start, which is the safe side.
+  }
+}

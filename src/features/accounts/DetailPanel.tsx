@@ -8,7 +8,7 @@ import { EASE } from "../../ui/motion";
 import { Tabs } from "../../ui/Tabs";
 import { DetailCookie } from "./DetailCookie";
 import { DetailOverrides } from "./DetailOverrides";
-import { clip, DetailOverview } from "./DetailOverview";
+import { clip, DetailAction, DetailOverview } from "./DetailOverview";
 import { accountName, Avatar } from "./shared";
 
 export type DetailTab = "overview" | "overrides" | "cookie";
@@ -68,6 +68,9 @@ export function DetailPanel({ account: a, groups, vaultMode, clipboardSeconds, c
         </span>
       </header>
       <div className="px-5 pb-4">
+        <DetailAction account={a} checking={checking} instance={instance} onValidate={onValidate} onLaunch={onLaunch} />
+      </div>
+      <div className="px-5">
         <Tabs
           label={t("accounts.details")}
           value={tab}
@@ -84,7 +87,7 @@ export function DetailPanel({ account: a, groups, vaultMode, clipboardSeconds, c
         {/* The new tab's content fades in; the old one is gone at once (a revealed cookie with it). */}
         <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.12, ease: EASE.out } }}>
           {tab === "overview" ? (
-            <DetailOverview account={a} groups={groups} checking={checking} instance={instance} onValidate={onValidate} onLaunch={onLaunch} onRemove={onRemove} />
+            <DetailOverview account={a} groups={groups} instance={instance} onRemove={onRemove} />
           ) : tab === "overrides" ? (
             <DetailOverrides account={a} />
           ) : (

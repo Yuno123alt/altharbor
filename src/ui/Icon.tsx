@@ -72,6 +72,11 @@ const paths = {
   layoutTop: <><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2" /><path d="M1.8 6.4h12.4" /></>,
   back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
   clock: <><circle cx="8" cy="8" r="6" /><path d="M8 4.8V8l2.2 1.4" /></>,
+  window: <><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2" /><path d="M1.8 5.8h12.4M6.8 8.2v3l2.6-1.5z" /></>,
+  minus: <path d="M3.5 8h9" />,
+  sparkle: <path d="M8 2.2c.5 3 2.8 5.3 5.8 5.8-3 .5-5.3 2.8-5.8 5.8-.5-3-2.8-5.3-5.8-5.8 3-.5 5.3-2.8 5.8-5.8z" />,
+  bars: <path d="M3.5 13.5V9M6.5 13.5V6M9.5 13.5V3.5M12.5 13.5V8" />,
+  userPlus: <><circle cx="6.5" cy="5.4" r="2.7" /><path d="M1.5 14c.3-2.7 2.3-4.4 5-4.4 1.2 0 2.2.3 3 .9M12.5 9v5M10 11.5h5" /></>,
   // Discord's mark (a brand glyph, filled; drawn on 24 units and scaled to 16).
   discord: (
     <path
@@ -126,18 +131,38 @@ export function CaptionGlyph({ name }: { name: "minimize" | "maximize" | "restor
   );
 }
 
-/** The AltHarbor mark: an accent square under the tilted tile (src-tauri/icons/app-icon.svg). */
-export function Logo({ size = 18 }: { size?: number }) {
-  const hole = useId();
+/** The two Safe Passage drawings (src-tauri/icons/app-icon.svg and app-icon-small.svg), in their
+ * 1024 space: the arch's outline and its two halves. The small one has a wider channel for 16–24 px. */
+const MARK = {
+  large: {
+    arch: "M160 824 A352 624 0 0 1 864 824 Z",
+    left: "M160 824 L392 824 Q470 600 477 360 L477 0 L160 0 Z",
+    right: "M864 824 L632 824 Q554 600 547 360 L547 0 L864 0 Z",
+    rx: 224,
+  },
+  small: {
+    arch: "M96 880 A416 720 0 0 1 928 880 Z",
+    left: "M96 880 L360 880 Q446 640 456 380 L456 0 L96 0 Z",
+    right: "M928 880 L664 880 Q578 640 568 380 L568 0 L928 0 Z",
+    rx: 200,
+  },
+} as const;
+
+/** The AltHarbor mark, "Safe Passage": an ice and cobalt arch split by a channel, on its obsidian
+ * tile. Brand colours are fixed (they read on both themes thanks to the tile). */
+export function Logo({ size = 18, className }: { size?: number; className?: string }) {
+  const clip = useId();
+  const m = size <= 24 ? MARK.small : MARK.large;
   return (
-    <svg width={size} height={size} viewBox="0 0 18 18" aria-hidden="true">
-      <rect x="1" y="1" width="9" height="9" rx="1.6" fill="var(--accent)" />
-      <mask id={hole}>
-        <rect width="18" height="18" fill="#fff" />
-        {/* In the tile's own (rotated) space. */}
-        <rect x="10.3" y="10.3" width="2.4" height="2.4" rx="0.5" fill="#000" />
-      </mask>
-      <rect transform="rotate(15 11.5 11.5)" x="7.5" y="7.5" width="8" height="8" rx="1.6" fill="var(--fg-3)" mask={`url(#${hole})`} />
+    <svg className={className} width={size} height={size} viewBox="0 0 1024 1024" aria-hidden="true">
+      <clipPath id={clip}>
+        <path d={m.arch} />
+      </clipPath>
+      <rect width="1024" height="1024" rx={m.rx} fill="#141b26" />
+      <g clipPath={`url(#${clip})`}>
+        <path fill="#9fd0f7" d={m.left} />
+        <path fill="#2563eb" d={m.right} />
+      </g>
     </svg>
   );
 }

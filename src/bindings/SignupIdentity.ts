@@ -5,10 +5,15 @@
  */
 export type SignupIdentity = { token: string, userId: number, username: string, displayName: string, 
 /**
- * The name Roblox reports is the one the assistant suggested (case-insensitive).
+ * The name Roblox reports is the one the user chose (case-insensitive).
  */
 matchesRequested: boolean, 
 /**
- * This user id is stored already: commit will refuse (nothing is overwritten).
+ * This user id is stored already: a save will refuse (nothing is overwritten).
  */
-alreadyStored: boolean, };
+alreadyStored: boolean, 
+/**
+ * The check whether it is stored failed: not known either way, never "new". A save still
+ * refuses a stored account.
+ */
+storedUnchecked: boolean, };

@@ -33,7 +33,7 @@ pub fn beside(db: &Path, suffix: &str) -> PathBuf {
 }
 
 /// `PRAGMA key`'s value for a raw key: `x'..'`, which skips SQLCipher's own KDF.
-fn key_literal(key: &[u8]) -> Zeroizing<String> {
+pub(crate) fn key_literal(key: &[u8]) -> Zeroizing<String> {
     Zeroizing::new(format!("\"x'{}'\"", hex(key)))
 }
 
@@ -97,7 +97,7 @@ pub fn export(conn: &Connection, to: &Path, key: &[u8]) -> Result<()> {
 }
 
 /// Every table's row count and the schema version: what a copy must match.
-fn fingerprint(conn: &Connection) -> Result<Vec<(String, i64)>> {
+pub(crate) fn fingerprint(conn: &Connection) -> Result<Vec<(String, i64)>> {
     let mut tables: Vec<String> = conn
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?
         .query_map([], |r| r.get(0))?

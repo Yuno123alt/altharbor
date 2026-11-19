@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useQueryClient } from "@tanstack/react-query";
 import "./dashboard.css";
 import { api, asError, type AccountSummary, type Favourite, type GameInfo, type Instance } from "../../api";
-import { qk, useInstances, useSetSettings, useSettings } from "../../data";
+import { qk, useAfk, useInstances, useSetSettings, useSettings } from "../../data";
 import { fmtList, t } from "../../i18n";
 import { Skeleton } from "../../ui/Bits";
 import { Button } from "../../ui/Button";
@@ -80,7 +80,8 @@ function Loading({ detailed }: { detailed: boolean }) {
   );
 }
 
-function LoadError({ error, busy, onRetry }: { error: unknown; busy: boolean; onRetry: () => void }) {
+/** The client list couldn't be read: why, and Try again (Home, Sessions). */
+export function LoadError({ error, busy, onRetry }: { error: unknown; busy: boolean; onRetry: () => void }) {
   return (
     <div role="alert" className="notice" data-tone="attention">
       <p className="alert flex-[1_1_240px] min-w-0">{friendly(asError(error))}</p>
@@ -127,7 +128,7 @@ function Clients({ accounts, home, list, running, detailed, setDetailed, extra }
   const openMenu = (at: MenuAt) => setMenu((m) => (at.beside !== undefined && m?.from === at.from ? null : at));
   const [limitsFor, setLimitsFor] = useState<string | null>(null);
   const [closingOne, setClosingOne] = useState<ReadonlySet<string>>(new Set());
-  const afkOn = settings?.antiAfk.enabled ?? false;
+  const afkOn = useAfk().data?.running ?? false;
   const inGame = running.filter((i) => i.state === "inGame").length;
   const coming = running.some((i) => i.state === "starting" || i.state === "joining" || (i.relaunching && i.state === "disconnected"));
   const games = [...new Set(running.flatMap((i) => (i.state !== "inGame" || i.placeId === null ? [] : [i.placeId])))].map((id) => qc.getQueryData<GameInfo>(qk.game(id))?.name).filter((n): n is string => !!n);

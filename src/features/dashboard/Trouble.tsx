@@ -23,7 +23,8 @@ export function Trouble({ list, byId }: { list: Instance[]; byId: Map<number, Ac
         <span aria-hidden="true" className="status-mark pulse text-attention" data-shape="diamond" />
         <div className="flex-[1_1_320px] min-w-0">
           <p className="font-medium">{one ? t("home.lost", { name: nameOf(one) }) : t("home.lostMany", { count: waiting.length })}</p>
-          {one && <p className="text-[13px] text-fg-2">{t("home.retryLine", { why: one.relaunchProblem ?? "" })}</p>}
+          {/* A wait for another launch is said as it is, not as "last problem". */}
+          {one && <p className="text-[13px] text-fg-2">{one.relaunchWaiting ? one.relaunchProblem : t("home.retryLine", { why: one.relaunchProblem ?? "" })}</p>}
         </div>
         <div className="flex gap-1.5">
           <Button size="md" icon="refresh" onClick={() => api.instancesRetryRelaunch().catch(toastError)}>{t("home.tryNow")}</Button>

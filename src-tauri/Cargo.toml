@@ -1,6 +1,6 @@
 [package]
 name = "altharbor"
-version = "0.1.0"
+version = "0.1.5"
 description = "AltHarbor: local-only Roblox account manager (fork of RoALT by inspectsoftware, MIT)"
 authors = ["inspectsoftware", "AltHarbor contributors"]
 license = "MIT"
@@ -9,6 +9,11 @@ rust-version = "1.95"
 
 [build-dependencies]
 tauri-build = { version = "2.7", features = [] }
+
+[features]
+# Local end-to-end update tests only (never in a release you use): environment-driven hooks in
+# `self_update::e2e` and the DevTools port. Inert without their environment variables.
+update-e2e = []
 
 [dependencies]
 # unstable: child webviews (`Window::add_child`), for Roblox inside the RoALT window (`browse`).
@@ -21,12 +26,13 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-log = "2"
 tauri-plugin-global-shortcut = "2"
 log = "0.4"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset", "json"] }
-rusqlite = { version = "0.40.2", features = ["bundled-sqlcipher-vendored-openssl"] }
+rusqlite = { version = "0.40.2", features = ["bundled-sqlcipher-vendored-openssl", "backup"] }
 rusqlite_migration = "2.6"
 aes-gcm = { version = "0.11", features = ["zeroize"] }
 argon2 = { version = "0.6", features = ["zeroize"] }
@@ -53,14 +59,17 @@ windows = { version = "0.62", features = [
   "Win32_Security_Cryptography_Catalog",
   "Win32_Security_Cryptography_Sip",
   "Win32_Security_WinTrust",
+  "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_JobObjects",
   "Win32_System_LibraryLoader",
   "Win32_System_Performance",
+  "Win32_System_Power",
   "Win32_System_ProcessStatus",
   "Win32_System_Registry",
   "Win32_System_SystemInformation",
+  "Win32_System_SystemServices",
   "Win32_System_Threading",
   "Win32_System_WinRT",
   "Win32_System_WinRT_Direct3D11",

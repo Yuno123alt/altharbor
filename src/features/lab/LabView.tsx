@@ -10,9 +10,9 @@ import {
   type PressurePolicy,
   type PressureStatus,
   type ProcessGroup,
-  type SignupIdentity,
   type StageResult,
 } from "../../api";
+import { requestNavigation } from "../../app/navigation";
 import { Button } from "../../ui/Button";
 
 const mb = (n: number) => `${Math.round(n).toLocaleString()} MB`;
@@ -166,105 +166,21 @@ function Resources() {
   );
 }
 
+/** The signup assistant lives in its own view (Harbor › Signup assistant); one flow, one backend state. */
 function Signup() {
-  const [base, setBase] = useState("");
-  const [names, setNames] = useState<string[]>([]);
-  const [username, setUsername] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [id, setId] = useState<SignupIdentity | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const [password, setPassword] = useState("");
-
-  const reset = () => (setId(null), setConfirmed(false), setPassword(""));
-  const start = async () => {
-    setBusy(true);
-    setMsg("Complete the form on Roblox's page: enter your accurate birthday and other details and do every check yourself. Close that window to cancel.");
-    reset();
-    try {
-      const got = await api.signupStart(username);
-      setId(got);
-      setMsg(null);
-    } catch (e) {
-      setMsg(err(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <section className="panel lab-card" aria-labelledby="lab-signup">
       <h2 id="lab-signup">Signup assistant</h2>
       <p className="lab-muted">
-        Opens Roblox's official signup page with a suggested username and a generated password filled into empty fields. You complete the
-        form, captcha and any email or phone verification. Nothing is saved until you confirm the account Roblox signed in.
+        Creating an account on Roblox's own signup page moved to the Signup assistant: one account at a time, verification by you,
+        nothing saved until you confirm the account Roblox signed in.
       </p>
       <div className="lab-form">
-        <label className="lab-num">
-          <span>Name idea</span>
-          <input className="field" value={base} onChange={(e) => setBase(e.target.value)} maxLength={40} />
-        </label>
-        <Button size="md" onClick={() => api.signupSuggest(base).then(setNames, (e) => setMsg(err(e)))}>Suggest</Button>
+        <Button size="md" variant="primary" onClick={() => requestNavigation("signup")}>Open the Signup assistant</Button>
       </div>
-      {names.length > 0 && (
-        <div className="lab-chips" role="list">
-          {names.map((n) => (
-            <button key={n} role="listitem" className={`chip ${n === username ? "lab-picked" : ""}`} onClick={() => setUsername(n)}>{n}</button>
-          ))}
-        </div>
-      )}
-      <div className="lab-form">
-        <label className="lab-num">
-          <span>Username</span>
-          <input className="field" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={20} />
-        </label>
-        <Button size="md" variant="primary" busy={busy} disabled={busy || !username} onClick={start}>Open signup page</Button>
-        {busy && <Button size="md" variant="ghost" onClick={() => api.signupCancel()}>Cancel</Button>}
-      </div>
-      {msg && <p role="status">{msg}</p>}
-      {id && (
-        <div className="well lab-confirm">
-          <p>
-            Roblox signed in <b>{id.username}</b> ({id.displayName}), user id {id.userId}.
-            {!id.matchesRequested && <> This is not the name suggested ({username}): check it is the account you just created.</>}
-          </p>
-          {id.alreadyStored ? (
-            <p className="alert">This account is already stored. It will not be overwritten.</p>
-          ) : (
-            <>
-              <label className="lab-check">
-                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> This is the account I just created.
-              </label>
-              <label className="lab-num lab-wide">
-                <span>Password you used</span>
-                <input className="field" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
-              </label>
-              <div className="lab-actions">
-                <Button size="sm" onClick={() => api.signupGeneratedPassword(id.token).then(setPassword, (e) => setMsg(err(e)))}>Use generated password</Button>
-                <Button
-                  size="md"
-                  variant="primary"
-                  disabled={!confirmed || !password}
-                  onClick={() =>
-                    api.signupCommit({ token: id.token, userId: id.userId, password }).then(
-                      (a) => (reset(), setMsg(`Saved ${a.username}.`)),
-                      (e) => setMsg(err(e)),
-                    )
-                  }
-                >
-                  Save account
-                </Button>
-                <Button size="md" variant="ghost" onClick={() => api.signupCancel().then(() => (reset(), setMsg("Discarded; nothing was saved.")))}>Discard</Button>
-              </div>
-              <p className="lab-muted">If you changed the password on Roblox's page, type the one you actually used.</p>
-            </>
-          )}
-        </div>
-      )}
     </section>
   );
 }
-
 function StageRow({ r, label }: { r: StageResult; label?: string }) {
   const m = r.measure;
   return (

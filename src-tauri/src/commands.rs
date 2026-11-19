@@ -20,6 +20,9 @@ pub fn now_ms() -> i64 {
 }
 
 pub(crate) fn accounts_changed(app: &AppHandle) {
+    if let Ok(accounts) = app.state::<App>().db.accounts() {
+        crate::diagnostics::set_accounts(&accounts);
+    }
     let _ = app.emit("accounts://changed", ());
 }
 
@@ -634,8 +637,8 @@ pub async fn accounts_export_cookies(app: AppHandle, s: State<'_, App>, account_
 
 /// Deletes the cookie exports this run wrote (never another file).
 #[tauri::command]
-pub fn cookie_export_delete() -> u32 {
-    crate::cookie_export::delete_all() as u32
+pub fn cookie_export_delete() -> Result<u32> {
+    crate::cookie_export::delete_all().map(|n| n as u32)
 }
 
 /// Selects the newest cookie export in Explorer again.
@@ -1068,7 +1071,8 @@ pub async fn launch(
     let fps_cap = launch_fps(fps_cap)?;
     // Launches go strictly one at a time.
     let _single = s.bulk.begin_single_launch()?;
-    Ok(launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true).await?.0)
+    let gate = Gate::plain(crate::instances::pressure::Entry::Manual);
+    Ok(launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await?.0)
 }
 
 /// Why launches are refused while `roblox_install` runs.
@@ -1085,7 +1089,8 @@ pub(crate) fn installing() -> String {
 /// the account; the client tracked; the favourite marked as used. An account whose client is
 /// still running is refused (a second client would sign it out of the first).
 /// `hold`: refuse when an update would close running clients (a relaunch that already checked
-/// that before closing its client doesn't ask again).
+/// that before closing its client doesn't ask again). `gate`: what the resource launch gate does to
+/// this launch (`pressure::admit`), looked at after the cooldown, right before the client starts.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn launch_tracked(
     app: &AppHandle,
@@ -1096,6 +1101,7 @@ pub(crate) async fn launch_tracked(
     delay_ms: Option<u32>,
     fps_cap: Option<u32>,
     hold: bool,
+    gate: Gate<'_>,
 ) -> Result<(LaunchInfo, Instance)> {
     let kills = s.bulk.kills();
     let killed = || AppError::Invalid(tr!("Launch cancelled by Stop all."));
@@ -1109,33 +1115,87 @@ pub(crate) async fn launch_tracked(
     if let Some(why) = crate::network::blocked(s) {
         return Err(AppError::Wait(why));
     }
-    let _busy = s.bulk.begin_launch();
-    // After `_busy`: an install starting now sees this launch, one already running is seen here.
-    if s.update.installing() {
-        return Err(AppError::Wait(installing()));
-    }
-    if hold {
-        if let Some(why) = crate::launcher::update::update_hold(s, 0).await {
-            return Err(AppError::Wait(why));
-        }
-        // The hold may have found Roblox's update isn't rolled out here: the warnings go.
-        crate::launcher::update::publish(app);
-    }
     let v = s.db.settings()?;
-    let gap = s.bulk.launch_gap(delay_ms.unwrap_or(v.launch_delay_ms), Instant::now());
-    let (wait, slot) = s.bulk.cooldown(gap);
-    if !wait.is_zero() {
-        log::debug!("launch of account {account_id} waits {wait:?} (launch gap {gap:?})");
-    }
-    tokio::time::sleep(wait).await;
-    if s.bulk.kills() != kills {
-        s.bulk.release(slot);
-        return Err(killed());
-    }
+    // Cooldown, then the resource gate, then the install and update holds, then the gate once more.
+    // A wait for resources parks (`Bulk::park`) without the launch guard, so updates, installs and
+    // memory restarts aren't held up for as long as it lasts; the holds are looked at after it.
+    let (slot, _busy) = loop {
+        let gap = s.bulk.launch_gap(delay_ms.unwrap_or(v.launch_delay_ms), Instant::now());
+        let (wait, slot) = s.bulk.cooldown(gap);
+        if !wait.is_zero() {
+            log::debug!("launch of account {account_id} waits {wait:?} (launch gap {gap:?})");
+        }
+        // Stop all and a cancelled batch end the wait at once; a cancelled batch is then told so by `admit`.
+        crate::launcher::bulk::wait_cooldown(wait, || s.bulk.kills() != kills || (gate.cancelled)()).await;
+        if s.bulk.kills() != kills {
+            s.bulk.release(slot);
+            return Err(killed());
+        }
+        // Pressure may have built up during the cooldown: looked at now, before the client starts.
+        let mut parked = None;
+        let room = crate::instances::pressure::admit(
+            gate.entry,
+            || s.pressure.launch_gate(),
+            || s.bulk.kills() != kills || (gate.cancelled)(),
+            |why| {
+                parked.get_or_insert_with(|| s.bulk.park());
+                log::info!("launch of account {account_id} ({:?}) paused: {why}", gate.entry);
+                (gate.paused)(why);
+            },
+            crate::instances::pressure::ADMIT_TICK,
+        )
+        .await;
+        drop(parked);
+        match room {
+            crate::instances::pressure::Room::Free => {
+                let busy = s.bulk.begin_launch();
+                // After `busy`: an install starting now sees this launch, one already running is seen here.
+                if s.update.installing() {
+                    s.bulk.release(slot);
+                    return Err(AppError::Wait(installing()));
+                }
+                // AltHarbor's own update hold, seen the same way.
+                if let Some(why) = crate::update::hold::refusal() {
+                    s.bulk.release(slot);
+                    return Err(AppError::Wait(why));
+                }
+                if hold {
+                    if let Some(why) = crate::launcher::update::update_hold(s, 0).await {
+                        s.bulk.release(slot);
+                        return Err(AppError::Wait(why));
+                    }
+                    // The hold may have found Roblox's update isn't rolled out here: the warnings go.
+                    crate::launcher::update::publish(app);
+                }
+                // The holds took a moment: pressure that built up meanwhile is caught here too.
+                match s.pressure.launch_gate() {
+                    None => break (slot, busy),
+                    Some(why) if !gate.entry.waits() => {
+                        s.bulk.release(slot);
+                        return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
+                    }
+                    Some(_) => s.bulk.release(slot),
+                }
+            }
+            // A fresh cooldown and a fresh look: other launches may have gone meanwhile.
+            crate::instances::pressure::Room::Waited => {
+                s.bulk.release(slot);
+                log::info!("launch of account {account_id}: resources recovered");
+            }
+            crate::instances::pressure::Room::Refused(why) => {
+                s.bulk.release(slot);
+                return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
+            }
+            crate::instances::pressure::Room::Cancelled => {
+                s.bulk.release(slot);
+                return Err(if s.bulk.kills() != kills { killed() } else { AppError::Invalid(tr!("Cancelled")) });
+            }
+        }
+    };
     retake_multi(s, &v);
     // Holds the shared files until the client is tracked (the poll releases them when idle).
     let launching = s.multi.launching(v.multi_instance && v.protect_shared_login);
-    let info = match crate::launcher::launch(s, account_id, &target, fps_cap).await {
+    let info = match crate::launcher::launch(s, account_id, &target, fps_cap, &|| s.bulk.kills() != kills).await {
         Ok(info) => info,
         Err(e) => {
             log::warn!("launch failed for account {account_id}: {e}");
@@ -1159,7 +1219,11 @@ pub(crate) async fn launch_tracked(
             .await
             {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => log::warn!("could not close client {pid} started during kill all: {e}"),
+                Ok(Err(e)) => {
+                    log::warn!("could not close client {pid} started during kill all: {e}");
+                    // Not confirmed closed: followed on as running, not left "closing" for good.
+                    s.tracker.close_unconfirmed(pid);
+                }
                 Err(e) => log::warn!("close of client {pid} started during kill all failed: {e}"),
             }
         }
@@ -1171,6 +1235,27 @@ pub(crate) async fn launch_tracked(
         log::debug!("could not touch favourite {f}: {e}");
     }
     Ok((info, instance))
+}
+
+/// What a launch does while the resource launch gate is closed (`pressure::admit`): where it comes
+/// from, what else cancels a wait (Stop all always does), and who hears once that it paused.
+#[derive(Clone, Copy)]
+pub(crate) struct Gate<'a> {
+    pub entry: crate::instances::pressure::Entry,
+    pub cancelled: &'a (dyn Fn() -> bool + Sync),
+    pub paused: &'a (dyn Fn(&str) + Sync),
+}
+
+fn never() -> bool {
+    false
+}
+fn quiet(_: &str) {}
+
+impl Gate<'static> {
+    /// Cancelled only by Stop all; a pause is logged only (an entry that doesn't wait is refused instead).
+    pub fn plain(entry: crate::instances::pressure::Entry) -> Self {
+        Gate { entry, cancelled: &never, paused: &quiet }
+    }
 }
 
 // ---------- M7: client, data folder, notices ----------
@@ -1223,17 +1308,64 @@ pub async fn online_ping(s: State<'_, App>) -> Result<Option<crate::online::Onli
     Ok(crate::online::ping(s.tracker.clients().len()).await)
 }
 
-/// Asks GitHub for a newer AltHarbor now (Check now), whatever `settings.self_update` says.
+/// Asks AltHarbor's release channel now (Check now), whatever `settings.self_update` says.
+/// Refused, with no network, when no channel is set up (`self_update::CHANNEL` is None).
 #[tauri::command]
 pub async fn self_update_check(app: AppHandle) -> Result<AppUpdate> {
     crate::self_update::check(&app).await
 }
 
-/// Downloads the newer AltHarbor's installer, checks its signature, runs it and quits
-/// (`self_update::install`; the installer starts AltHarbor again).
+/// Install and restart (`self_update::install`): waits for Roblox clients to close, then hands the
+/// switch to the old version's watchdog and quits. Refused before any network or file access while
+/// no channel is set up: upstream RoALT's releases never install.
 #[tauri::command]
 pub async fn self_update_install(app: AppHandle) -> Result<()> {
     crate::self_update::install(&app).await
+}
+
+/// Downloads the release the last check found, in the background (`app://update-state`).
+#[tauri::command]
+pub async fn self_update_download(app: AppHandle) -> Result<()> {
+    crate::self_update::download(&app).await
+}
+
+/// Stops a running update download; the partial file is deleted.
+#[tauri::command]
+pub fn self_update_cancel(app: AppHandle) {
+    crate::self_update::cancel(&app);
+}
+
+/// Where the update stands (`self_update::UpdateState`).
+#[tauri::command]
+pub fn self_update_state(s: State<'_, App>) -> crate::self_update::UpdateState {
+    crate::self_update::state(&s)
+}
+
+/// Stores the release channel's read-only token, DPAPI-wrapped, apart from the account vault.
+#[tauri::command]
+pub fn self_update_token_set(token: String) -> Result<()> {
+    crate::self_update::token_set(&token)
+}
+
+/// Forgets the release channel's token.
+#[tauri::command]
+pub fn self_update_token_clear() -> Result<()> {
+    crate::self_update::token_clear()
+}
+
+/// The UI has mounted: in a supervised start after an update, the "ready" health signal.
+#[tauri::command]
+pub fn update_ui_mounted(app: AppHandle) {
+    log::info!("ui mounted (version {}, probation {})", app.package_info().version, crate::update::probation::active());
+    crate::self_update::ui_mounted(&app);
+    #[cfg(feature = "update-e2e")]
+    {
+        crate::self_update::e2e::after_mount(&app);
+        if crate::self_update::e2e::delay_ready() {
+            return;
+        }
+    }
+    crate::update::probation::ready();
 }
 
 /// Where the data lives now (see `main::data_dir`).
@@ -1262,10 +1394,10 @@ pub fn logs_open(app: AppHandle, s: State<'_, App>) -> Result<()> {
     app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(|e| AppError::Internal(e.to_string()))
 }
 
-/// The last `lines` lines of `logs/roalt.log` (at most 10 000): the Debug tab's history.
+/// The last `lines` lines of the log (`crate::log_file`) (at most 10 000): the Debug tab's history.
 #[tauri::command]
 pub async fn debug_tail(s: State<'_, App>, lines: u32) -> Result<Vec<String>> {
-    let path = s.data_dir.join("logs").join("roalt.log");
+    let path = crate::log_file(&s.data_dir);
     blocking(move || tail(&path, lines.min(10_000) as usize)).await?
 }
 
@@ -1287,7 +1419,12 @@ fn tail(path: &Path, n: usize) -> Result<Vec<String>> {
     // A window that starts mid-file starts mid-line: drop that partial first line.
     let skip = usize::from(len > WINDOW && !all.is_empty());
     let all = &all[skip..];
-    Ok(all[all.len().saturating_sub(n)..].iter().map(|l| l.to_string()).collect())
+    Ok(all[all.len().saturating_sub(n)..].iter().map(|l| crate::diagnostics::safe_text(l)).collect())
+}
+
+#[tauri::command]
+pub fn debug_copy_text(text: String) -> String {
+    crate::diagnostics::safe_text(&text)
 }
 
 /// A line from the UI (uncaught errors, failed invokes) into the log, target "ui".
@@ -1299,7 +1436,7 @@ pub fn debug_log(level: String, message: String) {
         "info" => log::Level::Info,
         _ => log::Level::Debug,
     };
-    let mut message = message;
+    let mut message = crate::diagnostics::safe_text(&message);
     if message.len() > 4096 {
         let mut end = 4096;
         while !message.is_char_boundary(end) {
@@ -1480,20 +1617,21 @@ pub fn shutdown_status(s: State<'_, App>) -> Option<i64> {
 /// copy. The next start deletes the old folder's roalt.db, roalt.db-wal and roalt.db-shm once
 /// the new database opened, and drops `movedFrom`. Returns only on failure, after deleting the
 /// database files it may have left in `path`. Refused for test runs (`ROALT_DATA_DIR`), when
-/// `path` already has a roalt.db, and while a launch, batch or auto-rejoin runs (the restart
+/// `path` already has a roalt.db, while a signup is open or unsaved, and while a launch, batch or auto-rejoin runs (the restart
 /// would cut it off). Async: the copy can take a moment.
 #[tauri::command]
 pub async fn data_dir_move(app: AppHandle, s: State<'_, App>, path: String) -> Result<()> {
     if crate::data_dir_overridden() {
         return Err(AppError::Invalid(tr!("A test run's data folder (ROALT_DATA_DIR) can't be moved.")));
     }
-    if s.bulk.any_busy() {
+    if crate::launcher::bulk::launch_in_flight(&s.bulk, &s.tracker) {
         return Err(AppError::Invalid(tr!("Wait for the running launch, batch or auto-rejoin to finish, then move the data folder.")));
     }
     // Their browser profiles stay in the old folder, which nothing sweeps after the move.
     if crate::webview::browsing(&app) {
         return Err(AppError::Invalid(tr!("Close the sign-in and Roblox browser windows first, then move the data folder.")));
     }
+    s.signup.ensure_idle()?;
     let target = crate::move_target(&s.data_dir, &path)?;
     // Only a folder that holds nothing of anyone's: this removes what it inherits for all inside.
     let empty = std::fs::read_dir(&target).map_or(true, |mut d| d.next().is_none());
@@ -2137,6 +2275,10 @@ pub async fn instance_move(
     if let Some(why) = crate::launcher::update::update_hold(&s, 1).await {
         return Err(AppError::Wait(why));
     }
+    // Under resource pressure the client stays: it is never closed for a launch that would have to wait.
+    if let Some(why) = s.pressure.launch_gate() {
+        return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
+    }
     crate::launcher::launch_check(&s, inst.account_id, &target).await?;
     s.tracker.end_relaunch(&id);
     if let Some(pid) = s.tracker.mark_closing(&id) {
@@ -2155,7 +2297,10 @@ pub async fn instance_move(
         return Err(AppError::Invalid(tr!("Launch cancelled by Stop all.")));
     }
     log::info!("moving account {} from instance {id}", inst.account_id);
-    Ok(launch_tracked(&app, &s, inst.account_id, target, favourite_id, None, fps_cap.or(inst.fps_cap), false).await?.0)
+    // Its old client is gone: should pressure build up since the check above, it waits (Stop all cancels).
+    let told = |why: &str| notice(&app, false, tr!("Moving this account waits for resources: {why}", why = why));
+    let gate = Gate { entry: crate::instances::pressure::Entry::Move, cancelled: &never, paused: &told };
+    Ok(launch_tracked(&app, &s, inst.account_id, target, favourite_id, None, fps_cap.or(inst.fps_cap), false, gate).await?.0)
 }
 
 /// Where `instance_move` sends `inst`: the smallest other public server when `target` is the game
@@ -2291,6 +2436,56 @@ pub async fn instance_set_limits(app: AppHandle, s: State<'_, App>, id: String, 
         return Err(e);
     }
     Ok(())
+}
+
+/// AFK's state for the AFK page: running, action, interval, each account's switch and state, the next
+/// action and recent results (`instances::afk`); `afk://status` carries the same on every change.
+#[tauri::command]
+pub fn afk_status(s: State<'_, App>) -> crate::model::AfkStatus {
+    crate::instances::afk::status(&s)
+}
+
+/// Keep PC awake as it is now (`instances::awake`); `keep-awake://status` carries every change.
+#[tauri::command]
+pub fn keep_awake_status(s: State<'_, App>) -> crate::model::KeepAwakeStatus {
+    s.awake.status()
+}
+
+/// Starts AFK for this session: refused unless an account with Use AFK on has a client in a game.
+/// Starting while running changes nothing.
+#[tauri::command]
+pub fn afk_start(app: AppHandle, s: State<'_, App>) -> Result<crate::model::AfkStatus> {
+    let v = s.db.settings()?.anti_afk;
+    let clients = crate::instances::afk::clients(&s);
+    s.afk.start(crate::instances::afk::eligible(&clients, &v).len()).map_err(AppError::Invalid)?;
+    log::info!("anti-AFK started ({:?}, every {} min)", v.action, v.interval_min);
+    crate::instances::afk::publish(&app);
+    Ok(crate::instances::afk::status(&s))
+}
+
+/// Stops AFK: pending waits end and nothing more is sent.
+#[tauri::command]
+pub fn afk_stop(app: AppHandle, s: State<'_, App>) -> crate::model::AfkStatus {
+    s.afk.stop();
+    log::info!("anti-AFK stopped");
+    crate::instances::afk::publish(&app);
+    crate::instances::afk::status(&s)
+}
+
+/// Turns Use AFK on or off for one account (kept by its Roblox user id). Off cancels what was pending
+/// for it; the running schedule is planned afresh, once.
+#[tauri::command]
+pub fn afk_set_account(app: AppHandle, s: State<'_, App>, account_id: i64, on: bool) -> Result<crate::model::AfkStatus> {
+    let user_id = s.db.account(account_id)?.user_id;
+    let mut v = s.db.settings()?;
+    v.anti_afk.user_ids.retain(|&u| u != user_id);
+    if on {
+        v.anti_afk.user_ids.push(user_id);
+    }
+    s.db.save_settings(&v)?;
+    s.afk.changed();
+    crate::instances::afk::publish(&app);
+    Ok(crate::instances::afk::status(&s))
 }
 
 /// Opts one running client in or out of anti-AFK.
@@ -2691,7 +2886,7 @@ pub async fn multi_instance_take_over(app: AppHandle) -> Result<MultiInstanceSta
 /// the multi-instance lock if it is enabled.
 #[tauri::command]
 pub async fn roblox_close_all(s: State<'_, App>, force: bool) -> Result<MultiInstanceStatus> {
-    close_roblox(&s, force, false).await
+    close_roblox(&s, force).await
 }
 
 /// Panic button (sidebar, tray "Kill all Roblox"): the running batch stops after its current
@@ -2748,30 +2943,50 @@ pub(crate) async fn kill_all(s: &App) -> Result<MultiInstanceStatus> {
             log::warn!("could not close a bootstrapper: {e}");
         }
     }
-    close_roblox(s, true, true).await
+    close_roblox(s, true).await
 }
 
-/// `keep_closing` (Kill all): a client that couldn't be closed still counts as closed by the
-/// user, so it is never rejoined or restarted when it ends later.
-async fn close_roblox(s: &App, force: bool, keep_closing: bool) -> Result<MultiInstanceStatus> {
+/// Every Roblox process Windows lists and every followed client it doesn't (`Tracker::close_targets`).
+/// A close that can't be confirmed is said (an error, after the rest is done), and that client is
+/// followed on as running rather than left "closing" for good.
+async fn close_roblox(s: &App, force: bool) -> Result<MultiInstanceStatus> {
     s.tracker.cancel_relaunches();
-    for i in s.tracker.list() {
-        s.tracker.mark_closing(&i.id);
-    }
-    let procs = crate::instances::process::roblox_processes();
-    let targets = procs.iter().map(|p| (p.pid, Some(p.start_time))).collect();
-    for (p, r) in procs.iter().zip(close_all(targets, force, grace(s)).await?) {
+    let targets = s.tracker.close_targets(&crate::instances::process::roblox_processes());
+    let mut failed = 0;
+    for ((pid, _), r) in targets.iter().zip(close_all(targets.clone(), force, grace(s)).await?) {
         if let Err(e) = r {
-            log::warn!("could not close Roblox process {}: {e}", p.pid);
-            // Still running: its exit stays unexpected (not after Kill all).
-            for i in s.tracker.list().iter().filter(|i| !keep_closing && i.pid == p.pid && i.state != InstanceState::Exited) {
-                s.tracker.clear_closing(&i.id);
-            }
+            log::warn!("could not close Roblox process {pid}: {e}");
+            s.tracker.close_unconfirmed(*pid);
+            failed += 1;
         }
     }
     let v = s.db.settings()?;
     retake_multi(s, &v);
+    if failed > 0 {
+        return Err(AppError::Internal(tr!("Some Roblox clients couldn't be closed. They are still running and AltHarbor still follows them.")));
+    }
     Ok(s.multi.status(v.multi_instance, v.protect_shared_login))
+}
+
+/// Closes clients that appeared after their Close was asked (`Tracker::take_closes`): by pid and
+/// start time, as any other. One that can't be closed is said and followed on.
+pub(crate) fn close_late(app: &AppHandle, targets: Vec<(u32, Option<u64>)>) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let s = app.state::<App>();
+        let results = match close_all(targets.clone(), false, grace(&s)).await {
+            Ok(r) => r,
+            Err(e) => vec![Err(e)],
+        };
+        for ((pid, _), r) in targets.iter().zip(results) {
+            if let Err(e) = r {
+                log::warn!("could not close Roblox process {pid} that appeared after its close was asked: {e}");
+                s.tracker.close_unconfirmed(*pid);
+                notice(&app, true, e.to_string());
+            }
+        }
+        instances_changed(&app);
+    });
 }
 
 /// Clients that crashed, were disconnected or hung, newest first (the last 200).
@@ -2805,7 +3020,7 @@ fn diagnostics_sources(s: &App) -> Result<crate::diagnostics::Sources> {
         }
     }
     roblox_logs.truncate(5);
-    Ok(crate::diagnostics::Sources { head, roalt_log: s.data_dir.join("logs").join("roalt.log"), roblox_logs, names })
+    Ok(crate::diagnostics::Sources { head, app_log: crate::log_file(&s.data_dir), roblox_logs, names })
 }
 
 #[tauri::command]
@@ -3100,15 +3315,26 @@ pub async fn backup_export(
     Ok(count)
 }
 
-/// What a backup entry must be before any of the file is applied.
+/// What a backup entry must be before any of the file is applied: within what storage accepts,
+/// so a file is refused here, before any sign-in check, and never halfway through writing.
 fn check_backup(p: &backup::BackupPayload) -> Result<()> {
-    let bad = |t: &str| t.chars().count() > 64;
-    let wrong = p.version != 1
-        || p.accounts.iter().any(|a| a.user_id <= 0 || bad(&a.username) || bad(&a.display_name))
-        || p.groups.iter().any(|g| bad(&g.name))
-        || p.favourites.iter().any(|f| f.name.is_empty() || bad(&f.name));
+    let bad = |t: &str, max: usize| t.chars().count() > max;
+    let wrong = p.version != 1 || p.accounts.iter().any(|a| a.user_id <= 0 || bad(&a.username, 64) || bad(&a.display_name, 64));
     if wrong {
         return Err(AppError::Invalid(tr!("This isn't a AltHarbor backup.")));
+    }
+    let group = |n: &str| n.trim().is_empty() || bad(n.trim(), crate::storage::MAX_GROUP_NAME);
+    if p.groups.iter().map(|g| g.name.as_str()).chain(p.accounts.iter().flat_map(|a| a.groups.iter().map(String::as_str))).any(group) {
+        return Err(AppError::Invalid(tr!(
+            "Nothing was imported: this backup has a group name that is empty or longer than {max} characters.",
+            max = crate::storage::MAX_GROUP_NAME
+        )));
+    }
+    if p.favourites.iter().any(|f| f.name.trim().is_empty() || bad(f.name.trim(), crate::storage::MAX_FAVOURITE_NAME)) {
+        return Err(AppError::Invalid(tr!(
+            "Nothing was imported: this backup has a favourite name that is empty or longer than {max} characters.",
+            max = crate::storage::MAX_FAVOURITE_NAME
+        )));
     }
     for a in &p.accounts {
         if let Some(args) = &a.launch_args {
@@ -3124,6 +3350,10 @@ fn check_backup(p: &backup::BackupPayload) -> Result<()> {
     p.accounts.iter().try_for_each(|a| crate::storage::check_meta(&AccountMeta { alias: a.alias.clone(), notes: a.notes.clone(), color: a.color.clone(), favourite: a.favourite }))
 }
 
+/// Imports a backup in two steps. First, with nothing written: the whole file is checked, a
+/// cookie that would replace a stored account's is proven to sign in as that account (network),
+/// and cookies, passwords and favourite targets are encrypted. Then everything is written in one
+/// database transaction (`Db::import_backup`): all of it, or on any error none of it.
 #[tauri::command]
 pub async fn backup_import(app: AppHandle, s: State<'_, App>, path: String, password: String, on_conflict: ConflictPolicy) -> Result<ImportReport> {
     if s.vault.is_locked() {
@@ -3133,10 +3363,8 @@ pub async fn backup_import(app: AppHandle, s: State<'_, App>, path: String, pass
     // The file comes from anyone, and its password with it: all of it is checked before anything
     // is written, so a bad entry leaves nothing half done.
     check_backup(&payload)?;
-    for g in &payload.groups {
-        s.db.group_by_name_or_create(&g.name, g.color.as_deref())?;
-    }
     let mut report = ImportReport::default();
+    let mut plan = Vec::new();
     for a in &payload.accounts {
         let existing = s.db.account_id_for_user(a.user_id)?;
         if existing.is_some() && on_conflict == ConflictPolicy::Skip {
@@ -3159,26 +3387,23 @@ pub async fn backup_import(app: AppHandle, s: State<'_, App>, path: String, pass
             }
             tokio::time::sleep(Duration::from_millis(400)).await;
         }
-        let blob = s.vault.encrypt(&cookie_aad(a.user_id), cookie.expose().as_bytes())?;
-        let id = s.db.upsert_account(&NewAccount {
+        let password = a
+            .password
+            .as_ref()
+            .filter(|p| !p.is_empty() && p.chars().count() <= 256)
+            .map(|pw| s.vault.encrypt(&crate::signup::password_aad(a.user_id), pw.as_bytes()))
+            .transpose()?;
+        plan.push(crate::storage::ImportAccount {
             user_id: a.user_id,
-            username: &a.username,
-            display_name: &a.display_name,
-            cookie: &blob,
-            status: AccountStatus::Unknown,
-            checked_at: None,
-        })?;
-        s.db.set_meta(id, &AccountMeta { alias: a.alias.clone(), notes: a.notes.clone(), color: a.color.clone(), favourite: a.favourite })?;
-        // Reached only for a new row or one whose cookie was just proven to be this user's.
-        if let Some(pw) = a.password.as_ref().filter(|p| !p.is_empty() && p.chars().count() <= 256) {
-            let blob = s.vault.encrypt(&crate::signup::password_aad(a.user_id), pw.as_bytes())?;
-            s.db.set_account_password(id, Some(&blob))?;
-        }
-        let gids = a.groups.iter().map(|n| s.db.group_by_name_or_create(n, None)).collect::<Result<Vec<_>>>()?;
-        s.db.set_account_groups(id, &gids)?;
-        // A backup from before 0.7 never held these: what the account has now stays.
-        if a.allow_disconnect.is_some() {
-            s.db.update_account(id, &AccountPatch {
+            username: a.username.clone(),
+            display_name: a.display_name.clone(),
+            cookie: s.vault.encrypt(&cookie_aad(a.user_id), cookie.expose().as_bytes())?,
+            replaces: existing.is_some(),
+            meta: AccountMeta { alias: a.alias.clone(), notes: a.notes.clone(), color: a.color.clone(), favourite: a.favourite },
+            password,
+            groups: a.groups.clone(),
+            // A backup from before 0.7 never held these: what the account has now stays.
+            patch: a.allow_disconnect.is_some().then(|| AccountPatch {
                 allow_disconnect: a.allow_disconnect,
                 launch_args: Some(a.launch_args.clone().unwrap_or_default()),
                 discord_muted: Some(a.discord_muted),
@@ -3186,22 +3411,23 @@ pub async fn backup_import(app: AppHandle, s: State<'_, App>, path: String, pass
                 full_quality: Some(a.full_quality),
                 custom_flags: a.custom_flags.clone(),
                 ..Default::default()
-            })?;
-        }
-        // Only ever marks: a backup's non-MAIN row doesn't unmark this PC's MAIN.
-        if a.main {
-            s.db.update_account(id, &AccountPatch { main: Some(true), ..Default::default() })?;
-        }
-        if existing.is_some() { report.updated += 1 } else { report.added += 1 }
+            }),
+            main: a.main,
+        });
     }
-    // Favourites this PC doesn't have yet, by name.
-    let have: Vec<String> = s.db.favourites()?.into_iter().map(|f| f.name).collect();
-    for f in payload.favourites.iter().filter(|f| !have.contains(&f.name)) {
-        let ids: Vec<i64> = f.user_ids.iter().filter_map(|u| s.db.account_id_for_user(*u).ok().flatten()).collect();
+    let mut favourites = Vec::new();
+    for f in &payload.favourites {
         let json = zeroize::Zeroizing::new(serde_json::to_vec(&f.target).map_err(|e| AppError::Internal(e.to_string()))?);
-        let blob = s.vault.encrypt(FAVOURITE_AAD, &json)?;
-        s.db.save_favourite(None, &f.name, &blob, &ids, f.in_tray)?;
+        favourites.push(crate::storage::ImportFavourite { name: f.name.clone(), target: s.vault.encrypt(FAVOURITE_AAD, &json)?, user_ids: f.user_ids.clone(), in_tray: f.in_tray });
     }
+    let groups: Vec<(String, Option<String>)> = payload.groups.iter().map(|g| (g.name.clone(), g.color.clone())).collect();
+    let written = s.db.import_backup(&groups, &plan, &favourites).map_err(|e| {
+        log::warn!("backup import rolled back: {}", e.kind());
+        AppError::Invalid(tr!("Nothing was imported, and nothing on this PC changed: {why}", why = e))
+    })?;
+    report.added = written.added;
+    report.updated = written.updated;
+    report.skipped += written.skipped;
     crate::tray::refresh(&app);
     accounts_changed(&app);
     Ok(report)
@@ -3372,6 +3598,7 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if patch.auto_lock_minutes.is_some() {
         unlocked(&s)?;
     }
+    let afk_changed = patch.anti_afk.is_some();
     let mut v = s.db.settings()?;
     apply_performance(&mut v, &patch)?;
     if let Some(t) = patch.theme { v.theme = t }
@@ -3443,17 +3670,20 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if let Some(c) = patch.custom_flags_scope { v.custom_flags_scope = c }
     if let Some(l) = patch.lock_purchases { v.lock_purchases = l }
     if let Some(l) = patch.tab_layout { v.tab_layout = l }
+    if let Some(x) = patch.style { v.style = x }
+    if let Some(d) = patch.decorations { v.decorations = d }
     if let Some(c) = patch.close_to_tray { v.close_to_tray = c }
     if let Some(s) = patch.skip_splash { v.skip_splash = s }
     if let Some(p) = patch.protect_main { v.protect_main = p }
     if let Some(m) = patch.mute_on_launch { v.mute_on_launch = m }
+    if let Some(k) = patch.keep_awake { v.keep_awake = k }
     if let Some(l) = patch.window_layout { v.window_layout = l }
     if let Some(a) = patch.anti_afk {
         // Roblox disconnects after 20 idle minutes.
-        if !(1..=19).contains(&a.interval_min) {
-            return Err(AppError::Invalid(tr!("Anti-AFK must press a key every 1 to 19 minutes.")));
-        }
-        v.anti_afk = a;
+        crate::instances::afk::check_interval(a.interval_min).map_err(AppError::Invalid)?;
+        // The account switches belong to `afk_set_account`: a patch from a stale cached copy (the
+        // Settings row sends the whole object) must not switch accounts back on or off.
+        v.anti_afk = crate::model::AntiAfk { user_ids: std::mem::take(&mut v.anti_afk.user_ids), ..a };
     }
     if let Some(mut d) = patch.discord {
         if d.status_every_min != 0 && !(5..=24 * 60).contains(&d.status_every_min) {
@@ -3507,8 +3737,14 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
         log::warn!("could not roll back the panic hotkey after a failed save: {e}");
     }
     rest?;
+    // AFK plans afresh, once, with the new interval, action or accounts (no second schedule).
+    if afk_changed {
+        s.afk.changed();
+        crate::instances::afk::publish(&app);
+    }
     // Once saved: a refused change never loosens the lock Browse is under.
     crate::browse::set_lock(v.lock_purchases);
+    s.awake.set_enabled(v.keep_awake);
     if patch.language.is_some() {
         crate::i18n::set(&v.language);
         crate::tray::refresh(&app);
@@ -3529,6 +3765,29 @@ pub fn network_status(s: State<'_, App>) -> NetworkStatus {
 
 #[cfg(test)]
 mod tests {
+    /// A synthetic backup: one fake account in `group`, and one favourite named `favourite`.
+    fn backup(group: &str, favourite: &str) -> crate::vault::backup::BackupPayload {
+        serde_json::from_value(serde_json::json!({
+            "version": 1, "exportedAt": 0,
+            "accounts": [{ "userId": 42, "username": "fake_alt", "displayName": "Fake", "alias": "", "notes": "", "color": null,
+                           "favourite": false, "sortOrder": 0, "groups": [group], "cookie": "fake" }],
+            "groups": [{ "name": group, "color": null, "sortOrder": 0 }],
+            "favourites": [{ "name": favourite, "target": { "kind": "place", "placeId": 1 }, "userIds": [42], "inTray": false }],
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_backup_storage_would_refuse_is_refused_before_anything_runs() {
+        use super::check_backup;
+        assert!(check_backup(&backup("farm", "Daily")).is_ok());
+        let long_group = check_backup(&backup(&"g".repeat(41), "Daily")).unwrap_err().to_string();
+        assert!(long_group.contains("Nothing was imported") && long_group.contains("40"), "{long_group}");
+        assert!(check_backup(&backup(" ", "Daily")).is_err(), "blank group");
+        let long_fav = check_backup(&backup("farm", &"f".repeat(61))).unwrap_err().to_string();
+        assert!(long_fav.contains("Nothing was imported") && long_fav.contains("60"), "{long_fav}");
+    }
+
     #[test]
     fn tail_keeps_the_last_lines() {
         let path = std::env::temp_dir().join(format!("roalt-tail-{}.log", uuid::Uuid::new_v4()));

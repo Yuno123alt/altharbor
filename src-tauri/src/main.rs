@@ -23,6 +23,7 @@ mod signup;
 mod splash;
 mod storage;
 mod tray;
+mod update;
 mod vault;
 mod webview;
 
@@ -57,6 +58,10 @@ pub struct App {
     pub bulk: launcher::bulk::Bulk,
     /// The shared resource monitor and launch gate (`instances::pressure`).
     pub pressure: instances::pressure::Monitor,
+    /// Whether AFK runs this session and what it planned (`instances::afk`); never resumed after a restart.
+    pub afk: std::sync::Arc<instances::afk::Control>,
+    /// Keep PC awake's one request and its worker (`instances::awake`).
+    pub awake: std::sync::Arc<instances::awake::KeepAwake>,
     /// The signup assistant's one open window / pending signup.
     pub signup: signup::Signup,
     /// The staged real-client benchmark (`launcher::bench`).
@@ -96,6 +101,14 @@ pub const DB_FILE: &str = "roalt.db";
 /// deletes, from the old folder.
 pub const DB_FILES: [&str; 4] = [DB_FILE, "roalt.db-wal", "roalt.db-shm", "roalt.db.key"];
 const LOCATION: &str = "location.json";
+/// AltHarbor's log, without `.log` (tauri-plugin-log adds it). The one name the logger, the Debug tab's
+/// history, the diagnostics report and `fatal` all use. Older `roalt.log` files are left where they are.
+pub const LOG_NAME: &str = "altharbor";
+
+/// The log file in a data folder.
+pub fn log_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("logs").join(format!("{LOG_NAME}.log"))
+}
 
 /// `%LOCALAPPDATA%\AltHarbor\location.json`: where the data folder was moved to (and from, until
 /// the next start has deleted the old database).
@@ -112,9 +125,15 @@ pub fn default_dir() -> PathBuf {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("AltHarbor")
 }
 
+/// A test run's data folder (`ROALT_DATA_DIR`). Everything AltHarbor keeps lives in it, the
+/// updates folder included, so a test run never touches an installed copy's data.
+pub fn test_dir() -> Option<PathBuf> {
+    std::env::var_os("ROALT_DATA_DIR").map(PathBuf::from)
+}
+
 /// A test run (`ROALT_DATA_DIR`): its data folder can't be moved.
 pub fn data_dir_overridden() -> bool {
-    std::env::var_os("ROALT_DATA_DIR").is_some()
+    test_dir().is_some()
 }
 
 /// `ROALT_DATA_DIR` (test runs), else the folder `%LOCALAPPDATA%\AltHarbor\location.json` names
@@ -122,8 +141,8 @@ pub fn data_dir_overridden() -> bool {
 /// (`movedFrom`): `init` deletes its database files once the new database has opened, then
 /// drops `movedFrom`. Err: the moved folder isn't available (a message for `fatal`).
 fn data_dir() -> std::result::Result<(PathBuf, Option<PathBuf>), String> {
-    if let Some(d) = std::env::var_os("ROALT_DATA_DIR") {
-        return Ok((d.into(), None));
+    if let Some(d) = test_dir() {
+        return Ok((d, None));
     }
     let default = default_dir();
     let json = std::fs::read_to_string(default.join(LOCATION)).ok();
@@ -264,7 +283,7 @@ fn main_window(app: &TauriApp, data_dir: &Path, skip_splash: bool) -> tauri::Res
 /// Debug builds only: DevTools protocol for automated UI checks on a hidden desktop. Every window
 /// on the UI's WebView2 profile passes the same (WebView2 refuses a second set of options).
 pub(crate) fn cdp_args() -> Option<String> {
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "update-e2e"))]
     if let Ok(port) = std::env::var("ROALT_CDP_PORT") {
         return Some(format!("--remote-debugging-port={port} --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"));
     }
@@ -278,6 +297,12 @@ fn main_only(handler: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         if invoke.message.webview_ref().label() != "main" {
             log::warn!("refused command {} from window {}", invoke.message.command(), invoke.message.webview_ref().label());
             invoke.resolver.reject("not allowed");
+            return true;
+        }
+        // The update hold: only read-only commands until it ends (`update::hold`).
+        if let Some(why) = update::hold::refuses(invoke.message.command()) {
+            log::info!("refused {} during the update hold", invoke.message.command());
+            invoke.resolver.reject(why);
             return true;
         }
         handler(invoke)
@@ -351,22 +376,24 @@ static LOG_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// A startup failure the user must see: there is no window to show it in.
 fn fatal(message: &str) -> ! {
     use std::io::Write;
+    // A supervised start after an update: the watchdog rolls back instead of waiting.
+    update::probation::error("start-up failed");
     use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    let message = diagnostics::safe_text(message);
     log::error!("{message}");
     // Before the log plugin exists `log::error!` goes nowhere, so append the line directly.
     if let Some(dir) = LOG_DIR.get()
-        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("roalt.log"))
+        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join(format!("{LOG_NAME}.log")))
     {
         let _ = writeln!(f, "[fatal] {message}");
     }
     // SAFETY: a plain modal message box with no owner window.
-    unsafe { MessageBoxW(None, &windows::core::HSTRING::from(message), windows::core::w!("AltHarbor"), MB_ICONERROR | MB_OK) };
+    unsafe { MessageBoxW(None, &windows::core::HSTRING::from(message.as_str()), windows::core::w!("AltHarbor"), MB_ICONERROR | MB_OK) };
     std::process::exit(1)
 }
 
 /// Panics go to the log (release has no console and aborts on panic, so nothing else sees them).
 fn panic_hook() {
-    let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let what = info
             .payload()
@@ -378,7 +405,6 @@ fn panic_hook() {
         let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
         log::error!("panic in thread {thread} at {at}: {what}");
         log::logger().flush();
-        previous(info);
     }));
 }
 
@@ -420,8 +446,12 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
         r => r,
     }
     .map_err(|e| tr!("AltHarbor can't open its database {path}: {why}", path = db_path.display(), why = e.message()))?;
+    update::probation::progress("database");
+    #[cfg(feature = "update-e2e")]
+    self_update::e2e::fault_after_database(&db);
     // Not on a read error: every profile would look orphaned.
     if let Ok(accounts) = db.accounts() {
+        diagnostics::set_accounts(&accounts);
         webview::sweep_orphan_profiles(data_dir, &accounts.iter().map(|a| a.id).collect::<Vec<_>>());
     }
     let record = db.vault_record().map_err(|e| e.message())?;
@@ -475,6 +505,8 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
         metrics: instances::metrics::Sampler::new(),
         bulk: launcher::bulk::Bulk::new(),
         pressure: instances::pressure::Monitor::new(),
+        afk: std::sync::Arc::new(instances::afk::Control::new()),
+        awake: std::sync::Arc::new(instances::awake::KeepAwake::new()),
         signup: signup::Signup::default(),
         bench: launcher::bench::Bench::default(),
         discord: discord::Discord::new(),
@@ -496,8 +528,6 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
     if let Err(e) = tray::setup(app.handle()) {
         log::warn!("no tray icon: {e}");
     }
-    // Before anything else is started, so a newer AltHarbor is offered as soon as possible.
-    self_update::spawn(app.handle().clone());
     app.manage(splash::Pending::default());
     main_window(app, data_dir, settings.skip_splash).map_err(|e| {
         tr!(
@@ -506,18 +536,28 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
             why = e
         )
     })?;
-    spawn_auto_lock(app.handle().clone());
-    instances::Tracker::spawn(app.handle().clone());
-    instances::pressure::spawn(app.handle().clone());
-    instances::afk::spawn(app.handle().clone());
-    network::spawn(app.handle().clone());
-    launcher::flags::restore();
-    launcher::client_settings::spawn(app.handle().clone());
-    discord::spawn(app.handle().clone());
-    rpc::spawn(app.handle().clone());
-    launcher::update::spawn(app.handle().clone());
-    remind_bandwidth(app.handle().clone());
+    update::probation::progress("window");
+    // In a supervised start after an update, background work waits until the watchdog confirms
+    // health: nothing may be written that a rollback would discard.
+    let handle = app.handle().clone();
+    update::probation::defer(move || start_background(handle));
     Ok(())
+}
+
+fn start_background(handle: AppHandle) {
+    self_update::spawn(handle.clone());
+    spawn_auto_lock(handle.clone());
+    instances::Tracker::spawn(handle.clone());
+    instances::pressure::spawn(handle.clone());
+    instances::afk::spawn(handle.clone());
+    instances::awake::spawn(handle.clone());
+    network::spawn(handle.clone());
+    launcher::flags::restore();
+    launcher::client_settings::spawn(handle.clone());
+    discord::spawn(handle.clone());
+    rpc::spawn(handle.clone());
+    launcher::update::spawn(handle.clone());
+    remind_bandwidth(handle);
 }
 
 /// Windows drops the bandwidth policy when it restarts; AltHarbor never sets it again on its own
@@ -588,6 +628,8 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
                 log::warn!("could not hide the main window to the tray: {e}");
             }
             set_main_shown(window.app_handle(), false);
+        } else if unsaved_signup_keeps_open(window.app_handle()) {
+            api.prevent_close();
         } else if browse::is_open() {
             // Browse is a child of this window: closing it would take Browse's page (and the newest
             // cookie in it) along before it could be kept. Browse closes first, then the window.
@@ -603,7 +645,24 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     }
 }
 
+/// Audit 2026-11-16: closing the window or tray Quit used to drop a signup whose account was
+/// created but not saved yet (its cookie and password live in memory only). Now the window comes
+/// back with the reason, as a restart for an update or a data-folder move already did.
+fn unsaved_signup_keeps_open(app: &tauri::AppHandle) -> bool {
+    app.try_state::<App>().is_some_and(|s| s.signup.keeps_app_open(|| tray::show_main(app), |why| commands::notice(app, true, why)))
+}
+
 fn main() {
+    if let Some(code) = update::watchdog::main_mode() {
+        std::process::exit(code);
+    }
+    // Started by the watchdog after an update: the session first, then the hold.
+    update::probation::enter_if_asked();
+    if !update::probation::active()
+        && let Some(message) = update::on_normal_start()
+    {
+        fatal(&message);
+    }
     webview::clear_webview2_env();
     // Windows' language until the settings are read.
     i18n::set("");
@@ -621,12 +680,12 @@ fn main() {
         .plugin(
             tauri_plugin_log::Builder::new()
                 .clear_targets()
-                .target(Target::new(TargetKind::Folder { path: log_dir, file_name: Some("altharbor".into()) }))
+                .target(Target::new(TargetKind::Folder { path: log_dir, file_name: Some(LOG_NAME.into()) }).format(|out, message, _| out.finish(format_args!("{}", diagnostics::safe_text(&message.to_string())))))
                 // The Debug tab (`log://log` events); its history comes from `commands::debug_tail`.
-                .target(Target::new(TargetKind::Webview))
+                .target(Target::new(TargetKind::Webview).format(|out, message, _| out.finish(format_args!("{}", diagnostics::safe_text(&message.to_string())))))
                 .level(log::LevelFilter::Info)
                 .level_for("altharbor", log::LevelFilter::Debug)
-                // roalt.log plus the 4 before it, 5 MB each.
+                // The log plus the 4 before it, 5 MB each.
                 .max_file_size(5 << 20)
                 .rotation_strategy(RotationStrategy::KeepSome(5))
                 .build(),
@@ -649,6 +708,13 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(move |app| {
             panic_hook();
+            update::probation::progress("setup");
+            if let Some(note) = update::start_note() {
+                log::info!("{note}");
+            }
+            if let Some(note) = update::cleanup_note() {
+                log::info!("{note}");
+            }
             if let Err(message) = init(app, &data_dir, moved_from.as_deref()) {
                 fatal(&message);
             }
@@ -708,6 +774,11 @@ fn main() {
             commands::instance_set_limits,
             commands::instance_trim,
             commands::instance_set_anti_afk,
+            commands::afk_status,
+            commands::keep_awake_status,
+            commands::afk_start,
+            commands::afk_stop,
+            commands::afk_set_account,
             commands::instances_metrics,
             commands::system_usage,
             commands::instance_stop_relaunch,
@@ -751,6 +822,12 @@ fn main() {
             commands::self_update_status,
             commands::self_update_check,
             commands::self_update_install,
+            commands::self_update_download,
+            commands::self_update_cancel,
+            commands::self_update_state,
+            commands::self_update_token_set,
+            commands::self_update_token_clear,
+            commands::update_ui_mounted,
             commands::data_dir_info,
             commands::data_dir_open,
             commands::data_dir_move,
@@ -758,6 +835,7 @@ fn main() {
             commands::logs_clean,
             commands::browser_data_reset,
             commands::debug_tail,
+            commands::debug_copy_text,
             commands::debug_log,
             commands::background_set,
             commands::background_clear,
@@ -786,7 +864,13 @@ fn main() {
             commands::resources_policy_set,
             signup::signup_suggest,
             signup::signup_start,
-            signup::signup_generated_password,
+            signup::signup_status,
+            signup::signup_draft,
+            signup::signup_new_password,
+            signup::signup_password,
+            signup::signup_check_name,
+            signup::signup_show_window,
+            signup::signup_fill_report,
             signup::signup_commit,
             signup::signup_cancel,
             launcher::bench::bench_start,
@@ -801,6 +885,12 @@ fn main() {
         .run(|app, event| {
             // Before the Exit event: the clipboard plugin has cleaned up by then.
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
+                if unsaved_signup_keeps_open(app) {
+                    api.prevent_exit();
+                    return;
+                }
+                // Closed during a supervised start after an update: not a failure.
+                update::probation::quit_by_user();
                 // Browse keeps its account's newest cookie as it closes, which can't run here on
                 // the main thread: quit once it has. A restart can't wait; the next start sweeps.
                 if browse::is_open() && *code != Some(tauri::RESTART_EXIT_CODE) {
@@ -818,6 +908,10 @@ fn main() {
                 log::info!("shutting down");
                 // The next start follows the running clients again (`Tracker::readopt`).
                 if let Some(s) = app.try_state::<App>() {
+                    // No more AFK input from here on.
+                    s.afk.shut_down();
+                    // Automatic sleep is allowed again before AltHarbor goes.
+                    s.awake.shut_down();
                     s.tracker.persist(&s.db, true);
                     // Time in a game counted since the last minute's write.
                     let now = commands::now_ms();
@@ -912,11 +1006,24 @@ mod tests {
         std::fs::remove_dir_all(&tmp).unwrap();
     }
 
+    /// The logger, the Debug tab's history, the diagnostics report and `fatal` read and write one file
+    /// (the rebrand once renamed only the logger's, so the Debug tab showed nothing).
+    #[test]
+    fn one_log_file_for_the_logger_debug_tab_reports_and_fatal() {
+        assert_eq!(log_file(Path::new(r"C:\d")), Path::new(r"C:\d\logs\altharbor.log"));
+        let old = concat!("\"roalt", ".log\"");
+        for (name, code) in [("main.rs", include_str!("main.rs")), ("commands.rs", include_str!("commands.rs")), ("diagnostics.rs", include_str!("diagnostics.rs"))] {
+            assert!(!code.contains(old), "{name} still names the old log file");
+        }
+        let commands = include_str!("commands.rs");
+        assert_eq!(commands.matches("crate::log_file(&s.data_dir)").count(), 2, "debug_tail and the diagnostics report");
+    }
+
     #[test]
     fn a_finished_move_deletes_only_the_old_database() {
         let tmp = temp_dir();
         let (old, new) = (tmp.join("old"), tmp.join("new"));
-        for f in DB_FILES.iter().chain(&["notes.txt", r"logs\roalt.log", r"webview\x"]) {
+        for f in DB_FILES.iter().chain(&["notes.txt", r"logs\altharbor.log", r"webview\x"]) {
             touch(&old.join(f));
             touch(&new.join(f));
         }
@@ -936,7 +1043,7 @@ mod tests {
         assert!(remove_old_db(&new, &old));
         assert_eq!(left(&old), 0);
         assert_eq!(left(&new), DB_FILES.len());
-        assert!(old.join("notes.txt").exists() && old.join(r"logs\roalt.log").exists() && old.join(r"webview\x").exists());
+        assert!(old.join("notes.txt").exists() && old.join(r"logs\altharbor.log").exists() && old.join(r"webview\x").exists());
         // Already gone: nothing to do.
         assert!(remove_old_db(&new, &old));
         std::fs::remove_dir_all(&tmp).unwrap();

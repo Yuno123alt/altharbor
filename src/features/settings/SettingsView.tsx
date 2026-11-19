@@ -1,21 +1,25 @@
 import "./settings.css";
 import { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { SECTION_ICON, SECTION_VIEW, useNavigationRequests, VIEW_NAME, type Section, type View } from "../../app/navigation";
-import { t } from "../../i18n";
+import { requestNavigation, SECTION_ICON, SECTION_VIEW, useNavigationRequests, VIEW_NAME, type Section, type View } from "../../app/navigation";
+import { t, tx } from "../../i18n";
 import { Input } from "../../ui/Field";
 import { Icon, type IconName } from "../../ui/Icon";
 import { ListPresence, RISE, SPRING, Swap, TWEEN } from "../../ui/motion";
 import { AREAS, type SettingsArea } from "./areas";
+import { harborSkin } from "../../app/Harbor";
+import { Button } from "../../ui/Button";
+import { openUpdate } from "../update/UpdateDialog";
+import { useAvailableUpdate } from "./UpdateBanner";
 import { jumpTo, requestJump } from "./jump";
 import { EntryRow, Renderers, SearchHits, useCtx, type RowRenderers } from "./kit/SettingRow";
 import { SettingSection } from "./kit/SettingSection";
 import { dyn, shown } from "./registry";
 import { keyOf, placeNames, search, type Hit, type HitGroup } from "./search";
-import { SelfUpdateRow, SupportRow, VersionRow } from "./rows/about";
+import { SelfUpdateRow, SupportRow, VersionRow, WhatsNewRow } from "./rows/about";
 import { AccentRow, BackgroundRow, MotionRow, SoundRow } from "./rows/appearance";
 import { BackupRow, BrowserDataRow, CleanLogsRow, DataFolderRow } from "./rows/data";
-import { BreakerRow, ClientCard, MultiRow, ShutdownRow } from "./rows/launching";
+import { BreakerRow, ClientCard, KeepAwakeRow, MultiRow, ShutdownRow } from "./rows/launching";
 import { EncryptionRow, MasterPasswordRow, PublicNetworkRow, RecoveryCodeRow } from "./rows/security";
 import { ShortcutsTable } from "./rows/shortcuts";
 
@@ -23,6 +27,7 @@ import { ShortcutsTable } from "./rows/shortcuts";
 const RENDERERS: RowRenderers = {
   multi: MultiRow,
   breaker: BreakerRow,
+  keepAwake: KeepAwakeRow,
   shutdown: ShutdownRow,
   client: ClientCard,
   accent: AccentRow,
@@ -39,6 +44,7 @@ const RENDERERS: RowRenderers = {
   browserData: BrowserDataRow,
   selfUpdate: SelfUpdateRow,
   version: VersionRow,
+  whatsNew: WhatsNewRow,
   support: SupportRow,
 };
 
@@ -73,7 +79,11 @@ export function SettingsView({ area = "launching" }: { area?: SettingsArea }) {
   const hits = groups?.reduce((n, g) => n + g.hits.length, 0) ?? 0;
   const first = groups?.[0]?.hits[0]?.row;
   const def = AREAS.find((a) => a.id === area)!;
-  const title = groups ? t("settings.title") : t(def.label);
+  // Harbor: a fixed title, the areas in a side list, the area's name over its first group.
+  const harbor = harborSkin();
+  const title = groups || harbor ? t("settings.title") : t(def.label);
+  // Whether or not Later put it off: Later stops interruptions, and here the user came looking.
+  const offer = useAvailableUpdate();
   // Before the frame a jump into the new area lands in (jump.ts), so it doesn't undo that scroll.
   useLayoutEffect(() => {
     main.current?.scrollTo({ top: 0, behavior: "instant" });
@@ -82,57 +92,82 @@ export function SettingsView({ area = "launching" }: { area?: SettingsArea }) {
   return (
     <main ref={main} className="scroll flex-1 min-w-0 page">
       <Renderers value={RENDERERS}>
-        <div className="set-page">
-          <header className="set-head">
-            <h1 className="page-title relative">
-              <Swap k={title}>{title}</Swap>
-            </h1>
-            <div className="set-search">
-              <Input
-                id="settings-search"
-                type="search"
-                leading="search"
-                data-find
-                aria-label={t("settings.searchLabel")}
-                placeholder={t("settings.searchPlaceholder")}
-                value={q}
-                onChange={(e) => setFind({ q: e.target.value, found: e.target.value.trim() ? search(e.target.value, ctx) : null })}
-                // Ctrl+F focuses it without scrolling: bring it back into view from far down.
-                onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape" && q) {
-                    e.stopPropagation();
-                    setFind(NO_FIND);
-                  } else if (e.key === "Enter" && first) {
-                    e.preventDefault();
-                    (first.place.view === "settings" ? requestJump : jumpTo)(first.id);
-                  }
-                }}
-              />
-              <p role="status" className="sr-only">
-                {groups && (hits ? t("settings.searchCount", { count: hits }) : t("settings.searchNone", { q: foundQ.trim() }))}
-              </p>
+        <div className="set-page" data-nav={harbor || undefined}>
+          {/* Harbor has no sidebar: its areas are a list here (the classic skin picks them in the island). */}
+          {harbor && (
+            <nav className="set-nav" aria-label={t("app.nav.settings")}>
+              {AREAS.map((a) => (
+                <button key={a.id} type="button" aria-current={a.id === area && !groups ? "page" : undefined} onClick={() => requestNavigation("settings", a.id)}>
+                  {t(a.label)}
+                </button>
+              ))}
+            </nav>
+          )}
+          <div className="set-col">
+            <header className="set-head">
+              <h1 className="page-title relative">
+                <Swap k={title}>{title}</Swap>
+              </h1>
+              <div className="set-search">
+                <Input
+                  id="settings-search"
+                  type="search"
+                  leading="search"
+                  data-find
+                  aria-label={t("settings.searchLabel")}
+                  placeholder={t("settings.searchPlaceholder")}
+                  value={q}
+                  onChange={(e) => setFind({ q: e.target.value, found: e.target.value.trim() ? search(e.target.value, ctx) : null })}
+                  // Ctrl+F focuses it without scrolling: bring it back into view from far down.
+                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && q) {
+                      e.stopPropagation();
+                      setFind(NO_FIND);
+                    } else if (e.key === "Enter" && first) {
+                      e.preventDefault();
+                      (first.place.view === "settings" ? requestJump : jumpTo)(first.id);
+                    }
+                  }}
+                />
+                <p role="status" className="sr-only">
+                  {groups && (hits ? t("settings.searchCount", { count: hits }) : t("settings.searchNone", { q: foundQ.trim() }))}
+                </p>
+              </div>
+            </header>
+            {harbor && offer && !groups && (
+              <section className="panel set-offer" aria-label={t("update.available.title")}>
+                <div className="set-text">
+                  <p className="set-offer-title">{t("update.available.title")}</p>
+                  <p className="set-hint">
+                    {tx("update.availableVersion", { version: <span className="mono">{offer}</span> })} · {t("update.available.lead")}
+                  </p>
+                </div>
+                <Button variant="primary" size="md" icon="download" onClick={openUpdate}>
+                  {t("update.view")}
+                </Button>
+              </section>
+            )}
+            <div className="relative">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.div
+                  key={groups ? "search" : area}
+                  initial={{ opacity: 0, y: RISE.md }}
+                  animate={{ opacity: 1, y: 0, transition: SPRING.smooth }}
+                  exit={{ opacity: 0, transition: TWEEN.exit }}
+                >
+                  {groups ? (
+                    <Results q={foundQ} groups={groups} />
+                  ) : area === "shortcuts" ? (
+                    <div className="panel set-group">
+                      <ShortcutsTable />
+                    </div>
+                  ) : (
+                    def.groups.map((g) => <SettingSection key={g.label ?? ""} label={g.label ?? (harbor ? def.label : undefined)} ids={g.ids} />)
+                  )}
+                </motion.div>
+              </AnimatePresence>
             </div>
-          </header>
-          <div className="relative">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.div
-                key={groups ? "search" : area}
-                initial={{ opacity: 0, y: RISE.md }}
-                animate={{ opacity: 1, y: 0, transition: SPRING.smooth }}
-                exit={{ opacity: 0, transition: TWEEN.exit }}
-              >
-                {groups ? (
-                  <Results q={foundQ} groups={groups} />
-                ) : area === "shortcuts" ? (
-                  <div className="panel set-group">
-                    <ShortcutsTable />
-                  </div>
-                ) : (
-                  def.groups.map((g) => <SettingSection key={g.label ?? ""} label={g.label} ids={g.ids} />)
-                )}
-              </motion.div>
-            </AnimatePresence>
           </div>
         </div>
       </Renderers>

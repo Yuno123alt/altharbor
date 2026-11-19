@@ -1,3 +1,5 @@
+; NOT USED BY ALTHARBOR (2026-11-14): upstream RoALT's installer (RoALT's name, AppId and mutex),
+; kept for reference only. scriptsuild-installer.ps1 refuses to build it.
 ; RoALT for Windows: a per-user install of the app, no admin rights.
 ; Build it with scripts\build-installer.ps1, which passes the version from
 ; src-tauri\tauri.conf.json and where cargo put the release build.

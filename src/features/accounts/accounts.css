@@ -111,6 +111,9 @@
   }
 
   /* ---- Header and filters ---- */
+  .acc-filters {
+    align-items: center;
+  }
   .acc-need {
     min-height: 26px;
     color: var(--attention);
@@ -220,6 +223,97 @@
     border-top: 1px solid var(--line);
   }
 
+  /* ---- Quieter Harbor (approved 2026-11-17): surfaces step instead of outlines; the filters and the
+     header's secondary actions are quiet until hovered or on; the open row and the details read as
+     one. The light look keeps its panel hairline, where white on light grey alone would not hold. ---- */
+  :root[data-skin="harbor"] {
+    .acc-head .pill-toolbar .btn:not(.btn-primary, .btn-danger) {
+      box-shadow: none;
+    }
+    .acc-filters .chip {
+      box-shadow: none;
+    }
+    .acc-filters .chip:hover {
+      background: var(--hover);
+    }
+    .acc-filters .chip[data-on],
+    .acc-filters .chip[aria-pressed="true"] {
+      background: var(--nav-current, var(--sel));
+      box-shadow: none;
+      font-weight: 600;
+    }
+    .acc-table thead th {
+      background: var(--surface-1);
+    }
+    /* The open row: its fill, and a short ice bar at its start edge. */
+    .acc-table .row[aria-current] > td:first-child {
+      box-shadow: inset 2px 0 0 var(--accent-text); /* taste-skill-ignore: marks the open row, not depth */
+    }
+    &[dir="rtl"] .acc-table .row[aria-current] > td:first-child {
+      box-shadow: inset -2px 0 0 var(--accent-text); /* taste-skill-ignore: marks the open row, not depth */
+    }
+    /* Row actions: filled, not outlined. Play turns cobalt on hover; the fix reads as a soft button. */
+    .acc-table :is(.acc-play, .acc-fix) {
+      background: var(--surface-3);
+      box-shadow: none;
+      color: var(--fg);
+    }
+    .acc-table .acc-play:hover {
+      background: var(--accent);
+      color: var(--on-accent, #fff);
+    }
+    .acc-table .acc-fix:hover {
+      background: var(--nav-current, var(--sel));
+    }
+    .acc-dock {
+      margin-inline-start: 12px;
+      border-radius: var(--r-lg);
+      background: var(--surface-1);
+    }
+    /* The details' tabs: words on a hairline, the open one underlined in ice. */
+    .acc-tabs {
+      display: flex;
+      gap: 18px;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: inset 0 -1px 0 var(--line);
+    }
+    .acc-tabs .seg {
+      flex: none;
+      min-height: 34px;
+      padding: 0;
+      border-radius: 0;
+      font-size: inherit;
+    }
+    .acc-tabs .seg[aria-selected="true"] {
+      font-weight: 600;
+    }
+    .acc-tabs .seg:focus-visible {
+      outline-offset: -2px;
+    }
+    .acc-tabs .seg-thumb {
+      background: transparent;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .acc-tabs .seg-thumb::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      height: 2px;
+      background: var(--accent-text);
+    }
+  }
+  :root[data-skin="harbor"]:not([data-theme="light"]) :is(.acc-filters + div > .panel, .acc-dock) {
+    box-shadow: none;
+  }
+  .acc-table th.acc-c-act {
+    width: 1%;
+    white-space: nowrap;
+  }
+
   /* Windows contrast themes drop shadows and author colours. */
   @media (forced-colors: active) {
     .acc-sheet {
@@ -228,6 +322,10 @@
     /* The open row's fill is dropped: a frame instead. */
     .acc-table .row[aria-current] > td {
       border-block: 2px solid Highlight;
+    }
+    .acc-tabs .seg-thumb::after {
+      forced-color-adjust: none;
+      background: Highlight;
     }
     .acc-need[aria-pressed="true"] {
       forced-color-adjust: none;

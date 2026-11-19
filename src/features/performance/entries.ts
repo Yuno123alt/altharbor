@@ -12,8 +12,9 @@ const mb = { unit: { text: "MB" }, short: { text: "MB" } } as const;
 export const PERFORMANCE_ENTRIES: readonly Entry[] = [
   // Search-only: the cards above the rows.
   { id: "presets", place: { view: "performance", group: "performance.presets" }, label: "performance.presets", control: { kind: "action" } },
-  { id: "maxAlts", place: { view: "performance", group: "performance.presets" }, label: "performance.preset.maxAlts", hint: "performance.tagMaxAlts", control: { kind: "action" } },
-  { id: "balanced", place: { view: "performance", group: "performance.presets" }, label: "performance.preset.balanced", hint: "performance.tagBalanced", control: { kind: "action" } },
+  { id: "mainAccount", place: { view: "performance", group: "performance.presets" }, label: "performance.preset.mainAccount", hint: "performance.tagMainAccount", control: { kind: "action" }, aliases: ["main", "full quality"] },
+  { id: "balancedAlt", place: { view: "performance", group: "performance.presets" }, label: "performance.preset.balancedAlt", hint: "performance.tagBalancedAlt", control: { kind: "action" }, aliases: ["balanced", "alt"] },
+  { id: "lowResourceAlt", place: { view: "performance", group: "performance.presets" }, label: "performance.preset.lowResourceAlt", hint: "performance.tagLowResourceAlt", control: { kind: "action" }, aliases: ["max alts", "low", "alt"] },
   { id: "defaults", place: { view: "performance", group: "performance.presets" }, label: "performance.preset.defaults", hint: "performance.tagDefaults", control: { kind: "action" } },
   { id: "bench", place: { view: "performance", group: "performance.bench.title" }, label: "performance.bench.title", hint: "performance.bench.intro", control: { kind: "action" }, aliases: ["benchmark", "measure"] },
 

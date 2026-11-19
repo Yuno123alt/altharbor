@@ -21,8 +21,11 @@ import { Island } from "../ui/island/Island";
 import type { IslandLeaf, IslandModel } from "../ui/island/model";
 import { markViewEntering } from "../ui/motion";
 import { Divider, usePanelWidth } from "../ui/Resizer";
+import { WhatsNew } from "../features/whatsnew/WhatsNew";
+import { UpdateDialog, useUpdateOffers } from "../features/update/UpdateDialog";
+import { harborSkin, HarborMenu, HarborStatus } from "./Harbor";
 import { LiveActivities } from "./LiveActivities";
-import { MAIN_SECTIONS, requestNavigation, SECTION_ICON, SECTION_VIEW, SHORTCUT_VIEW, shortcutFor, TOOL_SECTIONS, useNavigationRequests, VIEW_NAME, type BrowseRequest, type Request, type Section, type View } from "./navigation";
+import { HARBOR_MAIN, HARBOR_TOOLS, MAIN_SECTIONS, requestNavigation, SECTION_ICON, SECTION_VIEW, SHORTCUT_VIEW, shortcutFor, TOOL_SECTIONS, useNavigationRequests, VIEW_NAME, type BrowseRequest, type Request, type Section, type View } from "./navigation";
 
 // Home is the start; every other view is its own chunk, fetched once Home has painted.
 const viewChunks: (() => Promise<unknown>)[] = [];
@@ -40,6 +43,10 @@ const LabView = lazyView(() => import("../features/lab/LabView"), (m) => m.LabVi
 const PerformanceView = lazyView(() => import("../features/performance/PerformanceView"), (m) => m.PerformanceView);
 const ServersView = lazyView(() => import("../features/servers/ServersView"), (m) => m.ServersView);
 const SettingsView = lazyView(() => import("../features/settings/SettingsView"), (m) => m.SettingsView);
+const SessionsView = lazyView(() => import("../features/harbor/SessionsView"), (m) => m.SessionsView);
+const ResourcesView = lazyView(() => import("../features/harbor/ResourcesView"), (m) => m.ResourcesView);
+const SignupView = lazyView(() => import("../features/harbor/SignupView"), (m) => m.SignupView);
+const AfkView = lazyView(() => import("../features/harbor/AfkView"), (m) => m.AfkView);
 
 const MAIN = ".stage main";
 /** Numbers Browse's asks; outlives the shell (a lock unmounts it), as Browse's "already followed" does. */
@@ -65,8 +72,10 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
   const accounts = useAccounts();
   const groups = useGroups();
   const instances = useInstances().data ?? [];
-  const [view, setView] = useState<View>("dashboard");
-  const [area, setArea] = useState<SettingsArea>("launching");
+  // Dev preview only (dead code in production): `?view=accounts` opens on that view for renders.
+  const [view, setView] = useState<View>(() => (import.meta.env.DEV && (new URLSearchParams(location.search).get("view") as View | null)) || "dashboard");
+  // Dev preview only: `?area=appearance` with `?view=settings`.
+  const [area, setArea] = useState<SettingsArea>(() => (import.meta.env.DEV && (new URLSearchParams(location.search).get("area") as SettingsArea | null)) || "launching");
   const [group, setGroup] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   // The Launch view's accounts; the last one launched until something else is picked.
@@ -85,6 +94,8 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
   const [adding, setAdding] = useState(false);
   const [addOn, setAddOn] = useState<AddTab>("login");
   const phase = useSplashPhase();
+  // A newer release AltHarbor found by itself is offered once the shell is up (unlocked, splash gone).
+  useUpdateOffers(phase === "gone");
   // What takes the focus once that view is on screen: its <main> (a shortcut), or a field. Tied to
   // the view: a switch still pending when the next one is asked for commits first, and must not use it.
   const focusNext = useRef<{ view: View; to: string } | null>(null);
@@ -234,12 +245,13 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
     go("launch");
   };
 
+  const harbor = harborSkin();
   const leaf = (s: Section): IslandLeaf => {
     const v = SECTION_VIEW[s];
     return {
       id: s,
-      icon: SECTION_ICON[s],
-      label: t(VIEW_NAME[v]),
+      icon: harbor && s === "play" ? "rocket" : SECTION_ICON[s],
+      label: s === "presets" ? t("harbor.nav.presets") : harbor && s === "home" ? t("harbor.nav.overview") : t(VIEW_NAME[v]),
       shortcut: shortcutFor(v),
       current: view === v,
       count: s === "accounts" && accounts.data!.length > 0 ? accounts.data!.length : undefined,
@@ -248,10 +260,10 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
   };
   const model: IslandModel = {
     label: t("app.sections"),
-    main: MAIN_SECTIONS.map(leaf),
+    main: (harbor ? HARBOR_MAIN : MAIN_SECTIONS).map(leaf),
     mainOrder: { ids: sectionOrder, onOrder: setSectionOrder },
     groups: [
-      { id: "tools", icon: "tools", label: t("app.nav.moreTools"), children: TOOL_SECTIONS.map(leaf), order: { ids: sectionOrder, onOrder: setSectionOrder } },
+      { id: "tools", icon: "tools", label: t("app.nav.moreTools"), children: (harbor ? HARBOR_TOOLS : TOOL_SECTIONS).map(leaf), order: { ids: sectionOrder, onOrder: setSectionOrder } },
       {
         id: "settings",
         icon: "settings",
@@ -270,11 +282,14 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
     ],
   };
 
-  const side = settings.tabLayout === "side";
+  const side = settings.tabLayout === "side" && !harbor;
   return (
+    <>
     <div className="shell">
       <span className="sr-only" aria-live="polite">{viewName}</span>
-      {islandSlot &&
+      {harbor && islandSlot && createPortal(<HarborMenu model={model} />, islandSlot)}
+      {!harbor &&
+        islandSlot &&
         phase !== "play" &&
         createPortal(<Island model={model} live={<LiveActivities accounts={accounts.data} settings={settings} onPick={launchAs} />} />, islandSlot)}
       {/* Where a launch button's pill flies from into the island; outlives the view that launched. */}
@@ -356,6 +371,14 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
             <PerformanceView />
           ) : view === "lab" ? (
             <LabView accounts={accounts.data} />
+          ) : view === "sessions" ? (
+            <SessionsView accounts={accounts.data} />
+          ) : view === "resources" ? (
+            <ResourcesView instances={instances} onPresets={() => go("performance")} />
+          ) : view === "afk" ? (
+            <AfkView accounts={accounts.data} />
+          ) : view === "signup" ? (
+            <SignupView onSaved={(id) => { showAll(); setSelected(id); }} />
           ) : (
             <SettingsView area={area} />
           )}
@@ -372,6 +395,11 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
           setSelected(a.id);
         }}
       />
+      {/* After the splash, never over the unlock screen (the shell only exists unlocked). */}
+      <WhatsNew ready={phase === "gone"} onGetStarted={() => (accounts.data!.length ? showAll() : openAdd())} />
+      <UpdateDialog />
     </div>
+    {harbor && <HarborStatus instances={instances} />}
+    </>
   );
 }

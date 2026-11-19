@@ -1,24 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import { useSettings, useVault } from "../../data";
+import { Logo } from "../../ui/Icon";
+import { prefersReducedMotion } from "../../ui/motion";
 import { setSplashPhase, type SplashPhase } from "./phase";
 import "./splash.css";
 
-/** When the window grows: the animation settles at 3 s (79% of 3.8 s), then holds 2 s. */
-const GROW_MS = 3000 + 2000;
 /** Set once the splash has run: a webview reload doesn't play it again. */
 const KEY = "roalt.splash";
-
-/** The AltHarbor tile (`Logo` in ui/Icon), with its hole as an evenodd cut-out. */
-const TILE =
-  "M8.5 7.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z M10.7 10.3h1.6a.4.4 0 0 1 .4.4v1.6a.4.4 0 0 1-.4.4h-1.6a.4.4 0 0 1-.4-.4v-1.6a.4.4 0 0 1 .4-.4z";
-
-function Tile({ className, fill }: { className: string; fill: string }) {
-  return (
-    <svg className={className} width="120" height="120" viewBox="0 0 18 18" aria-hidden="true">
-      <path transform="rotate(15 11.5 11.5)" fillRule="evenodd" fill={fill} d={TILE} />
-    </svg>
-  );
-}
 
 function seen() {
   // A dev preview with ?splash=1 plays it again.
@@ -36,26 +25,41 @@ function seen() {
 const FIRST: SplashPhase = seen() ? "gone" : "play";
 setSplashPhase(FIRST);
 
-/** The start-up splash over the app: the tile glitches into the AltHarbor mark, then the window
- * (opened small by `splash::start`) grows into the app and this fades away. */
+/** The start-up view: the Safe Passage mark reveals once (a 360 ms fade and settle; static with reduced
+ * motion) while AltHarbor actually starts. It leaves as soon as the app can show something real — the
+ * vault's state and the settings have loaded, or failed (then the error shows) — with no added hold
+ * and no loop while waiting. The window (opened small by `splash::start`) then grows into the app. */
 export function Splash() {
   const [state, setState] = useState<SplashPhase>(FIRST);
+  const vault = useVault();
+  const settings = useSettings();
+  const ready = (vault.isSuccess || vault.isError) && (settings.isSuccess || settings.isError);
 
   useEffect(() => setSplashPhase(state), [state]);
 
   useEffect(() => {
-    if (state !== "play") return;
-    // Plays even with Windows' animation effects off (theme.css leaves the splash out).
-    const grow = () => {
-      try {
-        sessionStorage.setItem(KEY, "1");
-      } catch {
-        // No storage: a reload plays it again.
-      }
-      // Fades once the window has grown, even if growing failed.
-      api.splashDone().finally(() => setState("out"));
+    if (state !== "play" || !ready) return;
+    try {
+      sessionStorage.setItem(KEY, "1");
+    } catch {
+      // No storage: a reload plays it again.
+    }
+    // Fades once the window has grown, even if growing failed.
+    let done = false;
+    api.splashDone().finally(() => {
+      if (done) return;
+      // Reduced motion: no fade to wait for.
+      setState(prefersReducedMotion() ? "gone" : "out");
+    });
+    return () => {
+      done = true;
     };
-    const t = setTimeout(grow, GROW_MS);
+  }, [state, ready]);
+
+  // The fade's end removes it; a missed transitionend (a hidden window) can't keep it on screen.
+  useEffect(() => {
+    if (state !== "out") return;
+    const t = setTimeout(() => setState("gone"), 400);
     return () => clearTimeout(t);
   }, [state]);
 
@@ -67,25 +71,11 @@ export function Splash() {
       onTransitionEnd={(e) => e.target === e.currentTarget && setState("gone")}
       aria-hidden="true"
     >
-      <div className="mark" data-tauri-drag-region>
-        <div className="logo">
-          <div className="cube" />
-          <div className="tile">
-            <Tile className="red" fill="#ff2a4d" />
-            <Tile className="cyan" fill="#22e8ff" />
-            <Tile className="core" fill="#949494" />
-            <Tile className="slice-a" fill="#ededed" />
-            <Tile className="slice-b" fill="#22e8ff" />
-          </div>
-        </div>
+      <Logo size={96} className="splash-mark" />
+      <div className="splash-word" data-tauri-drag-region>
+        <b>AltHarbor</b>
+        <span>v{import.meta.env.APP_VERSION}</span>
       </div>
-      <div className="mark">
-        <div className="word">
-          <b>ROALT</b>
-          <span>v{import.meta.env.APP_VERSION}</span>
-        </div>
-      </div>
-      <div className="scan" />
     </div>
   );
 }

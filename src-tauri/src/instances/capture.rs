@@ -358,17 +358,60 @@ fn scaled(gpu: &Gpu, size: SizeInt32, max_w: u32) -> Result<Scaled> {
 mod tests {
     use super::{last, level_for, request};
 
-    /// Captures the taskbar for real (needs a desktop session): `cargo test -- --ignored captures`.
+    /// Captures a window of its own for real (needs a desktop session; touches no other window,
+    /// so an auto-hidden taskbar doesn't matter): `cargo test -- --ignored captures`.
     #[test]
     #[ignore]
     fn captures_a_real_window() {
-        use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+        use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, BeginPaint, EndPaint, FillRect, GetStockObject, HBRUSH, PAINTSTRUCT, WHITE_BRUSH};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, TranslateMessage,
+            WINDOW_EX_STYLE, WM_PAINT, WNDCLASSW, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+        };
         use windows::core::w;
-        // SAFETY: looks up a window by class name.
-        let hwnd = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.expect("a taskbar");
+        // Left half black, right half white: a picture that can't be one flat colour.
+        unsafe extern "system" fn paint(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            if msg == WM_PAINT {
+                // SAFETY: a normal WM_PAINT on this thread's own window.
+                unsafe {
+                    let mut ps = PAINTSTRUCT::default();
+                    let dc = BeginPaint(hwnd, &mut ps);
+                    let mut r = RECT::default();
+                    let _ = GetClientRect(hwnd, &mut r);
+                    let mid = r.right / 2;
+                    FillRect(dc, &RECT { right: mid, ..r }, HBRUSH(GetStockObject(BLACK_BRUSH).0));
+                    FillRect(dc, &RECT { left: mid, ..r }, HBRUSH(GetStockObject(WHITE_BRUSH).0));
+                    let _ = EndPaint(hwnd, &ps);
+                }
+                return LRESULT(0);
+            }
+            // SAFETY: the default for everything else.
+            unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop2 = stop.clone();
+        // The window lives on a thread that pumps its messages until the test is done with it.
+        let owner = std::thread::spawn(move || unsafe {
+            let class = WNDCLASSW { lpfnWndProc: Some(paint), lpszClassName: w!("roalt-test-capture"), ..Default::default() };
+            RegisterClassW(&class);
+            let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), w!("roalt-test-capture"), w!("capture test"), WS_OVERLAPPEDWINDOW | WS_VISIBLE, 120, 120, 480, 320, None, None, None, None).unwrap();
+            tx.send(hwnd.0 as isize).unwrap();
+            let mut msg = MSG::default();
+            while !stop2.load(std::sync::atomic::Ordering::Relaxed) {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let _ = DestroyWindow(hwnd);
+        });
+        let hwnd = HWND(rx.recv().unwrap() as _);
         // The first request starts the capture; frames come once it runs.
         let mut shot = None;
-        for _ in 0..20 {
+        for _ in 0..40 {
             request(hwnd, 480);
             shot = last(hwnd);
             if shot.is_some() {
@@ -376,7 +419,9 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        let t = shot.expect("a picture of the taskbar").thumb;
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        owner.join().unwrap();
+        let t = shot.expect("a picture of the test window").thumb;
         assert!(t.width <= 480 && t.width > 0 && t.height > 0);
         assert_eq!(t.rgba.len(), (t.width * t.height * 4) as usize);
         assert!(t.rgba.chunks(4).any(|p| p[..3] != t.rgba[..3]), "not one flat colour");

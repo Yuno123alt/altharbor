@@ -3,7 +3,8 @@
 pub const USERS_AUTHENTICATED: &str = "https://users.roblox.com/v1/users/authenticated";
 pub const LOGIN_PAGE: &str = "https://www.roblox.com/login";
 /// Logged out, Roblox's home page is its signup form (AltHarbor signup assistant).
-pub const SIGNUP_PAGE: &str = "https://www.roblox.com/";
+/// Roblox's signup form; the home page no longer has one (checked 2026-11-13).
+pub const SIGNUP_PAGE: &str = "https://www.roblox.com/CreateAccount";
 pub const WWW: &str = "https://www.roblox.com/";
 /// `Origin` the website sends to auth.roblox.com and apis.roblox.com (`Referer` is `WWW`).
 pub const WEB_ORIGIN: &str = "https://www.roblox.com";

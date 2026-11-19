@@ -33,7 +33,7 @@ const SESSIONS_DIR: &str = "webview-sessions";
 /// In a profile while its window is open; still there at start-up → the profile may hold a cookie.
 pub(crate) const OPEN_MARK: &str = ".roalt-open";
 const POLL: Duration = Duration::from_millis(700);
-const LOGIN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+pub const LOGIN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 /// Variables WebView2 reads before (and instead of) the options Tauri passes it.
 const WEBVIEW2_VARS: [&str; 6] = [
@@ -90,39 +90,142 @@ pub async fn capture_login(app: &AppHandle, data_dir: &Path, fill: Option<&Login
     capture(app, data_dir, endpoints::LOGIN_PAGE, tr!("Sign in to Roblox — AltHarbor"), script).await
 }
 
-/// What fills Roblox's signup form (pure): the username and password fields only, each still
-/// empty, on www.roblox.com's top frame. Never touches the birthday or other profile fields
-/// (the user enters accurate information), never presses Sign Up, never touches a captcha.
-fn signup_script(username: &str, password: &str) -> Zeroizing<String> {
+/// What the signup assistant fills into Roblox's signup form; never stored.
+pub struct SignupFill {
+    pub username: String,
+    pub password: Secret,
+    /// (year, month 1-12, day), as the user entered it.
+    pub birthday: (u16, u8, u8),
+}
+
+/// What fills Roblox's signup form (pure), on www.roblox.com's top frame. The fields, as Roblox's
+/// /CreateAccount page had them on 2026-11-13: the username input `signup-username`, the password
+/// input `signup-v2-password` (earlier `signup-password`), and the birthday `<select>`s inside the
+/// wrappers `MonthDropdown` / `DayDropdown` / `YearDropdown` (earlier the selects themselves).
+/// Each is filled only while empty and marked done only once it holds a value (ours or the
+/// user's), so a field that isn't there yet, or a date list still loading, is tried again, and
+/// anything the user typed or changed stays. A field Roblox draws anew (a remount) is filled
+/// again if empty. Checked every second for the window's whole time limit. The page keeps a
+/// counts-only report in `window.__altharborFill` ({total, found, filled, kept}) that AltHarbor
+/// reads back (`fill_report`); it never holds a value. Never presses a button and never touches
+/// a captcha or verification.
+fn signup_script(f: &SignupFill) -> Zeroizing<String> {
     const BODY: &str = r#"if (location.hostname !== "www.roblox.com" || window.top !== window) return;
-const set = (el, v) => {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+const done = new WeakSet();
+const report = { total: 5, found: 0, filled: 0, kept: 0 };
+window.__altharborFill = report;
+const fire = (el) => {
   el.dispatchEvent(new Event("input", { bubbles: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
 };
-let tries = 0;
-const timer = setInterval(() => {
-  const u = document.getElementById("signup-username"), p = document.getElementById("signup-password");
-  if (u && p) {
-    clearInterval(timer);
-    if (!u.value) set(u, user);
-    if (!p.value) set(p, pass);
-  } else if (++tries >= 150) clearInterval(timer);
-}, 200);"#;
+const byId = (...ids) => ids.map((i) => document.getElementById(i)).find(Boolean) || null;
+const selectIn = (el) => (el && el.tagName === "SELECT" ? el : el && el.querySelector ? el.querySelector("select") : null);
+// "filled": AltHarbor put it there; "kept": it already had the user's value; "found": either, or still trying.
+const text = (el, v, seen) => {
+  if (!el) return;
+  seen.found++;
+  if (done.has(el)) return void seen[el.__altharbor ? "filled" : "kept"]++;
+  if (el.value) { done.add(el); seen.kept++; return; }
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+  fire(el);
+  if (el.value) { done.add(el); el.__altharbor = true; seen.filled++; }
+};
+const pick = (el, wanted, seen) => {
+  if (!el || !el.options) return;
+  seen.found++;
+  if (done.has(el)) return void seen[el.__altharbor ? "filled" : "kept"]++;
+  if (el.value && el.selectedIndex > 0) { done.add(el); seen.kept++; return; }
+  const o = [...el.options].find((o) => wanted.includes(o.value.trim().toLowerCase()) || wanted.includes(o.text.trim().toLowerCase()));
+  if (!o) return;
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, o.value);
+  fire(el);
+  if (el.value) { done.add(el); el.__altharbor = true; seen.filled++; }
+};
+const months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+const pad = (n) => String(n).padStart(2, "0");
+const m = months[month - 1] || "";
+const wantMonth = [String(month), pad(month), m, m.slice(0, 3)];
+const wantDay = [String(day), pad(day)];
+const wantYear = [String(year)];
+let ticks = 0;
+const tick = () => {
+  const seen = { found: 0, filled: 0, kept: 0 };
+  text(byId("signup-username"), user, seen);
+  text(byId("signup-v2-password", "signup-password"), pass, seen);
+  pick(selectIn(byId("MonthDropdown")), wantMonth, seen);
+  pick(selectIn(byId("DayDropdown")), wantDay, seen);
+  pick(selectIn(byId("YearDropdown")), wantYear, seen);
+  Object.assign(report, seen);
+  if (++ticks >= 900) clearInterval(timer);
+};
+const timer = setInterval(tick, 1000);
+tick();"#;
     let json = |s: &str| Zeroizing::new(serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into()));
-    Zeroizing::new(format!("(() => {{
-const user = {}, pass = {};
-{BODY}
-}})();", *json(username), *json(password)))
+    let (year, month, day) = f.birthday;
+    Zeroizing::new(format!(
+        "(() => {{\nconst user = {}, pass = {}, year = {year}, month = {month}, day = {day};\n{BODY}\n}})();",
+        *json(&f.username),
+        *json(f.password.expose())
+    ))
 }
 
 /// The signup assistant's window: Roblox's own signup page on the sign-in profile, with the
-/// suggested username and generated password put into empty fields. The user completes the
-/// form, the captcha and any verification; the cookie Roblox sets once the account exists is
-/// captured exactly as a sign-in's (`capture`), then the window closes and its browser exits.
-pub async fn capture_signup(app: &AppHandle, data_dir: &Path, fill: &LoginFill) -> Result<Secret> {
-    let script = signup_script(&fill.username, fill.password.expose());
-    capture(app, data_dir, endpoints::SIGNUP_PAGE, "Create a Roblox account — AltHarbor".to_owned(), Some(script)).await
+/// user's details put into empty fields (`signup_script`). The user completes the form, presses
+/// Sign Up and does the captcha and any verification; the cookie Roblox sets once the account
+/// exists is captured exactly as a sign-in's (`capture`), then the window closes and its browser exits.
+pub async fn capture_signup(app: &AppHandle, data_dir: &Path, fill: &SignupFill) -> Result<Secret> {
+    let script = signup_script(fill);
+    capture(app, data_dir, endpoints::SIGNUP_PAGE, tr!("Create a Roblox account — AltHarbor"), Some(script)).await
+}
+
+/// What the signup window's fill script reports (`signup_script`): counts of Roblox's five signup
+/// fields, never a value. `filled`: put there by AltHarbor; `kept`: already held the user's value.
+#[derive(serde::Serialize, serde::Deserialize, ts_rs::TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[ts(export)]
+pub struct FillReport {
+    pub total: u32,
+    pub found: u32,
+    pub filled: u32,
+    pub kept: u32,
+}
+
+/// WebView2 hands a script's result back as JSON; the script returns a JSON string (pure).
+fn parse_fill_report(json: &str) -> Option<FillReport> {
+    let inner: Option<String> = serde_json::from_str(json).ok()?;
+    serde_json::from_str(&inner?).ok()
+}
+
+/// Reads the fill report from the open signup window: None without one, before Roblox's page has
+/// run the script, or when WebView2 doesn't answer within 3 s.
+pub async fn fill_report(app: &AppHandle) -> Option<FillReport> {
+    let w = app.webview_windows().into_iter().find_map(|(l, w)| l.starts_with("login-").then_some(w))?;
+    let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+    w.with_webview(move |pv| {
+        // SAFETY: COM calls on the main thread (with_webview), on live interfaces from WebView2.
+        let r = unsafe {
+            pv.controller().CoreWebView2().and_then(|wv| {
+                let done = webview2_com::ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+                    let _ = tx.send(json);
+                    Ok(())
+                }));
+                wv.ExecuteScript(w!("JSON.stringify(window.__altharborFill || null)"), &done)
+            })
+        };
+        if let Err(e) = r {
+            log::debug!("signup window: fill report not read: {e}");
+        }
+    })
+    .ok()?;
+    let json = tokio::time::timeout(Duration::from_secs(3), rx).await.ok()?.ok()?;
+    parse_fill_report(&json)
+}
+
+/// Brings an open sign-in or signup window to the front.
+pub fn focus_login(app: &AppHandle) {
+    if let Some(w) = app.webview_windows().into_iter().find_map(|(l, w)| l.starts_with("login-").then_some(w)) {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
 }
 
 async fn capture(app: &AppHandle, data_dir: &Path, start: &str, title: String, script: Option<Zeroizing<String>>) -> Result<Secret> {
@@ -645,6 +748,34 @@ pub(crate) fn remove_profile(dir: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fill_report_is_read_as_counts_only() {
+        let r = parse_fill_report(r#""{\"total\":5,\"found\":5,\"filled\":4,\"kept\":1}""#);
+        assert_eq!(r, Some(FillReport { total: 5, found: 5, filled: 4, kept: 1 }));
+        assert_eq!(parse_fill_report("null"), None, "the script hasn't run yet");
+        assert_eq!(parse_fill_report(r#""null""#), None);
+        assert_eq!(parse_fill_report("garbage"), None);
+    }
+
+    #[test]
+    fn signup_opens_the_page_that_has_the_form() {
+        // The home page lost its signup form; /CreateAccount has it (checked live 2026-11-13).
+        assert_eq!(crate::roblox_api::endpoints::SIGNUP_PAGE, "https://www.roblox.com/CreateAccount");
+    }
+
+    #[test]
+    fn signup_fill_escapes_values_fills_only_empty_untouched_fields_and_never_submits() {
+        let f = SignupFill { username: "harborfox_27".into(), password: Secret::new("p\"a</script>"), birthday: (2001, 2, 9) };
+        let s = signup_script(&f);
+        assert!(s.contains(r#"const user = "harborfox_27", pass = "p\"a</script>", year = 2001, month = 2, day = 9;"#), "{}", *s);
+        for guard in ["done.has(el)", "if (el.value) { done.add(el); seen.kept++; return; }", "if (el.value && el.selectedIndex > 0) { done.add(el); seen.kept++; return; }", "www.roblox.com", "signup-v2-password", "querySelector(\"select\")"] {
+            assert!(s.contains(guard), "missing {guard}");
+        }
+        for never in ["click", "submit", "captcha", "localStorage"] {
+            assert!(!s.to_lowercase().contains(never), "{never}");
+        }
+    }
 
     fn cookie(name: &str, value: &str, domain: &str) -> Cookie<'static> {
         Cookie::build((name.to_owned(), value.to_owned())).domain(domain.to_owned()).build()

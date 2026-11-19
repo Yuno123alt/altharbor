@@ -8,6 +8,20 @@ import { writeStored } from "../ui/stored";
 export const THEME_KEY = "roalt.theme";
 /** The user's accent, read before first paint (and by the splash). */
 export const ACCENT_KEY = "roalt.accent";
+/** "christmas" while the Christmas look is chosen (absent: Harbor), read before first paint. */
+export const STYLE_KEY = "altharbor.style";
+/** "off" while Christmas decorations are off (absent: on), read before first paint. */
+export const DECOR_KEY = "altharbor.decor";
+
+/** Puts the look on <html>: `data-style="christmas"` and `data-decor` (CSS shows it only on the dark
+ * appearance). Called before first paint (main.tsx) and on every change. */
+export function applyStyle(style: string | null | undefined, decorations: boolean) {
+  const root = document.documentElement;
+  if (style === "christmas") root.dataset.style = "christmas";
+  else delete root.dataset.style;
+  if (style === "christmas" && decorations) root.dataset.decor = "";
+  else delete root.dataset.decor;
+}
 
 /** Surfaces that turn see-through over a background image, and how much of them stays. Panels and
  * what floats keep most, so their text stays readable over any picture. */
@@ -62,6 +76,8 @@ export function useTheme(s: Settings | undefined) {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme !== "light");
   const theme = s?.theme;
   const accent = s?.accent ?? "";
+  const style = s?.style;
+  const decorations = s?.decorations ?? true;
   // Less than this over a bright picture and no text stays readable.
   const dim = Math.max(40, s?.backgroundDim ?? 60);
   const image = useBackgroundUrl(!!s);
@@ -75,6 +91,9 @@ export function useTheme(s: Settings | undefined) {
       const t = theme === "system" ? (mq.matches ? "dark" : "light") : theme;
       root.dataset.theme = t;
       setDark(t !== "light");
+      applyStyle(style, decorations);
+      writeStored(STYLE_KEY, style === "christmas" ? "christmas" : null);
+      writeStored(DECOR_KEY, decorations ? null : "off");
       if (accent) applyAccent(accent, t);
       else delete root.dataset.accent;
       // The window's colour covers the picture by `dim`; surfaces on top are partly see-through.
@@ -92,8 +111,9 @@ export function useTheme(s: Settings | undefined) {
       writeStored(ACCENT_KEY, accent || null);
     };
     // Only a real switch (not the first apply, not a background change) cross-fades.
-    const key = `${theme}|${mq.matches}`;
-    const switching = applied.current !== null && applied.current.split("|")[0] !== theme;
+    const key = `${theme}|${style}|${decorations}|${mq.matches}`;
+    const look = (k: string) => k.split("|").slice(0, 3).join("|");
+    const switching = applied.current !== null && look(applied.current) !== look(key);
     applied.current = key;
     if (switching) crossFade(apply);
     else apply();
@@ -102,7 +122,7 @@ export function useTheme(s: Settings | undefined) {
     const onSystem = () => crossFade(apply);
     mq.addEventListener("change", onSystem);
     return () => mq.removeEventListener("change", onSystem);
-  }, [theme, accent, image, dim]);
+  }, [theme, accent, image, dim, style, decorations]);
   return dark;
 }
 

@@ -66,7 +66,8 @@ function tagsOf(i: Instance, a: AccountSummary | undefined, afkOn: boolean, defa
     on.eco && !own.eco && t("dashboard.efficiency"),
     !!on.trimEveryMin && own.trimEveryMin === null && capitalized(t("launch.limits.trimItem")),
     on.affinity !== null && own.affinity === null && capitalized(t("launch.limits.coresItem")),
-    !i.fpsCap && !a?.fpsCap && !!defaultFps && t("dashboard.fpsCap", { fps: defaultFps }),
+    // The default cap isn't a Full quality account's (`launcher::fps_for`).
+    !i.fpsCap && !a?.fpsCap && !a?.fullQuality && !!defaultFps && t("dashboard.fpsCap", { fps: defaultFps }),
   ].filter((s): s is string => !!s);
   if (inherited.length) tags.push({ label: t("dashboard.fromSettingsCount", { count: inherited.length }), tip: `${t("dashboard.fromSettings")}: ${inherited.join(" · ")}` });
   return tags;

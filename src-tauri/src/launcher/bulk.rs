@@ -92,12 +92,40 @@ pub struct Bulk {
     rejoining: AtomicUsize,
     /// Launches in flight (`commands::launch_tracked`).
     launches: AtomicUsize,
+    /// Of the batch, launches and rejoins above, those parked in a resource-pressure wait
+    /// (`pressure::admit`): they hold nothing an update, an install, a data move or a memory restart
+    /// has to wait for (`any_busy`), and a rejoin may go meanwhile (`begin_rejoin`).
+    parked: AtomicUsize,
+    /// Why the auto-rejoin in flight waits, while it waits for resources: what a launch it holds off says.
+    rejoin_wait: Mutex<Option<String>>,
     /// When the last launch was let through (`cooldown`).
     last_launch: Mutex<Option<Instant>>,
     /// Bumped by Kill all (`kill`): a launch or rejoin that saw another value stops.
     kills: AtomicU64,
     /// Roblox's 403s since a client last reached a game, and the last one's time.
     refusals: Mutex<(u32, Option<Instant>)>,
+}
+
+/// Waits out a launch cooldown; false when `stop` (Stop all, a cancelled batch) said so.
+pub async fn wait_cooldown(wait: Duration, stop: impl Fn() -> bool) -> bool {
+    let end = Instant::now() + wait;
+    loop {
+        if stop() {
+            return false;
+        }
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return true;
+        }
+        tokio::time::sleep(left.min(Duration::from_millis(250))).await;
+    }
+}
+
+/// A launch, batch or auto-rejoin runs, or a launch through a bootstrapper has returned and its
+/// Roblox client isn't there to count or follow yet. What an AltHarbor update and a data-folder
+/// move (both restart AltHarbor) wait for.
+pub fn launch_in_flight(bulk: &Bulk, tracker: &crate::instances::Tracker) -> bool {
+    bulk.any_busy() || !tracker.bootstrappers().is_empty()
 }
 
 /// A launch slot taken by `cooldown`; give it back with `release` when no client started.
@@ -107,6 +135,14 @@ pub struct Slot {
 }
 
 /// Holds a count of `Bulk` up while alive.
+/// What an auto-rejoin waits for before its turn (`Bulk::begin_rejoin`).
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Held {
+    Batch,
+    /// A manual or tray launch is in flight.
+    Launch,
+}
+
 pub struct Busy<'a>(&'a AtomicUsize);
 
 impl Drop for Busy<'_> {
@@ -131,6 +167,8 @@ impl Bulk {
             inner: Mutex::new(None),
             rejoining: AtomicUsize::new(0),
             launches: AtomicUsize::new(0),
+            parked: AtomicUsize::new(0),
+            rejoin_wait: Mutex::new(None),
             last_launch: Mutex::new(None),
             kills: AtomicU64::new(0),
             refusals: Mutex::new((0, None)),
@@ -204,10 +242,64 @@ impl Bulk {
         self.batch().as_ref().is_some_and(|b| !b.progress.done)
     }
 
-    /// Marks an auto-rejoin in flight until the guard drops; None while a batch runs.
-    pub fn begin_rejoin(&self) -> Option<Busy<'_>> {
+    /// Marks an auto-rejoin in flight until the guard drops; `Held` while a batch runs or a manual or
+    /// tray launch is in flight, unless that one is parked waiting for resources (recovery isn't held up for as long as pressure lasts:
+    /// both then take launch slots from the one cooldown, so they still go one after another).
+    pub fn begin_rejoin(&self) -> std::result::Result<Busy<'_>, Held> {
         let batch = self.batch();
-        (!batch.as_ref().is_some_and(|b| !b.progress.done)).then(|| busy(&self.rejoining))
+        let running = batch.as_ref().is_some_and(|b| !b.progress.done);
+        let parked = self.parked.load(Ordering::SeqCst) > 0;
+        if running && !parked {
+            return Err(Held::Batch);
+        }
+        // Looked at and taken under the batch lock, as `begin_single_launch` does its side: a
+        // manual or tray launch and a rejoin can't both get through. One parked for resources
+        // holds nothing, as for a batch.
+        if self.launches.load(Ordering::SeqCst) > 0 && !parked {
+            return Err(Held::Launch);
+        }
+        Ok(busy(&self.rejoining))
+    }
+
+    /// Marks a launch, batch or rejoin as parked in a resource-pressure wait until the guard drops.
+    pub fn park(&self) -> Busy<'_> {
+        busy(&self.parked)
+    }
+
+    /// Records (or clears) why the auto-rejoin in flight waits for resources.
+    pub fn set_rejoin_wait(&self, why: Option<String>) {
+        *self.rejoin_wait.lock().unwrap_or_else(|e| e.into_inner()) = why;
+    }
+
+    /// What a launch held off by an auto-rejoin is told: the rejoin's own reason while it waits for resources.
+    fn rejoin_busy(&self) -> String {
+        match self.rejoin_wait.lock().unwrap_or_else(|e| e.into_inner()).as_deref() {
+            Some(why) => tr!("A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.", why = why),
+            None => rejoining(),
+        }
+    }
+
+    /// Registers `new` as the running batch, unless a batch, an auto-rejoin or a launch is in flight or
+    /// `veto` (asked with the batch already registered, under the lock) refuses it; the batch it
+    /// replaced is then put back.
+    fn begin_batch(&self, new: Batch, veto: impl FnOnce() -> Option<AppError>) -> Result<()> {
+        let mut batch = self.batch();
+        if batch.as_ref().is_some_and(|b| !b.progress.done) {
+            return Err(AppError::Invalid(tr!("A batch is already running.")));
+        }
+        if self.rejoining.load(Ordering::SeqCst) > 0 {
+            return Err(AppError::Invalid(self.rejoin_busy()));
+        }
+        // A batch's own launches start after this, so any launch in flight now is another path's.
+        if self.launches.load(Ordering::SeqCst) > 0 {
+            return Err(AppError::Invalid(launching()));
+        }
+        let last = batch.replace(new);
+        if let Some(e) = veto() {
+            *batch = last;
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// Marks a launch in flight until the guard drops.
@@ -217,10 +309,14 @@ impl Bulk {
 
     /// Why a single launch can't start now: a batch or an auto-rejoin is running.
     pub fn check_single_launch(&self) -> Result<()> {
-        if self.running() {
+        self.single_refusal(&self.batch())
+    }
+
+    fn single_refusal(&self, batch: &Option<Batch>) -> Result<()> {
+        if batch.as_ref().is_some_and(|b| !b.progress.done) {
             Err(AppError::Invalid(tr!("A batch is still running.")))
         } else if self.rejoining.load(Ordering::SeqCst) > 0 {
-            Err(AppError::Invalid(rejoining()))
+            Err(AppError::Invalid(self.rejoin_busy()))
         } else {
             Ok(())
         }
@@ -229,15 +325,21 @@ impl Bulk {
     /// Starts a single launch (button, tray): refused while a batch, an auto-rejoin or another
     /// launch runs, so launches go one at a time. In flight until the guard drops.
     pub fn begin_single_launch(&self) -> Result<Busy<'_>> {
-        self.check_single_launch()?;
-        // Taken atomically, so two launches asked for at once can't both start.
+        // Checked and taken under the batch lock (as `begin_batch` does), so a batch and a single
+        // launch asked for at once can't both start; the swap keeps two single launches apart.
+        let batch = self.batch();
+        self.single_refusal(&batch)?;
         self.launches.compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst).map_err(|_| AppError::Invalid(launching()))?;
         Ok(Busy(&self.launches))
     }
 
-    /// A batch, launch or auto-rejoin is running.
+    /// A batch, launch or auto-rejoin is running and not merely parked in a resource-pressure wait.
+    /// A parked one holds nothing (`commands::launch_tracked` takes its launch guard after the wait and
+    /// looks at installs and the update hold again), so updates, installs, data moves and memory
+    /// restarts aren't held up for as long as the pressure lasts.
     pub fn any_busy(&self) -> bool {
-        self.running() || self.rejoining.load(Ordering::SeqCst) > 0 || self.launches.load(Ordering::SeqCst) > 0
+        let active = usize::from(self.running()) + self.rejoining.load(Ordering::SeqCst) + self.launches.load(Ordering::SeqCst);
+        active > self.parked.load(Ordering::SeqCst)
     }
 
     /// Asks the running batch to stop after its current step. `NotFound` when `batch_id` isn't
@@ -293,6 +395,9 @@ pub fn start(app: AppHandle, mut req: BulkRequest) -> Result<String> {
     if s.update.installing() {
         return Err(AppError::Invalid(crate::commands::installing()));
     }
+    if let Some(why) = crate::update::hold::refusal() {
+        return Err(AppError::Invalid(why));
+    }
     let mut accounts = Vec::with_capacity(ids.len());
     // The ones the window layout places: the accounts the user plays (full quality) keep their window.
     let mut laid_out = Vec::new();
@@ -320,28 +425,20 @@ pub fn start(app: AppHandle, mut req: BulkRequest) -> Result<String> {
 
     let progress = new_progress(Uuid::new_v4().to_string(), &req, &accounts);
     let cancel = Arc::new(AtomicBool::new(false));
-    {
-        let mut batch = s.bulk.batch();
-        if batch.as_ref().is_some_and(|b| !b.progress.done) {
-            return Err(AppError::Invalid(tr!("A batch is already running.")));
-        }
-        if s.bulk.rejoining.load(Ordering::SeqCst) > 0 {
-            return Err(AppError::Invalid(rejoining()));
-        }
-        let last = batch.replace(Batch { progress: progress.clone(), cancel: cancel.clone() });
-        // After registering: an install starting now sees this batch, one already running is seen here.
+    // After registering: an install starting now sees this batch, one already running is seen here.
+    s.bulk.begin_batch(Batch { progress: progress.clone(), cancel: cancel.clone() }, || {
         if s.update.installing() {
-            *batch = last;
-            return Err(AppError::Invalid(crate::commands::installing()));
+            return Some(AppError::Invalid(crate::commands::installing()));
         }
-    }
+        crate::update::hold::refusal().map(AppError::Invalid)
+    })?;
     // Layout slots up front, in list order: clients reach a game in whatever order they load.
     if s.db.settings().is_ok_and(|v| v.window_layout != crate::model::WindowLayout::Off) {
         s.tracker.reserve_slots(&laid_out, true);
     }
     let _ = app.emit(EVENT, &progress);
     log::info!("bulk batch {}: {} account(s)", progress.batch_id, accounts.len());
-    let run = Run { app: app.clone(), batch_id: progress.batch_id.clone(), cancel, accounts };
+    let run = Run { app: app.clone(), batch_id: progress.batch_id.clone(), cancel, accounts, before_pause: Mutex::new(None) };
     tauri::async_runtime::spawn(run.run(req));
     Ok(progress.batch_id)
 }
@@ -424,6 +521,26 @@ struct Run {
     batch_id: String,
     cancel: Arc<AtomicBool>,
     accounts: Vec<Account>,
+    /// While launches are paused for resources: the note shown before the pause (`pause_note`).
+    before_pause: Mutex<Option<Option<String>>>,
+}
+
+/// The batch note through a resource pause (pure): `Some(why)` shows the pause in place of the
+/// note, keeping the old one; `None` (launches go on) puts the old note back.
+fn pause_note(note: &mut Option<String>, before: &mut Option<Option<String>>, why: Option<String>) {
+    match why {
+        Some(why) => {
+            if before.is_none() {
+                *before = Some(note.take());
+            }
+            *note = Some(why);
+        }
+        None => {
+            if let Some(old) = before.take() {
+                *note = old;
+            }
+        }
+    }
 }
 
 impl Run {
@@ -510,7 +627,10 @@ impl Run {
             loop {
                 self.set_stage(i, BulkStage::Ticket);
                 let favourite = if started { None } else { req.favourite_id };
-                let refused = match crate::commands::launch_tracked(&self.app, &s, a.id, target.clone(), favourite, Some(req.delay_ms), req.fps_cap, true).await {
+                let stop = || self.cancel.load(Ordering::SeqCst);
+                let paused = |why: &str| self.paused(i, &a.name, why);
+                let gate = crate::commands::Gate { entry: crate::instances::pressure::Entry::Bulk, cancelled: &stop, paused: &paused };
+                let refused = match crate::commands::launch_tracked(&self.app, &s, a.id, target.clone(), favourite, Some(req.delay_ms), req.fps_cap, true, gate).await {
                     Ok((info, inst)) => {
                         started = true;
                         self.update(|p| {
@@ -547,6 +667,11 @@ impl Run {
                             }
                             false
                         }
+                    }
+                    // Cancel (or Stop all) pressed while this launch waited for its turn or for room.
+                    Err(_) if self.cancel.load(Ordering::SeqCst) => {
+                        self.set_stage(i, BulkStage::Cancelled);
+                        return Some(cancelled());
                     }
                     Err(e) => {
                         log::warn!("bulk batch {}: account {} failed: {e}", self.batch_id, a.id);
@@ -585,7 +710,11 @@ impl Run {
         if let Some((pid, started)) = s.tracker.mark_closing(id) {
             match tauri::async_runtime::spawn_blocking(move || crate::instances::process::close(pid, started, true, Duration::ZERO)).await {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => log::warn!("could not close refused client {pid}: {e}"),
+                Ok(Err(e)) => {
+                    log::warn!("could not close refused client {pid}: {e}");
+                    // Not confirmed closed: followed on as running, not left "closing" for good.
+                    s.tracker.close_unconfirmed(pid);
+                }
                 Err(e) => log::warn!("close of refused client {pid} failed: {e}"),
             }
         }
@@ -762,7 +891,14 @@ impl Run {
     }
 
     fn set_stage(&self, i: usize, stage: BulkStage) {
-        self.update(|p| p.items[i].stage = stage);
+        let resumed = stage != BulkStage::Queued;
+        let mut before = self.before_pause.lock().unwrap_or_else(|e| e.into_inner());
+        self.update(|p| {
+            p.items[i].stage = stage;
+            if resumed {
+                pause_note(&mut p.note, &mut before, None);
+            }
+        });
     }
 
     /// Keeps the first note.
@@ -775,25 +911,35 @@ impl Run {
 
     /// Waits while the resource monitor holds launches (`instances::pressure`), saying why once
     /// per pause. `Some(why)` on cancel.
+    /// Checked before the server is picked, so a pause doesn't use one up; `launch_tracked` looks again
+    /// after the cooldown, right before the client starts (`pressure::admit` both times).
     async fn wait_for_room(&self, i: usize, name: &str) -> Option<String> {
-        let mut paused = false;
-        loop {
-            if self.cancel.load(Ordering::SeqCst) {
-                return Some(cancelled());
+        use crate::instances::pressure::{admit, Entry, Room};
+        let s = self.app.state::<App>();
+        let mut parked = None;
+        let paused = |why: &str| {
+            parked.get_or_insert_with(|| s.bulk.park());
+            self.paused(i, name, why);
+        };
+        let room = admit(Entry::Bulk, || s.pressure.launch_gate(), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
+        drop(parked);
+        match room {
+            Room::Cancelled => Some(cancelled()),
+            Room::Waited => {
+                log::info!("bulk batch {}: resources recovered, launching {name}", self.batch_id);
+                None
             }
-            let Some(why) = self.app.state::<App>().pressure.launch_gate() else {
-                if paused {
-                    log::info!("bulk batch {}: resources recovered, launching {name}", self.batch_id);
-                }
-                return None;
-            };
-            if !paused {
-                paused = true;
-                self.set_stage(i, BulkStage::Queued);
-                self.note(format!("Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel."));
-            }
-            tokio::time::sleep(TICK).await;
+            Room::Free | Room::Refused(_) => None,
         }
+    }
+
+    /// A pause for resources: the account waits in the queue and the batch says why (once).
+    fn paused(&self, i: usize, name: &str, why: &str) {
+        self.set_stage(i, BulkStage::Queued);
+        let why = tr!("Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.", name = name, why = why);
+        log::info!("bulk batch {}: {why}", self.batch_id);
+        let mut before = self.before_pause.lock().unwrap_or_else(|e| e.into_inner());
+        self.update(|p| pause_note(&mut p.note, &mut before, Some(why)));
     }
 
     /// Changes this batch's progress and emits it when anything changed.
@@ -1016,6 +1162,23 @@ fn settled(p: &BulkProgress) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_pause_note_shows_only_while_paused_and_keeps_the_earlier_note() {
+        let (mut note, mut before) = (Some("earlier".to_string()), None);
+        super::pause_note(&mut note, &mut before, Some("paused A".into()));
+        assert_eq!(note.as_deref(), Some("paused A"));
+        super::pause_note(&mut note, &mut before, Some("paused B".into()));
+        assert_eq!(note.as_deref(), Some("paused B"), "a later pause replaces the first");
+        super::pause_note(&mut note, &mut before, None);
+        assert_eq!(note.as_deref(), Some("earlier"), "back to the note before the pause");
+        super::pause_note(&mut note, &mut before, None);
+        assert_eq!(note.as_deref(), Some("earlier"), "no pause: nothing changes");
+        let (mut none, mut b2) = (None, None);
+        super::pause_note(&mut none, &mut b2, Some("p".into()));
+        super::pause_note(&mut none, &mut b2, None);
+        assert_eq!(none, None);
+    }
+
     use super::*;
 
     // The notes in English (tests run in English).
@@ -1052,6 +1215,7 @@ mod tests {
             fps_cap: None,
             relaunching: false,
             relaunch_problem: None,
+            relaunch_waiting: false,
             sign_in_problem: false,
             micro_size: None,
             applied_limits: Default::default(),
@@ -1281,7 +1445,7 @@ mod tests {
         let req = BulkRequest { account_ids: vec![1], target: LaunchTarget::Place { place_id: 1, launch_data: None }, delay_ms: 0, same_server: SameServer::PickFirst, favourite_id: None, fps_cap: None };
         let progress = new_progress("b".into(), &req, &accounts(&[1]));
         *b.batch() = Some(Batch { progress, cancel: Arc::new(AtomicBool::new(false)) });
-        assert!(b.begin_rejoin().is_none() && b.any_busy());
+        assert!(b.begin_rejoin().is_err() && b.any_busy());
     }
 
     #[test]
@@ -1447,4 +1611,280 @@ mod tests {
             assert!(cant_launch(s).is_some(), "{s:?}");
         }
     }
+
+    // ---- A launch parked for resources holds nothing others must wait for (behavioural) ----
+    //
+    // `Waiter` waits as `commands::launch_tracked` does: it holds the account's claim (duplicate
+    // protection), parks (`Bulk::park`) when `pressure::admit` pauses, and takes the launch guard only
+    // after the wait. These tests run it on another task and act on the shared state meanwhile.
+
+    use crate::instances::pressure::{admit, Entry, Room};
+    use crate::instances::Tracker;
+    use std::sync::atomic::AtomicBool as Flag;
+
+    const WHY: &str = "Only 900 MB of memory available (launches wait below 3072 MB).";
+
+    struct Shared {
+        bulk: Bulk,
+        tracker: Tracker,
+        pressure: Flag,
+        /// A batch's Cancel, or Close all for a rejoin (`relaunch_wanted` false).
+        called_off: Flag,
+    }
+
+    fn shared() -> Arc<Shared> {
+        Arc::new(Shared { bulk: Bulk::new(), tracker: Tracker::new(), pressure: Flag::new(true), called_off: Flag::new(false) })
+    }
+
+    /// One launch of `account` as `entry`: Some(room) once the wait ends (the launch guard taken on Free/Waited
+    /// is dropped at once), None when its account was already claimed.
+    async fn waiter(x: Arc<Shared>, account: i64, entry: Entry) -> Option<Room> {
+        let _claim = x.tracker.claim(account)?;
+        let kills = x.bulk.kills();
+        let mut parked = None;
+        let room = admit(
+            entry,
+            || x.pressure.load(Ordering::SeqCst).then(|| WHY.to_owned()),
+            || x.bulk.kills() != kills || x.called_off.load(Ordering::SeqCst),
+            |why| {
+                parked.get_or_insert_with(|| x.bulk.park());
+                if entry == Entry::Rejoin {
+                    x.bulk.set_rejoin_wait(Some(why.to_owned()));
+                }
+            },
+            Duration::from_millis(5),
+        )
+        .await;
+        drop(parked);
+        if entry == Entry::Rejoin {
+            x.bulk.set_rejoin_wait(None);
+        }
+        if matches!(room, Room::Free | Room::Waited) {
+            drop(x.bulk.begin_launch());
+        }
+        Some(room)
+    }
+
+    async fn until(what: impl Fn() -> bool) {
+        let end = Instant::now() + Duration::from_secs(2);
+        while !what() {
+            assert!(Instant::now() < end, "timed out");
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    }
+
+    /// Finishes within a second, or the test fails (a wait that something can't end).
+    async fn ends<T>(h: tokio::task::JoinHandle<T>) -> T {
+        tokio::time::timeout(Duration::from_secs(1), h).await.expect("the wait ended").expect("no panic")
+    }
+
+    fn running_batch(b: &Bulk) {
+        let req = BulkRequest { account_ids: vec![1], target: LaunchTarget::Place { place_id: 1, launch_data: None }, delay_ms: 0, same_server: SameServer::PickFirst, favourite_id: None, fps_cap: None };
+        *b.batch() = Some(Batch { progress: new_progress("b".into(), &req, &accounts(&[1])), cancel: Arc::new(AtomicBool::new(false)) });
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_parked_batch_holds_up_no_update_install_restart_or_rejoin() {
+        let x = shared();
+        running_batch(&x.bulk);
+        assert!(x.bulk.any_busy(), "a batch that is launching holds updates and installs off");
+        let h = tokio::spawn(waiter(x.clone(), 1, Entry::Bulk));
+        until(|| x.bulk.parked.load(Ordering::SeqCst) == 1).await;
+        // What Roblox's auto-update, the installer, AltHarbor's update, a data move and memory restarts ask:
+        assert!(!x.bulk.any_busy(), "parked: nothing waits for it");
+        // Recovery may start meanwhile.
+        let rejoin = x.bulk.begin_rejoin().expect("a rejoin may go while the batch is parked");
+        assert!(x.bulk.any_busy(), "the rejoin itself counts while it runs");
+        drop(rejoin);
+        // The shared locks are free: the cooldown, the batch, other accounts' claims; the same account stays claimed.
+        let t = Instant::now();
+        let (_, slot) = x.bulk.cooldown(Duration::ZERO);
+        x.bulk.release(slot);
+        assert!(x.bulk.current().is_some());
+        assert!(x.tracker.claim(2).is_some(), "another account can launch");
+        assert!(x.tracker.claim(1).is_none(), "the parked account can't be started twice");
+        assert!(t.elapsed() < Duration::from_millis(200), "nothing blocked");
+        // Pressure eases: the launch goes on, and is busy again while it launches.
+        x.pressure.store(false, Ordering::SeqCst);
+        assert_eq!(ends(h).await, Some(Room::Waited));
+        assert_eq!(x.bulk.parked.load(Ordering::SeqCst), 0);
+        assert!(x.bulk.any_busy(), "the batch itself still runs");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stop_all_ends_a_parked_wait_and_frees_its_account() {
+        let x = shared();
+        let h = tokio::spawn(waiter(x.clone(), 1, Entry::Move));
+        until(|| x.bulk.parked.load(Ordering::SeqCst) == 1).await;
+        x.bulk.kill();
+        assert_eq!(ends(h).await, Some(Room::Cancelled));
+        assert_eq!(x.bulk.parked.load(Ordering::SeqCst), 0);
+        assert!(x.tracker.claim(1).is_some(), "the claim went with the cancelled launch");
+        assert!(!x.bulk.any_busy());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_batch_cancel_ends_its_parked_wait() {
+        let x = shared();
+        running_batch(&x.bulk);
+        let h = tokio::spawn(waiter(x.clone(), 1, Entry::Bulk));
+        until(|| x.bulk.parked.load(Ordering::SeqCst) == 1).await;
+        x.called_off.store(true, Ordering::SeqCst);
+        assert_eq!(ends(h).await, Some(Room::Cancelled));
+        assert_eq!(x.bulk.parked.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_parked_rejoin_says_why_and_close_all_ends_it() {
+        let x = shared();
+        let rejoin = x.bulk.begin_rejoin().unwrap();
+        let h = tokio::spawn(waiter(x.clone(), 1, Entry::Rejoin));
+        until(|| x.bulk.parked.load(Ordering::SeqCst) == 1).await;
+        // One at a time: a launch is still held off, and now told what the rejoin waits for.
+        let refused = x.bulk.begin_single_launch().err().expect("held off");
+        assert!(refused.message().contains(WHY), "{}", refused.message());
+        assert!(matches!(x.bulk.check_single_launch(), Err(AppError::Invalid(m)) if m.contains("waiting for resources")));
+        assert!(!x.bulk.any_busy(), "a parked rejoin doesn't hold updates or installs off");
+        x.called_off.store(true, Ordering::SeqCst);
+        assert_eq!(ends(h).await, Some(Room::Cancelled));
+        // The reason goes with the wait.
+        assert!(matches!(x.bulk.check_single_launch(), Err(AppError::Invalid(m)) if m == rejoining()));
+        drop(rejoin);
+        assert!(x.bulk.check_single_launch().is_ok());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn shutting_down_drops_a_parked_wait_cleanly() {
+        // The runtime dropping the task at exit is what shutdown does to a launch in flight.
+        let x = shared();
+        let h = tokio::spawn(waiter(x.clone(), 1, Entry::Rejoin));
+        until(|| x.bulk.parked.load(Ordering::SeqCst) == 1).await;
+        h.abort();
+        let ended = tokio::time::timeout(Duration::from_secs(1), h).await.expect("the task ended");
+        assert!(ended.unwrap_err().is_cancelled());
+        assert_eq!(x.bulk.parked.load(Ordering::SeqCst), 0, "the park guard went with the task");
+        assert!(x.tracker.claim(1).is_some(), "so did the claim");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_launch_that_doesnt_wait_never_parks() {
+        let x = shared();
+        for entry in [Entry::Manual, Entry::Tray] {
+            assert!(matches!(ends(tokio::spawn(waiter(x.clone(), 1, entry))).await, Some(Room::Refused(why)) if why == WHY));
+            assert_eq!(x.bulk.parked.load(Ordering::SeqCst), 0);
+        }
+    }
+    /// Audit 2026-11-16: a batch could start while a single launch was in flight (only the other
+    /// direction was refused), and a single launch could slip in between a batch's check and its start.
+    #[test]
+    fn audit_a_batch_and_a_single_launch_never_overlap() {
+        let b = Bulk::new();
+        let req = BulkRequest { account_ids: vec![1], target: LaunchTarget::Place { place_id: 1, launch_data: None }, delay_ms: 0, same_server: SameServer::PickFirst, favourite_id: None, fps_cap: None };
+        let batch = || Batch { progress: new_progress("b".into(), &req, &accounts(&[1])), cancel: Arc::new(AtomicBool::new(false)) };
+        let single = b.begin_single_launch().unwrap();
+        assert!(b.begin_batch(batch(), || None).is_err(), "a single launch is in flight");
+        assert!(!b.running(), "and no batch was registered");
+        drop(single);
+        b.begin_batch(batch(), || None).unwrap();
+        assert!(b.begin_single_launch().is_err(), "positive control: a running batch refuses a single launch");
+    }
+
+    /// Audit 2026-11-16: a launch through a bootstrapper (Bloxstrap) has returned and dropped its
+    /// guards, but Roblox itself hasn't appeared: the old check (`any_busy`) called that idle, so
+    /// "Install and restart" and the data-folder move could go ahead and leave the client untracked.
+    #[test]
+    fn audit_a_bootstrapper_launch_counts_as_in_flight() {
+        let x = shared();
+        assert!(!launch_in_flight(&x.bulk, &x.tracker), "nothing running");
+        let info = |pid, via_bootstrapper| crate::model::LaunchInfo { account_id: 1, pid, browser_tracker_id: 7, place_id: Some(1), started_at: 0, via_bootstrapper, warning: None, fps_cap: None, pid_start: None };
+        let target = || LaunchTarget::Place { place_id: 1, launch_data: None };
+        x.tracker.register(&info(4242, false), target());
+        assert!(!launch_in_flight(&x.bulk, &x.tracker), "a client started directly is already followed");
+        x.tracker.register(&info(4243, true), target());
+        assert!(!x.bulk.any_busy(), "the launch itself is over: the old check saw nothing");
+        assert!(launch_in_flight(&x.bulk, &x.tracker));
+    }
+
+    /// Audit 2026-11-16 (approved policy): an auto-rejoin whose turn comes while a manual or tray
+    /// launch is in flight waits for it instead of going at the same time, and once it is admitted
+    /// no launch can slip in behind it.
+    #[test]
+    fn audit_a_rejoin_waits_for_a_launch_in_flight_then_goes() {
+        let b = Bulk::new();
+        let single = b.begin_single_launch().unwrap();
+        assert_eq!(b.begin_rejoin().err(), Some(Held::Launch), "waiting: a launch is in flight");
+        assert_eq!(b.rejoining.load(Ordering::SeqCst), 0, "and nothing was taken while it waits");
+        assert!(b.check_single_launch().is_ok(), "so a waiting rejoin holds nobody else up");
+        drop(single);
+        let rejoin = b.begin_rejoin().expect("resumes once the launch is over");
+        assert!(b.begin_single_launch().is_err(), "admitted: no launch slips in behind it");
+        drop(rejoin);
+        // Unchanged: a running batch holds a rejoin, a batch parked for resources doesn't, and
+        // neither does a single launch parked for resources (a Move).
+        running_batch(&b);
+        assert_eq!(b.begin_rejoin().err(), Some(Held::Batch));
+        let parked = b.park();
+        assert!(b.begin_rejoin().is_ok(), "a parked batch lets recovery through");
+        drop(parked);
+        let b = Bulk::new();
+        let (_moving, _parked) = (b.begin_single_launch().unwrap(), b.park());
+        assert!(b.begin_rejoin().is_ok(), "a parked launch lets recovery through");
+    }
+
+    /// Stop all while a rejoin waits behind a launch: its wait ends at once and it was never admitted.
+    #[tokio::test]
+    async fn audit_stop_all_calls_off_a_rejoin_waiting_for_a_launch() {
+        let b = Arc::new(Bulk::new());
+        let _single = b.begin_single_launch().unwrap();
+        let kills = b.kills();
+        assert_eq!(b.begin_rejoin().err(), Some(Held::Launch));
+        let (b2, t) = (b.clone(), Instant::now());
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            b2.kill();
+        });
+        assert!(!wait_cooldown(Duration::from_secs(30), || b.kills() != kills).await, "the wait was called off");
+        assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
+        assert_eq!(b.rejoining.load(Ordering::SeqCst), 0, "never admitted");
+    }
+
+    /// Shutdown is the runtime dropping the task (as for a parked launch above): a rejoin dropped
+    /// while it waits behind a manual launch has taken nothing, and that launch is untouched.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn audit_shutting_down_drops_a_rejoin_waiting_for_a_launch_cleanly() {
+        let b = Arc::new(Bulk::new());
+        let _single = b.begin_single_launch().unwrap();
+        let waiting = Arc::new(AtomicBool::new(false));
+        let (b2, w2) = (b.clone(), waiting.clone());
+        let h = tokio::spawn(async move {
+            // What the retry loop does behind a launch: look, wait with nothing held, look again.
+            while b2.begin_rejoin().is_err() {
+                w2.store(true, Ordering::SeqCst);
+                wait_cooldown(Duration::from_secs(2), || false).await;
+            }
+        });
+        until(|| waiting.load(Ordering::SeqCst)).await;
+        h.abort();
+        let ended = tokio::time::timeout(Duration::from_secs(1), h).await.expect("the task ended");
+        assert!(ended.unwrap_err().is_cancelled());
+        assert_eq!(b.rejoining.load(Ordering::SeqCst), 0, "the waiting rejoin held nothing");
+        assert_eq!(b.launches.load(Ordering::SeqCst), 1, "the manual launch is untouched");
+        assert!(b.any_busy(), "and still counts as in flight for an update or a data move");
+    }
+
+    /// Audit 2026-11-16: Stop all during the launch cooldown was only seen once the whole wait was over.
+    #[tokio::test]
+    async fn audit_stop_all_ends_a_cooldown_wait_at_once() {
+        let b = Arc::new(Bulk::new());
+        let kills = b.kills();
+        let (b2, t) = (b.clone(), Instant::now());
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            b2.kill();
+        });
+        assert!(!wait_cooldown(Duration::from_secs(4), || b.kills() != kills).await, "stopped");
+        assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
+        assert!(wait_cooldown(Duration::from_millis(20), || false).await, "positive control: an undisturbed wait runs out");
+    }
+
 }

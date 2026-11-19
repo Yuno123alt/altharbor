@@ -2,7 +2,7 @@
 //! encrypted whole (`cipher`).
 // ponytail: queries run on the calling (tokio) thread; move to spawn_blocking if any grows slow.
 
-mod cipher;
+pub(crate) mod cipher;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -24,6 +24,40 @@ pub struct NewAccount<'a> {
     pub cookie: &'a [u8],
     pub status: AccountStatus,
     pub checked_at: Option<i64>,
+}
+
+/// One checked backup account, ready to write (`Db::import_backup`).
+pub struct ImportAccount {
+    pub user_id: i64,
+    pub username: String,
+    pub display_name: String,
+    /// Encrypted.
+    pub cookie: Vec<u8>,
+    /// The account was stored at the check and this cookie was proven to sign in as it: it may
+    /// replace the stored one. False: written only if the account still isn't stored.
+    pub replaces: bool,
+    pub meta: AccountMeta,
+    /// Encrypted.
+    pub password: Option<Vec<u8>>,
+    pub groups: Vec<String>,
+    pub patch: Option<AccountPatch>,
+    pub main: bool,
+}
+
+/// A backup favourite with its target encrypted.
+pub struct ImportFavourite {
+    pub name: String,
+    pub target: Vec<u8>,
+    pub user_ids: Vec<i64>,
+    pub in_tray: bool,
+}
+
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct ImportCounts {
+    pub added: u32,
+    pub updated: u32,
+    /// Stored since the check, without a proven cookie.
+    pub skipped: u32,
 }
 
 /// User-editable details, set wholesale by a backup import.
@@ -62,7 +96,9 @@ const PUBLIC_GUARD_OFF_ONCE: &str = "public_guard_default_v2";
 const BACKGROUND_COVER_ONCE: &str = "background_cover_v2";
 const MAX_ALIAS: usize = 64;
 const MAX_NOTES: usize = 2000;
-const MAX_GROUP_NAME: usize = 40;
+pub const MAX_GROUP_NAME: usize = 40;
+/// Longest favourite name.
+pub const MAX_FAVOURITE_NAME: usize = 60;
 const MAX_CRASHES: i64 = 200;
 const MAX_SERVERS: i64 = 50;
 
@@ -192,6 +228,30 @@ impl Db {
         out
     }
 
+    /// The update's consistent encrypted snapshot (`update::snapshot::take`, SQLite's backup API),
+    /// taken under the connection lock, which is returned still held: nothing can write between
+    /// the copy and AltHarbor quitting for the switch. Also returns the copy's fingerprint.
+    pub fn snapshot_and_hold(&self, to: &Path) -> Result<(MutexGuard<'_, Connection>, crate::update::snapshot::Fingerprint)> {
+        let file = self.file.as_ref().ok_or_else(|| AppError::Internal("no database file to snapshot".into()))?;
+        let conn = self.conn();
+        let fp = crate::update::snapshot::take(&conn, file, to)?;
+        Ok((conn, fp))
+    }
+
+    /// End-to-end update tests: a migration one step past this build's.
+    #[cfg(feature = "update-e2e")]
+    pub fn e2e_bump_schema(&self) -> Result<()> {
+        let c = self.conn();
+        let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        c.execute_batch(&format!("CREATE TABLE IF NOT EXISTS e2e_future(x); PRAGMA user_version = {};", v + 1))?;
+        Ok(())
+    }
+
+    /// The schema version (`PRAGMA user_version`): the number of migrations applied.
+    pub fn schema(&self) -> Result<i64> {
+        Ok(self.conn().query_row("PRAGMA user_version", [], |r| r.get(0))?)
+    }
+
     fn conn(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|e| {
             log::warn!("database lock was poisoned by an earlier panic; recovering");
@@ -303,18 +363,7 @@ impl Db {
     /// `user_id` (keeping alias, notes, colour, favourite, groups, order). New rows go last.
     /// Returns the account id.
     pub fn upsert_account(&self, a: &NewAccount) -> Result<i64> {
-        // One statement, so atomic without an explicit transaction.
-        let sql = "INSERT INTO accounts \
-             (id, user_id, username, display_name, cookie, status, status_checked_at, sort_order, created_at, updated_at) \
-             VALUES (MAX((SELECT COALESCE(MAX(id), 0) FROM accounts), \
-                         (SELECT COALESCE(CAST(MAX(value) AS INTEGER), 0) FROM settings WHERE key = 'last_account_id')) + 1, \
-                     ?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM accounts), ?7, ?7) \
-             ON CONFLICT (user_id) DO UPDATE SET username = excluded.username, \
-             display_name = excluded.display_name, cookie = excluded.cookie, status = excluded.status, \
-             status_checked_at = excluded.status_checked_at, updated_at = excluded.updated_at \
-             RETURNING id";
-        let p = params![a.user_id, a.username, a.display_name, a.cookie, a.status.as_str(), a.checked_at, now_ms()];
-        Ok(self.conn().query_row(sql, p, |r| r.get(0))?)
+        upsert_on(&self.conn(), a)
     }
 
     /// Inserts a new account with its encrypted password in one transaction. Never touches an
@@ -360,53 +409,7 @@ impl Db {
     pub fn update_account(&self, id: i64, patch: &AccountPatch) -> Result<()> {
         let mut c = self.conn();
         let tx = c.transaction()?;
-        let sql = "SELECT alias, notes, color, favourite FROM accounts WHERE id = ?1";
-        let mut m = tx.query_row(sql, [id], |r| {
-            Ok(AccountMeta { alias: r.get(0)?, notes: r.get(1)?, color: r.get(2)?, favourite: r.get(3)? })
-        })?;
-        if let Some(v) = &patch.alias {
-            m.alias = v.clone();
-        }
-        if let Some(v) = &patch.notes {
-            m.notes = v.clone();
-        }
-        if let Some(v) = &patch.color {
-            m.color = Some(v.clone());
-        }
-        if let Some(v) = patch.favourite {
-            m.favourite = v;
-        }
-        write_meta(&tx, id, &m)?;
-        if let Some(ids) = &patch.group_ids {
-            replace_groups(&tx, id, ids)?;
-        }
-        if let Some(v) = patch.allow_disconnect {
-            tx.execute("UPDATE accounts SET allow_disconnect = ?2 WHERE id = ?1", params![id, v])?;
-        }
-        if let Some(v) = &patch.launch_args {
-            let v = Some(v.trim()).filter(|v| !v.is_empty());
-            tx.execute("UPDATE accounts SET launch_args = ?2 WHERE id = ?1", params![id, v])?;
-        }
-        if let Some(v) = patch.discord_muted {
-            tx.execute("UPDATE accounts SET discord_muted = ?2 WHERE id = ?1", params![id, v])?;
-        }
-        if let Some(v) = patch.fps_cap {
-            tx.execute("UPDATE accounts SET fps_cap = ?2 WHERE id = ?1", params![id, Some(v).filter(|&v| v != 0)])?;
-        }
-        if let Some(v) = patch.full_quality {
-            tx.execute("UPDATE accounts SET full_quality = ?2 WHERE id = ?1", params![id, v])?;
-        }
-        if let Some(v) = &patch.custom_flags {
-            let json = if v.is_empty() { None } else { Some(serde_json::to_string(v).map_err(|e| AppError::Internal(e.to_string()))?) };
-            tx.execute("UPDATE accounts SET custom_flags = ?2 WHERE id = ?1", params![id, json])?;
-        }
-        if let Some(v) = patch.main {
-            // One MAIN: marking this one unmarks any other.
-            if v {
-                tx.execute("UPDATE accounts SET is_main = 0 WHERE id <> ?1 AND is_main = 1", [id])?;
-            }
-            tx.execute("UPDATE accounts SET is_main = ?2 WHERE id = ?1", params![id, v])?;
-        }
+        update_on(&tx, id, patch)?;
         tx.commit()?;
         Ok(())
     }
@@ -506,12 +509,7 @@ impl Db {
 
     /// Existing group id for this name (case-insensitive), or a new group.
     pub fn group_by_name_or_create(&self, name: &str, color: Option<&str>) -> Result<i64> {
-        let c = self.conn();
-        let sql = "SELECT id FROM groups WHERE name = ?1";
-        match c.query_row(sql, [name.trim()], |r| r.get(0)).optional()? {
-            Some(id) => Ok(id),
-            None => write_group(&c, None, name, color),
-        }
+        group_on(&self.conn(), name, color)
     }
 
     /// Replaces the account's group set.
@@ -522,6 +520,59 @@ impl Db {
         replace_groups(&tx, account_id, group_ids)?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Writes a checked backup in one transaction: all of it, or (on any error) none of it.
+    /// Cookies and passwords come encrypted; nothing here talks to Roblox. An account stored
+    /// since the check without a proven cookie (`replaces` false) is skipped, never overwritten.
+    pub fn import_backup(&self, groups: &[(String, Option<String>)], accounts: &[ImportAccount], favourites: &[ImportFavourite]) -> Result<ImportCounts> {
+        let mut c = self.conn();
+        let tx = c.transaction()?;
+        for (name, color) in groups {
+            group_on(&tx, name, color.as_deref())?;
+        }
+        let mut n = ImportCounts::default();
+        for a in accounts {
+            let existing: Option<i64> = tx.query_row("SELECT id FROM accounts WHERE user_id = ?1", [a.user_id], |r| r.get(0)).optional()?;
+            if existing.is_some() && !a.replaces {
+                n.skipped += 1;
+                continue;
+            }
+            let new = NewAccount { user_id: a.user_id, username: &a.username, display_name: &a.display_name, cookie: &a.cookie, status: AccountStatus::Unknown, checked_at: None };
+            let id = upsert_on(&tx, &new)?;
+            write_meta(&tx, id, &a.meta)?;
+            if let Some(pw) = &a.password {
+                tx.execute("UPDATE accounts SET password = ?2 WHERE id = ?1", params![id, pw])?;
+            }
+            let gids = a.groups.iter().map(|g| group_on(&tx, g, None)).collect::<Result<Vec<_>>>()?;
+            replace_groups(&tx, id, &gids)?;
+            if let Some(p) = &a.patch {
+                update_on(&tx, id, p)?;
+            }
+            // Only ever marks: a backup's non-MAIN row doesn't unmark this PC's MAIN.
+            if a.main {
+                update_on(&tx, id, &AccountPatch { main: Some(true), ..Default::default() })?;
+            }
+            if existing.is_some() { n.updated += 1 } else { n.added += 1 }
+        }
+        // Favourites this PC doesn't have yet, by name.
+        let mut have: Vec<String> = tx.prepare("SELECT name FROM favourites")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        for f in favourites {
+            // Also the ones this import just added: a name twice in one file is added once.
+            if have.contains(&f.name) {
+                continue;
+            }
+            have.push(f.name.clone());
+            let mut ids = Vec::new();
+            for u in &f.user_ids {
+                if let Some(id) = tx.query_row("SELECT id FROM accounts WHERE user_id = ?1", [u], |r| r.get(0)).optional()? {
+                    ids.push(id);
+                }
+            }
+            insert_favourite_on(&tx, &f.name, &f.target, &ids, f.in_tray)?;
+        }
+        tx.commit()?;
+        Ok(n)
     }
 
     /// Defaults when nothing is stored yet (key `settings`, JSON).
@@ -586,30 +637,18 @@ impl Db {
 
     /// Insert (`id: None`, goes last) or update; the name is trimmed, 1..=60 chars.
     pub fn save_favourite(&self, id: Option<i64>, name: &str, target: &[u8], account_ids: &[i64], in_tray: bool) -> Result<i64> {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > 60 {
-            return Err(AppError::Invalid(tr!("Favourite names need 1 to 60 characters.")));
-        }
-        let ids = serde_json::to_string(account_ids).map_err(|e| AppError::Internal(e.to_string()))?;
         let c = self.conn();
-        match id {
-            Some(id) => {
-                let n = c.execute(
-                    "UPDATE favourites SET name = ?2, target = ?3, account_ids = ?4, in_tray = ?5 WHERE id = ?1",
-                    params![id, name, target, ids, in_tray],
-                )?;
-                if n == 0 {
-                    return Err(AppError::NotFound);
-                }
-                Ok(id)
-            }
-            None => Ok(c.query_row(
-                "INSERT INTO favourites (name, target, account_ids, in_tray, sort_order) \
-                 VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM favourites)) RETURNING id",
-                params![name, target, ids, in_tray],
-                |r| r.get(0),
-            )?),
+        let Some(id) = id else { return insert_favourite_on(&c, name, target, account_ids, in_tray) };
+        let name = favourite_name(name)?;
+        let ids = serde_json::to_string(account_ids).map_err(|e| AppError::Internal(e.to_string()))?;
+        let n = c.execute(
+            "UPDATE favourites SET name = ?2, target = ?3, account_ids = ?4, in_tray = ?5 WHERE id = ?1",
+            params![id, name, target, ids, in_tray],
+        )?;
+        if n == 0 {
+            return Err(AppError::NotFound);
         }
+        Ok(id)
     }
 
     pub fn remove_favourite(&self, id: i64) -> Result<()> {
@@ -872,6 +911,102 @@ fn found(changed: usize) -> Result<()> {
     if changed == 0 { Err(AppError::NotFound) } else { Ok(()) }
 }
 
+/// One statement, so atomic on its own (`Db::upsert_account`), and usable inside a transaction.
+fn upsert_on(c: &Connection, a: &NewAccount) -> Result<i64> {
+    let sql = "INSERT INTO accounts \
+         (id, user_id, username, display_name, cookie, status, status_checked_at, sort_order, created_at, updated_at) \
+         VALUES (MAX((SELECT COALESCE(MAX(id), 0) FROM accounts), \
+                     (SELECT COALESCE(CAST(MAX(value) AS INTEGER), 0) FROM settings WHERE key = 'last_account_id')) + 1, \
+                 ?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM accounts), ?7, ?7) \
+         ON CONFLICT (user_id) DO UPDATE SET username = excluded.username, \
+         display_name = excluded.display_name, cookie = excluded.cookie, status = excluded.status, \
+         status_checked_at = excluded.status_checked_at, updated_at = excluded.updated_at \
+         RETURNING id";
+    let p = params![a.user_id, a.username, a.display_name, a.cookie, a.status.as_str(), a.checked_at, now_ms()];
+    Ok(c.query_row(sql, p, |r| r.get(0))?)
+}
+
+/// `Db::update_account` on a transaction the caller commits.
+fn update_on(tx: &Connection, id: i64, patch: &AccountPatch) -> Result<()> {
+    let sql = "SELECT alias, notes, color, favourite FROM accounts WHERE id = ?1";
+    let mut m = tx.query_row(sql, [id], |r| {
+        Ok(AccountMeta { alias: r.get(0)?, notes: r.get(1)?, color: r.get(2)?, favourite: r.get(3)? })
+    })?;
+    if let Some(v) = &patch.alias {
+        m.alias = v.clone();
+    }
+    if let Some(v) = &patch.notes {
+        m.notes = v.clone();
+    }
+    if let Some(v) = &patch.color {
+        m.color = Some(v.clone());
+    }
+    if let Some(v) = patch.favourite {
+        m.favourite = v;
+    }
+    write_meta(tx, id, &m)?;
+    if let Some(ids) = &patch.group_ids {
+        replace_groups(tx, id, ids)?;
+    }
+    if let Some(v) = patch.allow_disconnect {
+        tx.execute("UPDATE accounts SET allow_disconnect = ?2 WHERE id = ?1", params![id, v])?;
+    }
+    if let Some(v) = &patch.launch_args {
+        let v = Some(v.trim()).filter(|v| !v.is_empty());
+        tx.execute("UPDATE accounts SET launch_args = ?2 WHERE id = ?1", params![id, v])?;
+    }
+    if let Some(v) = patch.discord_muted {
+        tx.execute("UPDATE accounts SET discord_muted = ?2 WHERE id = ?1", params![id, v])?;
+    }
+    if let Some(v) = patch.fps_cap {
+        tx.execute("UPDATE accounts SET fps_cap = ?2 WHERE id = ?1", params![id, Some(v).filter(|&v| v != 0)])?;
+    }
+    if let Some(v) = patch.full_quality {
+        tx.execute("UPDATE accounts SET full_quality = ?2 WHERE id = ?1", params![id, v])?;
+    }
+    if let Some(v) = &patch.custom_flags {
+        let json = if v.is_empty() { None } else { Some(serde_json::to_string(v).map_err(|e| AppError::Internal(e.to_string()))?) };
+        tx.execute("UPDATE accounts SET custom_flags = ?2 WHERE id = ?1", params![id, json])?;
+    }
+    if let Some(v) = patch.main {
+        // One MAIN: marking this one unmarks any other.
+        if v {
+            tx.execute("UPDATE accounts SET is_main = 0 WHERE id <> ?1 AND is_main = 1", [id])?;
+        }
+        tx.execute("UPDATE accounts SET is_main = ?2 WHERE id = ?1", params![id, v])?;
+    }
+    Ok(())
+}
+
+fn group_on(c: &Connection, name: &str, color: Option<&str>) -> Result<i64> {
+    let sql = "SELECT id FROM groups WHERE name = ?1";
+    match c.query_row(sql, [name.trim()], |r| r.get(0)).optional()? {
+        Some(id) => Ok(id),
+        None => write_group(c, None, name, color),
+    }
+}
+
+/// Trimmed, 1..=`MAX_FAVOURITE_NAME` chars.
+fn favourite_name(name: &str) -> Result<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > MAX_FAVOURITE_NAME {
+        return Err(AppError::Invalid(tr!("Favourite names need 1 to 60 characters.")));
+    }
+    Ok(name)
+}
+
+/// A new favourite, last in order.
+fn insert_favourite_on(c: &Connection, name: &str, target: &[u8], account_ids: &[i64], in_tray: bool) -> Result<i64> {
+    let name = favourite_name(name)?;
+    let ids = serde_json::to_string(account_ids).map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(c.query_row(
+        "INSERT INTO favourites (name, target, account_ids, in_tray, sort_order) \
+         VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM favourites)) RETURNING id",
+        params![name, target, ids, in_tray],
+        |r| r.get(0),
+    )?)
+}
+
 fn invalid(msg: impl Into<String>) -> AppError {
     AppError::Invalid(msg.into())
 }
@@ -963,6 +1098,19 @@ fn write_group(c: &Connection, id: Option<i64>, name: &str, color_in: Option<&st
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn existing_settings_keep_harbor_and_christmas_is_remembered() {
+        use crate::model::{Style, Theme};
+        // Saved before the Christmas theme existed: Harbor, their light theme kept.
+        let old = readable_settings(r##"{"theme":"light","accent":"#4f8cff"}"##).unwrap();
+        assert_eq!((old.style, old.decorations, old.theme, old.accent.as_str()), (Style::Harbor, true, Theme::Light, "#4f8cff"));
+        let xmas = readable_settings(r#"{"style":"christmas","decorations":false}"#).unwrap();
+        assert_eq!((xmas.style, xmas.decorations), (Style::Christmas, false));
+        // A look this version doesn't know: Harbor, the rest kept.
+        let odd = readable_settings(r#"{"style":"easter","decorations":false}"#).unwrap();
+        assert_eq!((odd.style, odd.decorations), (Style::Harbor, false));
+    }
 
     #[test]
     fn one_bad_setting_keeps_the_others() {
@@ -1220,6 +1368,101 @@ mod tests {
         assert_eq!(db.account_id_for_user(2).unwrap(), Some(id));
         assert_eq!(db.account_id_for_user(99).unwrap(), None);
         assert_eq!(db.accounts().unwrap().len(), 2);
+    }
+
+    fn import_account(user_id: i64, replaces: bool, groups: &[&str]) -> ImportAccount {
+        ImportAccount {
+            user_id,
+            username: format!("imported{user_id}"),
+            display_name: format!("Imported {user_id}"),
+            cookie: format!("cookie-{user_id}").into_bytes(),
+            replaces,
+            meta: AccountMeta { alias: format!("alias{user_id}"), notes: String::new(), color: None, favourite: false },
+            password: Some(b"pw-blob".to_vec()),
+            groups: groups.iter().map(|g| g.to_string()).collect(),
+            patch: None,
+            main: false,
+        }
+    }
+
+    /// Everything a backup import can touch, to compare before and after.
+    fn snapshot(db: &Db) -> String {
+        let accounts: Vec<_> = db.accounts().unwrap().into_iter().map(|a| (a.id, a.user_id, a.username, a.alias, a.group_ids, a.main)).collect();
+        let cookies: Vec<_> = accounts.iter().map(|a| db.account_cookie(a.0).unwrap()).collect();
+        let passwords: Vec<_> = accounts.iter().map(|a| db.account_password(a.0).unwrap()).collect();
+        let groups: Vec<_> = db.groups().unwrap().into_iter().map(|g| (g.id, g.name)).collect();
+        let favourites: Vec<_> = db.favourites().unwrap().into_iter().map(|f| (f.id, f.name, f.account_ids)).collect();
+        format!("{accounts:?}|{cookies:?}|{passwords:?}|{groups:?}|{favourites:?}")
+    }
+
+    #[test]
+    fn import_that_fails_halfway_changes_nothing() {
+        let db = Db::open_in_memory().unwrap();
+        let main = add(&db, 1);
+        db.update_account(main, &AccountPatch { main: Some(true), ..Default::default() }).unwrap();
+        group(&db, "farm");
+        db.save_favourite(None, "kept", b"t", &[main], false).unwrap();
+        let before = snapshot(&db);
+        // Valid entries first (a new account, an update of the stored one, a new group, MAIN and a
+        // favourite), then one storage refuses: a 41-character group name.
+        let mut update = import_account(1, true, &["farm", "new group"]);
+        update.main = true;
+        let accounts = [import_account(2, false, &["farm"]), update, import_account(3, false, &[&"x".repeat(41)])];
+        let favourites = [ImportFavourite { name: "added".into(), target: b"t".to_vec(), user_ids: vec![2], in_tray: true }];
+        let groups = [("backup group".to_string(), Some("#a1b2c3".to_string()))];
+        assert!(matches!(db.import_backup(&groups, &accounts, &favourites), Err(AppError::Invalid(_))));
+        assert_eq!(snapshot(&db), before, "nothing of the import stays");
+        // The same import without the bad entry goes through, so the rollback wasn't a broken database.
+        assert!(db.import_backup(&groups, &accounts[..2], &favourites).is_ok());
+        assert_ne!(snapshot(&db), before);
+    }
+
+    #[test]
+    fn import_adds_updates_and_skips_without_overwriting() {
+        let db = Db::open_in_memory().unwrap();
+        let (one, three) = (add(&db, 1), add(&db, 3));
+        let main = add(&db, 9);
+        db.update_account(main, &AccountPatch { main: Some(true), ..Default::default() }).unwrap();
+        db.save_favourite(None, "same name", b"old", &[one], false).unwrap();
+        let accounts = [
+            // Stored, cookie proven at the check: replaced.
+            import_account(1, true, &["farm"]),
+            // New.
+            import_account(2, false, &[]),
+            // Planned as new, but stored since the check: skipped, its cookie kept.
+            import_account(3, false, &[]),
+        ];
+        let favourites = [
+            ImportFavourite { name: "same name".into(), target: b"new".to_vec(), user_ids: vec![2], in_tray: true },
+            ImportFavourite { name: "fresh".into(), target: b"t".to_vec(), user_ids: vec![2, 404], in_tray: false },
+        ];
+        let n = db.import_backup(&[], &accounts, &favourites).unwrap();
+        assert_eq!(n, ImportCounts { added: 1, updated: 1, skipped: 1 });
+        assert_eq!(db.account_cookie(one).unwrap(), (1, b"cookie-1".to_vec()));
+        assert_eq!(db.account_password(one).unwrap(), Some((1, b"pw-blob".to_vec())));
+        assert_eq!(db.account(one).unwrap().alias, "alias1");
+        assert_eq!(db.account_cookie(three).unwrap(), (3, b"blob".to_vec()), "never overwritten");
+        assert_eq!(db.account_password(three).unwrap(), None);
+        let two = db.account_id_for_user(2).unwrap().unwrap();
+        assert_eq!(db.account(two).unwrap().group_ids.len(), 0);
+        assert!(db.account(main).unwrap().main, "a backup without MAIN doesn't unmark this PC's");
+        let favs = db.favourites().unwrap();
+        assert_eq!(favs.len(), 2, "an existing name isn't added again");
+        assert_eq!(favs.iter().find(|f| f.name == "same name").unwrap().target, b"old");
+        assert_eq!(favs.iter().find(|f| f.name == "fresh").unwrap().account_ids, [two], "unknown users are left out");
+    }
+
+    #[test]
+    fn a_signup_save_never_overwrites_a_stored_account() {
+        let db = Db::open_in_memory().unwrap();
+        let id = add(&db, 7);
+        let new = NewAccount { user_id: 7, username: "other", display_name: "other", cookie: b"new", status: AccountStatus::Valid, checked_at: None };
+        assert_eq!(db.insert_new_account(&new, b"pw").unwrap(), None);
+        assert_eq!(db.account_cookie(id).unwrap(), (7, b"blob".to_vec()));
+        assert_eq!(db.account_password(id).unwrap(), None);
+        let fresh = NewAccount { user_id: 8, ..new };
+        let id8 = db.insert_new_account(&fresh, b"pw").unwrap().unwrap();
+        assert_eq!(db.account_password(id8).unwrap(), Some((8, b"pw".to_vec())));
     }
 
     #[test]
@@ -1490,6 +1733,17 @@ mod tests {
         assert_eq!(db.tracked().unwrap(), [row("b").1]);
         db.save_tracked(&[]).unwrap();
         assert!(db.tracked().unwrap().is_empty());
+    }
+
+    /// Audit 2026-11-16: two favourites with one name in a backup were both added.
+    #[test]
+    fn audit_a_backup_adds_each_favourite_name_once() {
+        let db = Db::open_in_memory().unwrap();
+        let fav = |t: &[u8]| ImportFavourite { name: "Sky".into(), target: t.to_vec(), user_ids: vec![], in_tray: false };
+        db.import_backup(&[], &[], &[fav(b"t1"), fav(b"t2")]).unwrap();
+        assert_eq!(db.favourites().unwrap().len(), 1);
+        db.import_backup(&[], &[], &[fav(b"t3")]).unwrap();
+        assert_eq!(db.favourites().unwrap().len(), 1, "already here: positive control for the name check");
     }
 
     #[test]

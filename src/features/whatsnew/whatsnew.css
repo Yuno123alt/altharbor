@@ -1,0 +1,100 @@
+/* What's New: release notes grouped by kind (added, improved, fixed, removed), each with its own icon
+   and heading, a readable measure, a scroll area for long notes and a fixed footer. */
+@layer views {
+  .dlg-kicker {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--accent-text);
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .whatsnew .dlg-head {
+    padding-block-start: 18px;
+  }
+  .whatsnew .dlg-title {
+    font-size: 22px;
+  }
+  .whatsnew-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: min(52vh, 460px);
+    overflow-y: auto;
+    padding-inline-end: 6px;
+  }
+  .whatsnew-version {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 4px;
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+  .whatsnew-version time {
+    color: var(--fg-2);
+    font-weight: 400;
+  }
+  .whatsnew-group {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .whatsnew-group > svg {
+    margin-top: 1px;
+  }
+  .whatsnew-group[data-kind="added"] > svg {
+    color: var(--accent-text);
+  }
+  .whatsnew-group[data-kind="improved"] > svg {
+    color: var(--info);
+  }
+  .whatsnew-group[data-kind="fixed"] > svg {
+    color: var(--ok);
+  }
+  .whatsnew-group[data-kind="removed"] > svg {
+    color: var(--err);
+  }
+  .whatsnew-group h4 {
+    margin: 0 0 6px;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .whatsnew-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 68ch;
+    margin: 0;
+    padding-inline-start: 18px;
+    color: var(--fg-2);
+    list-style: disc;
+  }
+  .whatsnew-list li::marker {
+    color: var(--fg-3);
+  }
+  .whatsnew-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .whatsnew-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-small);
+  }
+}

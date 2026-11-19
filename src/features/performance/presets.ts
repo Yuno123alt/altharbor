@@ -1,43 +1,37 @@
 import type { AccountSummary, Profile, Settings } from "../../api";
-import type { RenderFlags } from "../../bindings/RenderFlags";
 import { fmtList, t, type Key } from "../../i18n";
 import { accountName } from "../accounts/shared";
+import { ALT_PROFILES } from "./presetRules";
 
 /** What a preset's card lists; the review lists the rest. */
 export const FACTS_SHOWN = 3;
 
 /** Only Roblox defaults names these: the others leave a user's own memory limits alone. */
 const noThrottle = { mb: 0, cpuCap: 10 };
-const lightest: RenderFlags = { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false };
-/** What leaving Max alts must undo: a profile only changes what it names. */
+/** What Roblox defaults undoes of the window settings. */
 const normalWindows = { tinyOnLaunch: false, microWidth: 320, microHeight: 240, fairCap: false };
 
-export type Preset = { id: string; label: Key; tag: Key; facts: () => string[]; profile: Profile };
+/** `candidate`: an unmeasured starting point, said so on its card. */
+export type Preset = { id: string; label: Key; tag: Key; facts: () => string[]; profile: Profile; candidate?: boolean };
 
-/** One-click setups: a profile each, reviewed like any other. `id`: its search entry. */
+/** One-click setups: a profile each, reviewed like any other. `id`: its search entry. The main
+ * account's card (PerformanceView) isn't one: Full quality is set per account. */
 export const PRESETS: readonly Preset[] = [
   {
-    id: "maxAlts",
-    label: "performance.preset.maxAlts",
-    tag: "performance.tagMaxAlts",
-    facts: () => [
-      t("dashboard.fps", { fps: 10 }), t("settings.lowGraphics"), t("performance.tinyOnLaunch"), t("settings.minimize"),
-      t("performance.factFair", { n: 25 }), t("performance.factMainAccount"), t("performance.factBootstrapper"), t("performance.factAfk"), t("performance.factNextLaunch"),
-    ],
-    profile: {
-      fpsCap: 10, lowGraphics: true, lighterRendering: true, renderFlags: { ...lightest, graySky: true, pauseVoxelizer: true }, minimizeOnLaunch: true, tinyOnLaunch: true, microWidth: 240, microHeight: 180, trimEveryMin: 15, autoSpread: true, fairCap: true,
-      adaptive: { enabled: true, background: { cpuCap: 25, eco: true, trimEveryMin: null, affinity: null } }, previewFps: 5,
-    },
+    id: "balancedAlt",
+    label: "performance.preset.balancedAlt",
+    tag: "performance.tagBalancedAlt",
+    candidate: true,
+    facts: () => [t("performance.factRequestFps", { fps: 30 }), t("performance.factRequestLow"), t("performance.factLeavesRest"), t("performance.factMainKept")],
+    profile: ALT_PROFILES.balancedAlt,
   },
   {
-    id: "balanced",
-    label: "performance.preset.balanced",
-    tag: "performance.tagBalanced",
-    facts: () => [t("dashboard.fps", { fps: 30 }), t("settings.lowGraphics"), t("performance.factOnScreen"), t("performance.factBg", { n: 50 })],
-    profile: {
-      fpsCap: 30, lowGraphics: true, lighterRendering: true, renderFlags: lightest, minimizeOnLaunch: false, ...normalWindows, trimEveryMin: 30, autoSpread: true,
-      adaptive: { enabled: true, background: { cpuCap: 50, eco: true, trimEveryMin: null, affinity: null } }, previewFps: 15,
-    },
+    id: "lowResourceAlt",
+    label: "performance.preset.lowResourceAlt",
+    tag: "performance.tagLowResourceAlt",
+    candidate: true,
+    facts: () => [t("performance.factRequestFps", { fps: 15 }), t("performance.factRequestLow"), t("performance.factLeavesRest"), t("performance.factMainKept")],
+    profile: ALT_PROFILES.lowResourceAlt,
   },
   {
     id: "defaults",

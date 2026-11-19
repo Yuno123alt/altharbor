@@ -22,6 +22,19 @@ import type {
   JoinCandidate, LaunchTarget, MultiInstanceStatus, ParsedInput, Presence, PrivateServer, PrivateServerBuy, PrivateServerPage, PrivateServerPatch, PrivateServerSettings, ServerOrder, ServerPage,
   RobloxClient, Settings, VaultMode,
 } from "../api";
+import type { AfkResult } from "../bindings/AfkResult";
+import type { AfkState, AfkStatus, KeepAwakeStatus, SignupStatus, UpdateNotes, UpdateState } from "../api";
+
+// Every number and account here is invented: say so on screen, so a preview can't pass for real readings.
+{
+  const badge = document.createElement("div");
+  badge.textContent = "Preview · fake data";
+  // Pages that label their own demo content (AfkView) look for this.
+  (window as { __ALTHARBOR_MOCK__?: boolean }).__ALTHARBOR_MOCK__ = true;
+  badge.setAttribute("role", "status");
+  badge.style.cssText = "position:fixed;right:12px;bottom:44px;z-index:2147483647;padding:4px 10px;border-radius:999px;background:#b45309;color:#fff;font:600 12px/1.4 system-ui,sans-serif;pointer-events:none";
+  document.body.append(badge);
+}
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -64,23 +77,29 @@ let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId
   allowDisconnect: false,
   launchArgs: null,
   discordMuted: false,
-  fpsCap: i === 1 ? 15 : null,
-  fullQuality: false,
+  fpsCap: i === 1 ? 15 : i === 0 ? Number(new URLSearchParams(location.search).get("mainfq")) || null : null,
+  // ?mainfq marks the fictional main Full quality; ?mainfq=60 also gives it its own FPS cap.
+  fullQuality: i === 0 && new URLSearchParams(location.search).has("mainfq"),
   main: i === 0,
   customFlags: {},
 }));
 
 let settings: Settings = {
-  theme: "dark", accent: "", backgroundDim: 60, density: "detailed", autoLockMinutes: 15, clipboardClearSeconds: 30, cacheMinutes: 10,
+  // Preview: `?style=christmas` (and `&decor=off`), `?theme=light`.
+  theme: new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark",
+  style: new URLSearchParams(location.search).get("style") === "christmas" ? "christmas" : "harbor",
+  decorations: new URLSearchParams(location.search).get("decor") !== "off",
+  accent: "", backgroundDim: 60, density: "detailed", autoLockMinutes: 15, clipboardClearSeconds: 30, cacheMinutes: 10,
   multiInstance: true, protectSharedLogin: true, launchDelayMs: 6000, autoRejoin: false, autoRestartOnCrash: false,
   breakerMax: 3, breakerWindowMin: 10, closeGraceS: 5, launchArgs: "", closeToTray: false,
   memRestartMb: 0, memThrottle: { mb: 0, cpuCap: 10 }, trimEveryMin: 0, autoSpread: false, fairCap: false,
   adaptive: { enabled: false, background: { cpuCap: 25, eco: true, trimEveryMin: null, affinity: null } }, bandwidthKbps: 0,
-  antiAfk: { enabled: false, intervalMin: 15 },
+  // Two of the fictional accounts start with Use AFK on (Main, Alt 01), for the AFK page's preview.
+  antiAfk: { intervalMin: 15, action: "zoom", userIds: [] },
   discord: { crash: true, hang: true, memRestart: true, disconnect: true, restart: true, breaker: true, batchDone: true, launch: false, statusEveryMin: 0, ping: "" },
-  autoUpdate: false, selfUpdate: true, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
+  autoUpdate: false, selfUpdate: true, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
   customFlags: {}, customFlagsScope: "global", lockPurchases: true, rolimonsValues: false,
-  allowPublicNetworks: true, language: "",
+  allowPublicNetworks: true, language: new URLSearchParams(location.search).get("lang") ?? "",
 };
 
 // Outdated, so Settings offers the update and the Launch view warns before a batch.
@@ -97,11 +116,60 @@ const NEXT_VERSION = APP_VERSION.replace(/^(\d+)\.(\d+)\..*$/, (_, a, b) => `${a
 /** The website's demo (`npm run build:demo`) never invents a AltHarbor release or usage numbers visitors could believe. */
 const DEMO = import.meta.env.MODE === "demo";
 let appUpdate: string | null = null;
-setTimeout(() => {
-  if (DEMO || !settings.selfUpdate) return;
+/** The update dialog's states (`self_update::UpdateState`); `?update=available|downloading|ready|roblox|failed|installing` starts in one. */
+const UPDATE_NOTES: UpdateNotes = {
+  added: ["Example note: a central menu for pages and tools."],
+  improved: ["Example note: clearer session and resource views."],
+  fixed: ["Example note: more consistent start-up and navigation."],
+  removed: [],
+};
+const UPDATE_SIZE = 40_000_000;
+// Dev only (?update=…&worst): the worst realistic release a manifest allows (break-ui review).
+if (new URLSearchParams(location.search).has("worst")) {
+  UPDATE_NOTES.added = Array.from({ length: 14 }, (_, i) => `Example note ${i + 1}: accounts from a .roalt backup made on another PC keep their groups, favourites, launch arguments and per-account FPS caps when imported.`);
+  UPDATE_NOTES.fixed = ["Example: https://github.com/example-owner/altharbor-releases-private-channel/releases/download/v10.12.103/altharbor-10.12.103-windows-x64.exe no longer breaks the layout."];
+  UPDATE_NOTES.removed = ["Example: x"];
+}
+let updateState: UpdateState = { state: "idle" };
+let downloadTimer = 0;
+const setUpdate = (s: UpdateState) => {
+  updateState = s;
+  void emit("app://update-state", s);
+};
+const updateParam = new URLSearchParams(location.search).get("update");
+if (updateParam && !DEMO) {
   appUpdate = NEXT_VERSION;
+  const v = new URLSearchParams(location.search).has("worst") ? "10.12.103" : NEXT_VERSION;
+  updateState =
+    updateParam === "downloading"
+      ? { state: "downloading", version: v, done: UPDATE_SIZE * 0.62, total: UPDATE_SIZE }
+      : updateParam === "ready"
+        ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 0 }
+        : updateParam === "roblox"
+          ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 3 }
+          : updateParam === "failed"
+            ? { state: "failed", why: new URLSearchParams(location.search).has("worst") ? String.raw`An AltHarbor update didn't finish and its recovery copy is missing. Rename C:\Users\Aleksandra.Wisniewska-Kowalczyk\AppData\Local\Programs\AltHarbor\altharbor.exe.old back to C:\Users\Aleksandra.Wisniewska-Kowalczyk\AppData\Local\Programs\AltHarbor\altharbor.exe to return to the previous version.` : `AltHarbor ${v} couldn't start, so you're back on ${APP_VERSION}. Nothing you saved was lost. (exited before it was healthy (exit code: 3))` }
+            : updateParam === "installing"
+              ? { state: "installing", version: v }
+              : { state: "available", version: v, notes: UPDATE_NOTES, size: UPDATE_SIZE };
+}
+// Dev only, for the update offer (fake data): &find=<seconds> sets when the background check
+// "finds" the release (default 10), &periodic repeats that finding every 6 s (duplicate offers),
+// &nonotes gives it no release notes, &check=current|fail sets what Check now answers.
+const offerParams = new URLSearchParams(location.search);
+if (offerParams.has("nonotes")) for (const k of ["added", "improved", "fixed", "removed"] as const) UPDATE_NOTES[k] = [];
+const backgroundFind = () => {
+  if (DEMO || !settings.selfUpdate) return;
+  if (["downloading", "ready", "installing"].includes(updateState.state)) return;
+  appUpdate = NEXT_VERSION;
+  setUpdate({ state: "available", version: NEXT_VERSION, notes: UPDATE_NOTES, size: UPDATE_SIZE });
   void emit("app://update", { current: APP_VERSION, available: appUpdate });
-}, 10_000);
+};
+setTimeout(() => {
+  if (appUpdate && !offerParams.has("periodic")) return;
+  backgroundFind();
+  if (offerParams.has("periodic")) setInterval(backgroundFind, 6_000);
+}, Number(offerParams.get("find") ?? 10) * 1000);
 /** The fake vault's Discord webhook (the real one is encrypted; the UI only ever sees its id's end). */
 /** `roblox_install` runs: launches and a second install are refused, as in Rust. */
 let installing = false;
@@ -244,7 +312,7 @@ function track(accountId: number, pid: number, target: LaunchTarget, placeId: nu
   const i: Instance = {
     id: crypto.randomUUID(), accountId, pid, state: "starting", target, placeId, jobId: null,
     startedAt: Date.now(), endedAt: null, viaBootstrapper, note: null, rejoins, limits: { cpuCap: null, eco: false, trimEveryMin: null, affinity: null },
-    antiAfk: true, afkAt: null, throttled: false, micro: false, fpsCap, relaunching: false, relaunchProblem: null, signInProblem: false, appliedLimits: { cpuCap: 25, eco: true, affinity: null, trimEveryMin: 15 },
+    antiAfk: true, afkAt: null, throttled: false, micro: false, fpsCap, relaunching: false, relaunchProblem: null, relaunchWaiting: false, signInProblem: false, appliedLimits: { cpuCap: 25, eco: true, affinity: null, trimEveryMin: 15 },
   };
   instances.push(i);
   if (!lockHeld) eventHolder = i.id;
@@ -277,7 +345,7 @@ function kick(i: Instance) {
     track(a.id, 14000 + Math.floor(Math.random() * 9000), i.target, i.placeId, i.viaBootstrapper, i.rejoins + 1, i.fpsCap);
   }, settings.launchDelayMs);
 }
-// Debug tab: roalt.log as tauri-plugin-log writes it, and a new line every few seconds.
+// Debug tab: altharbor.log as tauri-plugin-log writes it, and a new line every few seconds.
 const LEVEL_NAMES = ["", "TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
 const fakeLog: string[] = [];
 function logLine(level: number, target: string, message: string, live = true) {
@@ -296,12 +364,71 @@ function logLine(level: number, target: string, message: string, live = true) {
 ].forEach(([l, t, m]) => logLine(l as number, t as string, m as string, false));
 setInterval(() => logLine(1 + Math.ceil(Math.random() * 4), "roalt::mock", "periodic mock line"), 4000);
 
+// ---- AFK (as instances::afk, simplified): the "backend" schedules; the page only shows it ----
+// ?afk=running starts it on load; ?afk=issues also shows a waiting and a failed account with results.
+const afk = { running: false, nextAt: null as number | null, sending: null as number | null, recent: [] as AfkResult[], issues: new Map<number, [AfkState, string | null]>() };
+const afkClients = () => instances.filter((i) => i.state === "inGame" && i.antiAfk && settings.antiAfk.userIds.includes(find(i.accountId)?.userId ?? -1));
+/** Keep PC awake in the preview, fake: `?awake=waiting|active|unavailable` turns it on and picks what it shows. */
+function keepAwakeStatus(): KeepAwakeStatus {
+  if (!settings.keepAwake) return { state: "off", clients: 0, reason: null };
+  const want = new URLSearchParams(location.search).get("awake");
+  if (want === "active") return { state: "active", clients: 3, reason: null };
+  if (want === "unavailable") return { state: "unavailable", clients: 3, reason: "Windows didn't accept the request to stay awake." };
+  return { state: "waiting", clients: 0, reason: null };
+}
+
+/** The signup assistant in the preview, fake: `?signup=A..G` opens on that state of the design. */
+const SIGNUP_EMPTY: SignupStatus = { phase: "details", username: "", birthday: null, hasPassword: false, waitingSince: null, stop: null, stopDetail: null, identity: null, keepSecs: null, saving: false, saved: null };
+const FAKE_ID = { token: "mock", userId: 9_100_200_001, username: "harborfox_27", displayName: "harborfox_27", matchesRequested: true, alreadyStored: false, storedUnchecked: false };
+const SIGNUP_PRESETS: Record<string, Partial<SignupStatus>> = {
+  A: { username: "harborfox_27", birthday: { year: 2001, month: 2, day: 9 }, hasPassword: true },
+  C: { phase: "waiting", username: "harborfox_27", birthday: { year: 2001, month: 2, day: 9 }, hasPassword: true, waitingSince: Date.now() - 3 * 60_000 },
+  D: { phase: "interrupted", username: "harborfox_27", birthday: { year: 2001, month: 2, day: 9 }, hasPassword: true, stop: "closed" },
+  E: { phase: "review", username: "harborfox_27", hasPassword: true, identity: FAKE_ID, keepSecs: 27 * 60 },
+  "E-fail": { phase: "review", username: "harborfox_27", hasPassword: true, identity: FAKE_ID, keepSecs: 27 * 60 },
+  F: { phase: "review", username: "harborfox_27", hasPassword: true, identity: { ...FAKE_ID, username: "fox_alt_19", displayName: "fox_alt_19", matchesRequested: false }, keepSecs: 27 * 60 },
+  "F-stored": { phase: "review", username: "harborfox_27", hasPassword: true, identity: { ...FAKE_ID, alreadyStored: true }, keepSecs: 27 * 60 },
+  "F-unchecked": { phase: "review", username: "harborfox_27", hasPassword: true, identity: { ...FAKE_ID, storedUnchecked: true }, keepSecs: 27 * 60 },
+  G: { phase: "saved", saved: { accountId: 1, username: "harborfox_27" } },
+};
+// ?seen: renders without the What's New dialog (headless captures can't click it away).
+if (new URLSearchParams(location.search).has("seen")) {
+  try { localStorage.setItem("altharbor.whatsNew.seen", "999.0.0"); } catch { /* storage blocked */ }
+}
+let signup: SignupStatus = { ...SIGNUP_EMPTY, ...SIGNUP_PRESETS[new URLSearchParams(location.search).get("signup") ?? ""] };
+let signupFailedOnce = false;
+const signupStatus = (): SignupStatus => ({ ...signup });
+
+function afkStatus(): AfkStatus {
+  const on = (id: number) => settings.antiAfk.userIds.includes(find(id)?.userId ?? -1);
+  return {
+    running: afk.running, action: settings.antiAfk.action, intervalMin: settings.antiAfk.intervalMin,
+    nextAtMs: afk.running ? afk.nextAt : null,
+    accounts: accounts.map((a) => {
+      const inGame = afkClients().some((i) => i.accountId === a.id);
+      const issue = afk.issues.get(a.id);
+      const state: AfkState = !on(a.id) ? "off" : !afk.running || !inGame ? "ready" : afk.sending === a.id ? "sendingInput" : issue ? issue[0] : "scheduled";
+      return { accountId: a.id, on: on(a.id), state, detail: on(a.id) && afk.running && !inGame ? "Not in a game" : (on(a.id) && afk.running && issue?.[1]) || null };
+    }),
+    recent: afk.recent,
+  };
+}
+const afkChanged = () => void emit("afk://status", afkStatus());
 setInterval(() => {
-  if (!settings.antiAfk.enabled) return;
-  const due = instances.filter((i) => i.state === "inGame" && i.antiAfk);
-  due.forEach((i) => (i.afkAt = Date.now()));
-  if (due.length) instancesChanged();
-}, 20_000);
+  // Clients come and go in the preview: the page hears it, as from instances::afk::publish.
+  if (afk.running && Date.now() % 2000 < 1000) afkChanged();
+  if (!afk.running || afk.nextAt === null || Date.now() < afk.nextAt) return;
+  const what = settings.antiAfk.action === "zoom" ? "Zoom nudge" : "F13 key";
+  for (const i of afkClients()) {
+    if (afk.issues.get(i.accountId)?.[0] === "failed") continue;
+    i.afkAt = Date.now();
+    afk.recent.unshift({ atMs: Date.now(), accountId: i.accountId, ok: true, note: `${what} sent` });
+  }
+  afk.recent = afk.recent.slice(0, 20);
+  afk.nextAt = Date.now() + settings.antiAfk.intervalMin * 60_000;
+  instancesChanged();
+  afkChanged();
+}, 1000);
 // Fake recovery code: "ABC-DEF-234" until a new one is made.
 const vault = { mode: "master" as VaultMode, locked: false, password: "password", recovery: "ABC-DEF-234" };
 const normalCode = (s: string) => s.replace(/[-\s]/g, "").toUpperCase();
@@ -677,6 +804,9 @@ function privatePage(placeId: number, a: AccountSummary): PrivateServerPage {
   return { servers, nextCursor: null, joinRestricted: a.username === "studio_nova" };
 }
 
+// ?gate=1 / ?gate=rejoin: the launch gate is closed (fake reading), worded as instances::pressure says it.
+const GATE_WHY = "Only 2900 MB of memory available (launches wait below 3072 MB).";
+
 async function runBatch(b: BulkProgress, favouriteId: number | null, fpsCap: number | null) {
   const until = async (ok: () => boolean, ms: number) => {
     for (const end = Date.now() + ms; Date.now() < end && !ok(); ) await sleep(200);
@@ -706,6 +836,15 @@ async function runBatch(b: BulkProgress, favouriteId: number | null, fpsCap: num
       await until(() => batchCancel, b.delayMs - 1000 + Math.random() * 2000);
     }
     if (batchCancel) break;
+    // ?gate=1: the gate closes after the first account; the rest wait, queued, until Cancel (pressure::admit).
+    if (preview.get("gate") === "1" && prev) {
+      const who = find(item.accountId);
+      item.stage = { kind: "queued" };
+      b.note ??= `Launches paused before ${who?.alias || who?.displayName}: ${GATE_WHY} They go on by themselves once it eases, or press Cancel.`;
+      bulkChanged();
+      await until(() => batchCancel, 3_600_000);
+      break;
+    }
     item.stage = { kind: "ticket" };
     bulkChanged();
     await sleep(800);
@@ -956,7 +1095,10 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (installing) return fail("invalid", INSTALLING);
       if (args.fpsCap && args.fpsCap < 5) return fail("invalid", "The FPS cap must be 0 (off) or 5 to 360.");
       if (batch && !batch.done) return fail("invalid", "A batch is still running.");
+      // As Bulk::rejoin_busy and pressure::refused_message under a closed gate.
+      if (preview.get("gate") === "rejoin") return fail("invalid", `A rejoin is waiting for resources: ${GATE_WHY} Launch again once it has gone, or press Stop all.`);
       await sleep(1200);
+      if (preview.get("gate") === "1") return fail("invalid", `Not started: ${GATE_WHY} This launch won't retry by itself. Launch again once this eases.`);
       const a = find(args.accountId);
       if (!a) return fail("notFound", "Not found.");
       // As commands::launch_tracked: one live client per account.
@@ -1163,9 +1305,11 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       return { added: 2, updated: args.onConflict === "replace" ? 7 : 0, skipped: args.onConflict === "skip" ? 7 : 0, failed: 0 };
 
     case "instances_list":
-      // ?instances=slow (Home's loading state) or =fail (its error state).
+      // ?instances=slow (Home's loading state), =fail (its error state) or =drop (reads work, then fail
+      // from 8 s after start: a failed refresh with a list already shown).
       if (preview.get("instances") === "slow") await sleep(2500);
       if (preview.get("instances") === "fail") return fail("internal", "Couldn't read the running clients.");
+      if (preview.get("instances") === "drop" && performance.now() > 8000) return fail("internal", "Couldn't read the running clients.");
       return structuredClone(instances);
     case "instance_close":
       await sleep(600);
@@ -1201,6 +1345,32 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     case "instance_trim":
       await sleep(300);
       return instances.some((x) => x.id === args.id && x.state !== "exited") ? [840, 210] : fail("notFound", "Not found.");
+    case "afk_status":
+      return afkStatus();
+    case "keep_awake_status":
+      return keepAwakeStatus();
+    case "afk_start":
+      if (!afkClients().length) return fail("invalid", "Turn on Use AFK for an account that is in a game, then start.");
+      if (!afk.running) {
+        afk.running = true;
+        afk.nextAt = Date.now() + settings.antiAfk.intervalMin * 60_000;
+      }
+      afkChanged();
+      return afkStatus();
+    case "afk_stop":
+      afk.running = false;
+      afk.nextAt = null;
+      afkChanged();
+      return afkStatus();
+    case "afk_set_account": {
+      const a = find(args.accountId);
+      if (!a) return fail("notFound", "Not found.");
+      settings.antiAfk.userIds = settings.antiAfk.userIds.filter((u) => u !== a.userId).concat(args.on ? [a.userId] : []);
+      afk.issues.delete(a.id);
+      if (afk.running) afk.nextAt = Date.now() + settings.antiAfk.intervalMin * 60_000;
+      afkChanged();
+      return afkStatus();
+    }
     case "instance_thumbnail": {
       const i = instances.find((x) => x.id === args.id);
       if (!i) return fail("notFound", "Not found.");
@@ -1375,19 +1545,61 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     }
     case "online_ping":
       return !DEMO && settings.onlineCount ? { online: 1284, playing: 5120 } : null;
+    case "update_ui_mounted":
+      return null;
     case "self_update_status":
       return { current: APP_VERSION, available: appUpdate };
-    case "self_update_check":
+    case "self_update_check": {
+      const keep = updateState.state === "ready" || updateState.state === "available" ? updateState : null;
+      if (!keep) setUpdate({ state: "checking" });
       await sleep(800);
-      appUpdate = DEMO ? null : NEXT_VERSION;
+      const outcome = offerParams.get("check");
+      if (outcome === "fail") {
+        setUpdate({ state: "failed", why: "No AltHarbor release was found, or the update token can't see the releases repository." });
+        return fail("invalid", "No AltHarbor release was found, or the update token can't see the releases repository.");
+      }
+      appUpdate = DEMO || outcome === "current" ? null : NEXT_VERSION;
+      if (keep?.state === "ready") setUpdate(keep);
+      else if (appUpdate) setUpdate({ state: "available", version: appUpdate, notes: UPDATE_NOTES, size: UPDATE_SIZE });
+      else setUpdate({ state: "upToDate" });
       return { current: APP_VERSION, available: appUpdate };
-    case "self_update_install":
-      if (!appUpdate) return fail("invalid", "AltHarbor is up to date.");
+    }
+    case "self_update_state":
+      return updateState;
+    case "self_update_download": {
+      if (updateState.state !== "available") return fail("invalid", "Check for updates first.");
+      const v = updateState.version;
+      let done = 0;
+      setUpdate({ state: "downloading", version: v, done, total: UPDATE_SIZE });
+      clearInterval(downloadTimer);
+      downloadTimer = window.setInterval(() => {
+        done = Math.min(UPDATE_SIZE, done + UPDATE_SIZE / 25);
+        if (done < UPDATE_SIZE) return setUpdate({ state: "downloading", version: v, done, total: UPDATE_SIZE });
+        clearInterval(downloadTimer);
+        const robloxClients = instances.filter((i) => i.state !== "exited").length;
+        setUpdate({ state: "ready", version: v, notes: UPDATE_NOTES, robloxClients });
+      }, 200);
+      return null;
+    }
+    case "self_update_cancel":
+      if (updateState.state === "downloading") {
+        clearInterval(downloadTimer);
+        setUpdate({ state: "available", version: updateState.version, notes: UPDATE_NOTES, size: UPDATE_SIZE });
+      }
+      return null;
+    case "self_update_token_set":
+    case "self_update_token_clear":
+      return null;
+    case "self_update_install": {
+      if (updateState.state !== "ready") return fail("invalid", "Check for updates first.");
+      if (updateState.robloxClients > 0) return fail("wait", `Close the ${updateState.robloxClients} Roblox clients first: AltHarbor never closes them for you.`);
       if (batch && !batch.done) return fail("invalid", "Wait for the running launch, batch or auto-rejoin to finish, then update AltHarbor.");
-      // Downloading, checking, then the installer restarts the app.
+      setUpdate({ state: "installing", version: updateState.version });
+      // The old version quits for the switch; the watchdog starts the new one.
       await sleep(2500);
       location.reload();
       return new Promise(() => {});
+    }
     case "roblox_client":
       return { ...robloxClient };
     case "roblox_install": {
@@ -1477,6 +1689,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (args.patch.memRestartMb && args.patch.memRestartMb < 512) return fail("invalid", "The memory limit must be 0 (off) or 512 to 65 536 MB.");
       if (args.patch.fpsCap && args.patch.fpsCap < 5) return fail("invalid", "The FPS cap must be 0 (off) or 5 to 360.");
 
+      if (args.patch.antiAfk) queueMicrotask(() => { if (afk.running) afk.nextAt = Date.now() + settings.antiAfk.intervalMin * 60_000; afkChanged(); });
       if (args.patch.antiAfk && (args.patch.antiAfk.intervalMin < 1 || args.patch.antiAfk.intervalMin > 19))
         return fail("invalid", "Anti-AFK must press a key every 1 to 19 minutes.");
       if (args.patch.discord && args.patch.discord.statusEveryMin !== 0 && (args.patch.discord.statusEveryMin < 5 || args.patch.discord.statusEveryMin > 1440))
@@ -1505,17 +1718,56 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       const g = (n: number, ws: number, cpu: number) => ({ processes: n, privateWorkingSetMb: ws * 0.6, workingSetMb: ws, privateBytesMb: ws * 0.9, cpuPct: cpu });
       const sample = { atMs: Date.now(), system: { availableMb: 18_200, totalMb: 32_412, commitUsedMb: 17_900, commitLimitMb: 37_300, cpuPct: 23.4, pagesInPerS: 12 },
         manager: { main: g(1, 64, 0.3), webview: g(6, 310, 0.8) }, clients: { clients: 2, privateWorkingSetMb: 1300, workingSetMb: 1900, privateBytesMb: 2400, cpuPct: 14.2 }, loopLagMs: 3, gated: false };
-      return { latest: sample, gate: null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
+      // ?gate=1: launches paused (Sessions' banner).
+      return { latest: sample, gate: preview.get("gate") ? GATE_WHY : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
         advice: { running: 2, perClientWorkingSetMb: 950, perClientPrivateBytesMb: 1200, perClientCpuPct: 7.1, moreByMemory: 10, moreByCommit: 15, moreByCpu: 9, suggestedTotal: 11, limitedBy: "CPU" },
         history: [sample] };
     }
     case "resources_policy_set":
       return fail("invalid", "Mock: policy not saved.");
     case "signup_suggest":
-      return ["Harbor4821", "Harbor073", "Harbor55190"];
+      return ["harborfox_27", "harborfox81", "HarborFox_x4", "harborfox305"];
+    case "signup_status":
+      return signupStatus();
+    case "signup_draft":
+      signup = { ...signup, phase: "details", username: args.username, birthday: args.birthday, hasPassword: true, saved: null };
+      return signupStatus();
+    case "signup_new_password":
+      return signupStatus();
+    case "signup_password":
+      return "Fake-Pa55word-Only!x";
+    case "signup_check_name": {
+      await sleep(400);
+      const n = String(args.username).toLowerCase();
+      if (!/^(?=.{3,20}$)[a-z0-9]+(_[a-z0-9]+)?$/.test(n)) return { kind: "invalid" };
+      if (n === "harborfox") return { kind: "taken" };
+      if (n === "slowfox") return { kind: "rateLimited", seconds: 40 };
+      return { kind: "notFound" };
+    }
     case "signup_start":
-      await sleep(800);
-      return fail("cancelled", "Mock: no signup window outside Tauri.");
+      signup = { ...signup, phase: "waiting", waitingSince: Date.now() - 3 * 60_000 };
+      void emit("signup://status", signupStatus());
+      return new Promise(() => {}); // the fake window never closes by itself
+    case "signup_show_window":
+      return null;
+    case "signup_fill_report": {
+      // ?fill=partial / ?fill=none: what Roblox's page "filled" in the preview (counts only).
+      const f = preview.get("fill");
+      return f === "none" ? null : { total: 5, found: 5, filled: f === "partial" ? 3 : 5, kept: 0 };
+    }
+    case "signup_cancel":
+      signup = args.keepDraft ? { ...signup, phase: "details", identity: null, stop: null, stopDetail: null, saved: null } : { ...SIGNUP_EMPTY };
+      return signupStatus();
+    case "signup_commit":
+      await sleep(600);
+      // ?signup=E-fail: the vault "fails" once, the signup stays for another try.
+      if (preview.get("signup") === "E-fail" && !signupFailedOnce) {
+        signupFailedOnce = true;
+        return fail("storage", "Mock: the vault couldn't save it. Nothing was stored; try again.");
+      }
+      signup = { ...signup, phase: "saved", saved: { accountId: 1, username: signup.identity?.username ?? "" }, identity: null, username: "", birthday: null, hasPassword: false };
+      void emit("signup://status", signupStatus());
+      return accounts[0];
     case "bench_status":
       return null;
     case "bench_start":
@@ -1583,6 +1835,34 @@ for (let n = 0; n < extra; n++) {
   const id = accounts.length + 1;
   accounts.push({ ...accounts[1], id, userId: 7_000_000_000 + n, username: `bulk_alt_${n + 1}`, displayName: `Bulk ${n + 1}`, alias: "", sortOrder: id, main: false, favourite: false, fpsCap: null, groupIds: n % 3 ? [3] : [] });
 }
+// ?gate=rejoin: a rejoin waits for resources (its toast, as instances::rejoin sends it).
+if (preview.get("gate") === "rejoin") setTimeout(() => void emit("app://notice", { error: false, message: `Alt 02's rejoin waits for resources: ${GATE_WHY}` }), 2500);
+
+if (preview.get("awake") && preview.get("awake") !== "off") settings.keepAwake = true;
+// Use AFK on for the first two fictional accounts; ?afk=running / ?afk=issues (see the AFK block above).
+settings.antiAfk.userIds = accounts.slice(0, 2).map((a) => a.userId);
+if (preview.get("afk")) {
+  // The switched-on fictional accounts get clients in a game, so the running page has something to act on.
+  lockHeld = true;
+  const on = preview.get("afk") === "issues" ? 4 : 2;
+  accounts.slice(0, on).forEach((a, n) => track(a.id, 9100 + n, { kind: "place", placeId: 1818, launchData: null }, 1818, false));
+  setTimeout(() => {
+    afk.running = true;
+    afk.nextAt = Date.now() + 9 * 60_000 + 42_000;
+    if (preview.get("afk") === "issues") {
+      settings.antiAfk.userIds = accounts.slice(0, 4).map((a) => a.userId);
+      afk.issues.set(accounts[1].id, ["waitingForYou", null]);
+      afk.issues.set(accounts[3].id, ["failed", "Minimized, so skipped"]);
+      afk.recent = [
+        { atMs: Date.now() - 60_000, accountId: accounts[3].id, ok: false, note: "Minimized, so skipped" },
+        { atMs: Date.now() - 62_000, accountId: accounts[0].id, ok: true, note: "Zoom nudge sent" },
+        { atMs: Date.now() - 15 * 60_000, accountId: accounts[1].id, ok: false, note: "You used the PC: the rest of the action was left out" },
+      ];
+    }
+    afkChanged();
+  }, 3000);
+}
+
 if (preview.get("scenario") === "busy") {
   strangerRunning = false;
   lockHeld = true;

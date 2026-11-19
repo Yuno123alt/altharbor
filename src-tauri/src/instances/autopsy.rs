@@ -23,7 +23,7 @@ const HANDLER_HEAD: u64 = 64 * 1024;
 const CLIENT_EXE: &str = "RobloxPlayerBeta.exe";
 
 /// Logs the whole autopsy. Blocking (it reads files and asks Windows): on a thread of its own.
-pub fn report(c: &Ended) {
+pub fn report(c: &Ended, names: &[String]) {
     let id = &c.instance_id;
     let launched = UNIX_EPOCH + Duration::from_millis(c.started_at.max(0) as u64);
     let logs = logwatch::logs_dir();
@@ -31,7 +31,7 @@ pub fn report(c: &Ended) {
     let faults = windows_faults(c);
     log::warn!("autopsy {id}: {}", verdict(c, c.log.is_some(), !dumps.is_empty(), !faults.is_empty()));
     let lived = c.died_after_ms.map_or_else(|| "unknown".to_owned(), |ms| format!("{} s", ms / 1000));
-    log::info!("autopsy {id}: {:?} of account {}, lived {lived}, seen as ended after {} s; {}", c.kind, c.account_id, c.uptime_ms / 1000, c.clues);
+    log::info!("autopsy {id}: {:?}, lived {lived}, seen as ended after {} s; {}", c.kind, c.uptime_ms / 1000, c.clues);
     let others = process::roblox_processes().len();
     let memory = metrics::memory().map_or_else(|| "unknown".to_owned(), |(used, all)| format!("{} of {} MB", used >> 20, all >> 20));
     log::info!("autopsy {id}: now {others} Roblox client(s) running, Roblox's installer running: {}, memory in use {memory}", process::installer_running());
@@ -42,12 +42,12 @@ pub fn report(c: &Ended) {
         log::info!("autopsy {id}: Windows recorded {fault}");
     }
     match &c.log {
-        Some(path) => log_tail(id, "client log", path, CLIENT_LINES),
+        Some(path) => log_tail(id, "client log", path, CLIENT_LINES, names),
         None => log::info!("autopsy {id}: no client log names this launch"),
     }
     if let (Some(dir), Some(name)) = (&logs, c.log.as_deref().and_then(Path::file_name).and_then(|n| n.to_str())) {
         match handler_log(dir, name, launched) {
-            Some(path) => log_tail(id, "crash handler log", &path, HANDLER_LINES),
+            Some(path) => log_tail(id, "crash handler log", &path, HANDLER_LINES, names),
             None => log::info!("autopsy {id}: no crash handler log names this client's"),
         }
     }
@@ -66,11 +66,11 @@ fn verdict(c: &Ended, has_log: bool, dump: bool, fault: bool) -> String {
     }
 }
 
-fn log_tail(id: &str, what: &str, path: &Path, lines: usize) {
+fn log_tail(id: &str, what: &str, path: &Path, lines: usize, names: &[String]) {
     let meta = std::fs::metadata(path).ok();
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     log::info!("autopsy {id}: {what} {name}, {} KB", meta.map_or(0, |m| m.len() >> 10));
-    for line in clean_tail(path, lines, &[]) {
+    for line in clean_tail(path, lines, names) {
         log::info!("autopsy {id}:   {}", shortened(&line));
     }
 }

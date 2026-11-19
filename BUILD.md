@@ -1,9 +1,10 @@
 # Building AltHarbor on another Windows PC
 
-The source in this folder has never been compiled. The PC it was written on has Smart App
-Control enforced, and that setting was deliberately left on.
+The source compiles and its tests pass on GitHub Actions (see ALTHARBOR.md for results). The PC it
+was written on had Smart App Control enforced at first. The evidence below is from that time. The
+user has since turned it off.
 
-## Evidence that native builds are blocked on the authoring PC
+## Evidence that native builds were blocked on the authoring PC (Smart App Control on)
 
 Command, run in `app\src-tauri` at 2026-11-09 22:36:42 -05:00:
 
@@ -40,6 +41,10 @@ says nothing about whether AltHarbor's own code compiles.
   and a Windows 10/11 SDK).
 - Rust stable ≥ 1.95 (MSVC toolchain) via rustup. It was written against 1.99.1.
 - Node.js 24 LTS, which includes npm.
+- A native Windows Perl, such as Strawberry Perl, first on `PATH`. `rusqlite`'s
+  `bundled-sqlcipher-vendored-openssl` builds OpenSSL from source, and OpenSSL's `Configure` fails
+  under Git's Cygwin `perl` (`failed to run custom build command for openssl-sys`). GitHub's
+  Windows runner already has Strawberry Perl.
 - Microsoft Edge WebView2 Runtime (already present on current Windows 11).
 - The `cargo` and `npm` steps below download crates and packages from crates.io and the npm registry.
 
@@ -160,31 +165,30 @@ exe was produced.
 
 **What it doesn't prove:**
 
-- That Smart App Control on this PC will let the exe run. The exe is unsigned and has no
-  reputation, so Smart App Control may well block it here. This has not been tried.
+- Whether Smart App Control would let the unsigned exe run. It was off when the exe was first
+  started here.
 - Any live Roblox behaviour: login, signup, launching, multi-instance or the benchmark.
+
+## Verified so far
+
+- The workflow runs. Run 3 (commit `8a49386`) passed every step: 529 Rust tests passed with 13
+  ignored, clippy is clean, and the ts-rs bindings match `src/bindings`.
+- The CI exe (SHA-256 `cac2182a…76e62`, matches `SHA256SUMS.txt`) starts on the authoring PC with
+  no accounts. The DPAPI vault unlocks, and Home, Accounts (empty state), Performance, Settings,
+  Security and Lab all open. A made-up cookie is refused with "This cookie is not valid or has
+  expired." The pasted value does not appear in `altharbor.log`. The window closes cleanly.
+- Live Windows readings on Lab → Resources: total RAM, commit charge, commit limit, and the
+  manager's working set and private bytes match `Get-Counter` and `Get-Process` within one sample.
+  Pages Input/sec and loop lag show live values.
+- Rebranding: the exe, window title and log file are `altharbor`. The database is still
+  `roalt.db`, a carried-over file name.
 
 ## Still untested
 
-The only checks that were run are `tsc --noEmit`, `check-i18n.mjs`, `vite build`, and a render
-of the Lab page against mock IPC data in a browser. Everything else is untested:
-
-- **The GitHub Actions workflow itself**: it has never run. Only its YAML was checked, by
-  parsing it. A first run may need fixes.
-- **Whether Smart App Control accepts a CI-built `altharbor.exe`** on this PC. It is unsigned.
-- **Compilation** of all Rust: RoALT's original code under this toolchain, and the new or changed
-  files: `instances/pressure.rs`, `signup.rs`, `launcher/bench.rs`, `launcher/bulk.rs`
-  (`wait_for_room`), `instances/rejoin.rs`, `webview.rs` (`capture`, `capture_signup`),
-  `storage/mod.rs` and `015_account_passwords.sql`, `commands.rs`, `vault/backup.rs`,
-  `online.rs`, `self_update.rs`, `news.rs`, `main.rs`, `model.rs`, `instances/metrics.rs`.
-- **Every Rust unit test**: RoALT's existing ones and the new ones:
-  - pressure gate hysteresis, limit messages, capacity advice, bounded history, PID-reuse descendants, policy limits;
-  - password generator, rejection sampling, username rules, signup commit mismatch / expiry / empty password;
-  - benchmark stage plan, health verdicts, startup peaks;
-  - backup password round trip.
-- **Live Windows readings**: commit charge, the `\Memory\Pages Input/sec` counter, manager and
-  WebView2 process measurement, and loop lag.
+- **Ignored tests not run**: `redacts_real_logs`, `real_client_window`, `online::live` (see
+  ALTHARBOR.md). Local `cargo test` passes once Strawberry Perl is installed: 529 passed.
 - **Launch pause**: whether it actually holds batch launches and auto-rejoins under real pressure.
+  It does report "launches wait" under heavy real paging.
 - **Signup assistant end to end**: whether Roblox's signup page still uses `signup-username` and
   `signup-password`, cookie capture after signup, the identity check, the atomic save, and the
   refusal to overwrite. **No account was created.**

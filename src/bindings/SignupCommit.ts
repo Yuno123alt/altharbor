@@ -6,6 +6,7 @@ export type SignupCommit = { token: string,
  */
 userId: number, 
 /**
- * The password actually used on the signup page.
+ * The password to save when the user changed it here (it must be the one used on Roblox's
+ * page; this changes only what AltHarbor saves). None: the generated one.
  */
-password: string, };
+password?: string, };

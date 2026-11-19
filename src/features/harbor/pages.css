@@ -1,0 +1,725 @@
+/* Harbor's own screens (Sessions, Performance, Signup assistant). Only reachable with the Harbor skin.
+   Panels are hairline boxes on the obsidian surface; tables share the skin's header band. */
+@layer views {
+  .hb-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .hb-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+  .hb-head > div:first-child {
+    min-width: 0;
+    padding-top: 4px;
+  }
+  .hb-panel {
+    min-width: 0;
+    border-radius: var(--r-lg);
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .hb-panel-pad {
+    padding: 14px 16px 16px;
+  }
+  .hb-h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .hb-count {
+    min-width: 22px;
+    padding: 0 7px;
+    border-radius: var(--r-pill);
+    background: var(--surface-3);
+    color: var(--fg-2);
+    font-size: var(--fs-meta);
+    line-height: 20px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-muted {
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .hb-faint {
+    color: var(--fg-3);
+    font-size: var(--fs-meta);
+  }
+
+  /* A notice that changes what the page can do (launches paused): text first, colour second. */
+  .hb-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--warn) 10%, var(--surface-1));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent);
+    color: var(--fg);
+  }
+  .hb-banner > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--warn);
+  }
+  .hb-banner b {
+    color: var(--warn);
+    font-weight: 600;
+  }
+
+  /* ---- Tables ---- */
+  .hb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-table th,
+  .hb-table td {
+    padding: 0 12px;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .hb-table thead th {
+    height: 34px;
+  }
+  .hb-table tbody td,
+  .hb-table tbody th {
+    height: 52px;
+    border-top: 1px solid var(--line);
+  }
+  .hb-table tbody th {
+    font-weight: 500;
+  }
+  .hb-table .hb-num {
+    text-align: end;
+  }
+  .hb-table thead th:first-child {
+    border-start-start-radius: var(--r-lg);
+  }
+  .hb-table thead th:last-child {
+    border-start-end-radius: var(--r-lg);
+  }
+  .hb-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    max-width: 220px;
+  }
+  .hb-links {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .hb-link {
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    font-size: var(--fs-small);
+    cursor: pointer;
+  }
+  .hb-link:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .hb-link:disabled {
+    color: var(--fg-disabled);
+    cursor: default;
+  }
+  .hb-link[data-tone="danger"]:not(:disabled) {
+    color: var(--err);
+  }
+  .hb-link:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+  }
+  .hb-preview {
+    display: block;
+    width: 96px;
+    height: 54px;
+    border-radius: var(--r-sm);
+    background: var(--surface-3);
+    object-fit: contain;
+  }
+
+  /* ---- Sessions ---- */
+  .hb-sessions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    gap: 16px;
+    align-items: start;
+  }
+  @container (max-width: 1180px) {
+    .hb-sessions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .hb-scroll-x {
+    overflow-x: auto;
+  }
+  .hb-queue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--surface-head);
+    border-start-start-radius: var(--r-lg);
+    border-start-end-radius: var(--r-lg);
+    font-size: var(--fs-small);
+  }
+  .hb-queue-note {
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    color: var(--warn);
+    font-size: var(--fs-small);
+  }
+  .hb-queue-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hb-queue-list > li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .hb-empty {
+    padding: 18px 16px;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .hb-log {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hb-log > li {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-small);
+  }
+  .hb-log time {
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Performance ---- */
+  .hb-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @container (max-width: 820px) {
+    .hb-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .hb-stat {
+    padding: 12px 16px;
+  }
+  .hb-stat dt {
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .hb-stat dd {
+    margin: 2px 0 0;
+    font-size: 24px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .hb-stat small {
+    display: block;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .hb-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+  @container (max-width: 820px) {
+    .hb-two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .hb-setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  .hb-setting:first-of-type {
+    border-top: 0;
+  }
+  .hb-setting > div > b {
+    display: block;
+    font-weight: 600;
+  }
+  .hb-setting-ctl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hb-setting-ctl .field {
+    width: 96px;
+  }
+  .hb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .hb-actions-end {
+    justify-content: flex-end;
+  }
+  .hb-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hb-stages > li {
+    padding: 4px 12px;
+    border-radius: var(--r-control);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-stages > li[data-state="ok"] {
+    box-shadow: inset 0 0 0 1px var(--ok);
+    color: var(--fg);
+  }
+  .hb-stages > li[data-state="bad"] {
+    box-shadow: inset 0 0 0 1px var(--err);
+    color: var(--fg);
+  }
+
+  /* ---- Signup ---- */
+  .hb-steps {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  .hb-steps > li {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+    text-align: center;
+  }
+  .hb-steps > li::before {
+    counter-increment: step;
+    content: counter(step);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ground);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .hb-steps > li + li::after {
+    content: "";
+    position: absolute;
+    top: 14px;
+    inset-inline-end: calc(50% + 18px);
+    width: calc(100% - 36px);
+    height: 1px;
+    background: var(--edge);
+  }
+  .hb-steps > li[aria-current="step"] {
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .hb-steps > li[aria-current="step"]::before {
+    background: var(--accent-text);
+    box-shadow: none;
+    color: var(--ground);
+  }
+  .hb-steps > li[data-done]::before {
+    content: "✓";
+    box-shadow: inset 0 0 0 1px var(--accent-text);
+    color: var(--accent-text);
+  }
+  .hb-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .hb-form label > b,
+  .hb-label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .hb-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .hb-row > .field,
+  .hb-row > .hb-pw {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .hb-pw {
+    position: relative;
+    display: flex;
+  }
+  .hb-pw > .field {
+    flex: 1;
+    padding-inline-end: 84px;
+  }
+  .hb-pw > .hb-link {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hb-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .hb-note {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .hb-note > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--accent-text);
+  }
+  .hb-note b {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: 600;
+  }
+  .hb-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .hb-alert {
+    color: var(--err);
+    font-size: var(--fs-small);
+  }
+
+  /* Signup assistant: one panel per step, its one main action always in view. */
+  .hb-su-narrow {
+    max-width: 720px;
+  }
+  .hb-su-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 2px;
+    background: var(--surface-1);
+  }
+  .hb-su-check {
+    font-size: var(--fs-small);
+    color: var(--fg-3);
+  }
+  .hb-su-check[data-tone="ok"] { color: var(--ok); }
+  .hb-su-check[data-tone="warn"] { color: var(--attention); }
+  .hb-su-check[data-tone="err"] { color: var(--err); }
+  .hb-su-date {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .hb-su-alert {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-small);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .hb-su-alert > svg {
+    flex: none;
+    margin-top: 2px;
+  }
+  .hb-su-alert > div {
+    color: var(--fg);
+  }
+  .hb-su-alert[data-tone="ok"] { color: var(--ok); }
+  .hb-su-alert[data-tone="warn"] { color: var(--attention); }
+  .hb-su-alert[data-tone="err"] { color: var(--err); }
+  .hb-su-todo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding-inline-start: 20px;
+    list-style: decimal;
+    color: var(--fg-2);
+  }
+  .hb-su-more {
+    font-size: var(--fs-small);
+    color: var(--fg-2);
+  }
+  .hb-su-more > summary {
+    cursor: pointer;
+    color: var(--accent-text);
+  }
+  .hb-su-more > p {
+    margin-top: 6px;
+    max-width: 75ch;
+    color: var(--fg-3);
+  }
+  .hb-su-ident {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 14px;
+    align-items: center;
+    padding: 12px;
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .hb-su-avatar {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: var(--r-lg);
+    background: var(--surface-3);
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+  .hb-su-ident dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 0;
+    font-size: var(--fs-small);
+  }
+  .hb-su-ident dt {
+    color: var(--fg-3);
+  }
+}
+
+/* ---- AFK: one narrow, centred column (the simplified mockup) ---- */
+@layer views {
+  .hb-afk {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+    /* Fills the page's height: only the account list scrolls, Start/Stop stays in view. On a window
+       too short for that (the list's minimum), the page itself scrolls. */
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .hb-afk > * {
+    flex: none;
+  }
+  /* No floating toolbar here: the page's usual bottom room goes to the list. */
+  .hb-page:has(> .hb-afk) {
+    padding-bottom: 16px;
+  }
+  .hb-afk-accounts-head .hb-h2,
+  .hb-afk-accounts-head p {
+    margin: 0;
+  }
+  .hb-afk-accounts-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  /* The list takes the room its rows need and gives it up (scrolling) only when the page runs out. */
+  .hb-afk > .hb-afk-accounts {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .hb-afk-list {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  /* Too short a window for a usable list: the page scrolls instead. */
+  @media (max-height: 560px) {
+    .hb-afk {
+      flex: none;
+    }
+  }
+  .hb-afk-list thead th {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: var(--surface-1);
+  }
+  .hb-afk-head {
+    text-align: center;
+  }
+  .hb-afk-demo,
+  .hb-afk-demo-tag {
+    color: var(--accent-text);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+  .hb-afk-demo {
+    margin-top: 6px;
+  }
+  .hb-afk-form {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+  }
+  @container (max-width: 560px) {
+    .hb-afk-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .hb-afk-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .hb-afk-note > svg {
+    flex: none;
+    color: var(--accent-text);
+  }
+  .hb-afk-run {
+    color: var(--accent-text);
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-afk .hb-table tbody td,
+  .hb-afk .hb-table tbody th {
+    height: 46px;
+  }
+  .hb-afk-go {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .hb-afk-main {
+    min-width: min(100%, 320px);
+    justify-content: center;
+  }
+  .hb-afk-recent > summary {
+    width: fit-content;
+    padding: 4px 6px;
+    border-radius: var(--r-sm);
+    color: var(--accent-text);
+    font-size: var(--fs-small);
+    cursor: pointer;
+  }
+  .hb-afk-recent > summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .hb-afk-recent ol {
+    max-height: 30vh;
+    overflow-y: auto;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hb-afk-recent li {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-small);
+  }
+  .hb-afk-recent time {
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-afk-recent [data-ok="false"] {
+    color: var(--warn);
+  }
+
+  /* ---- Quieter Harbor (approved 2026-11-17; the same treatment as Accounts and Settings) ----
+     Dark looks: panels, notes and banners are surface steps or tints, not outlines; the light look
+     keeps its hairlines, where white on light grey alone would not hold. Status colours stay. */
+  :root[data-skin="harbor"]:not([data-theme="light"]) {
+    :is(.hb-panel, .hb-banner, .hb-su-ident) {
+      box-shadow: none;
+    }
+    .hb-note {
+      background: var(--surface-1);
+      box-shadow: none;
+    }
+    .hb-su-alert {
+      background: color-mix(in srgb, currentColor var(--tint-pct), transparent);
+      box-shadow: none;
+    }
+  }
+  :root[data-skin="harbor"] {
+    /* A page header's secondary actions are quiet until hovered, as on Accounts. */
+    .hb-head .btn:not(.btn-primary, .btn-danger) {
+      box-shadow: none;
+    }
+    /* Tables inside a panel: no header band, as on Accounts. */
+    .hb-panel thead th {
+      background: var(--surface-1);
+    }
+    /* Picks inside a page (Signup's name suggestions): soft, filled, no outline. A pressed filter chip
+       keeps its on/off look. */
+    .hb-page .chip:not([aria-pressed], [data-on]) {
+      background: var(--surface-3);
+      box-shadow: none;
+      color: var(--fg);
+    }
+    .hb-page .chip:not([aria-pressed], [data-on]):hover {
+      background: var(--nav-current, var(--sel));
+    }
+  }
+}

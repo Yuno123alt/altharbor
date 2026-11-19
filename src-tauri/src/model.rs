@@ -197,6 +197,16 @@ pub enum Theme {
     System,
 }
 
+/// Harbor's look, or its Christmas variant (dark appearance only; chosen by the user, never by date).
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Style {
+    #[default]
+    Harbor,
+    Christmas,
+}
+
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
@@ -214,6 +224,9 @@ pub enum Density {
 #[ts(export)]
 pub struct Settings {
     pub theme: Theme,
+    pub style: Style,
+    /// Christmas's garland, holly and winter details; off keeps only its colours.
+    pub decorations: bool,
     pub tab_layout: TabLayout,
     /// `#rrggbb`, or "" for the theme's own lime.
     pub accent: String,
@@ -254,6 +267,8 @@ pub struct Settings {
     pub protect_main: bool,
     /// Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
     pub mute_on_launch: bool,
+    /// Hold off automatic idle sleep while AltHarbor tracks a running client (`instances::awake`).
+    pub keep_awake: bool,
     /// Launched clients go into this layout on AltHarbor's monitor; not Off: it replaces `tiny_on_launch`.
     pub window_layout: WindowLayout,
     /// Restart a client whose private memory stays over this many MB (3 samples, 10 s apart),
@@ -427,18 +442,120 @@ pub enum FlagScope {
 
 /// Anti-AFK: every `interval_min` (1..=19) minutes each client in a game that hasn't opted out
 /// gets a key press (`instances::afk`).
-#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// Only preferences are stored: whether AFK runs is the session's own state (`instances::afk::Control`),
+/// so a restart never resumes input by itself. An old stored `enabled` is ignored.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct AntiAfk {
-    pub enabled: bool,
+    /// 1..=19 (Roblox disconnects after 20 idle minutes); 15 by default.
     pub interval_min: u32,
+    pub action: AfkAction,
+    /// The Roblox user ids of the accounts switched on ("Use AFK"). User ids, not account ids:
+    /// account ids are reused once an account is removed.
+    pub user_ids: Vec<i64>,
 }
 
 impl Default for AntiAfk {
     fn default() -> Self {
-        Self { enabled: false, interval_min: 15 }
+        Self { interval_min: 15, action: AfkAction::F13, user_ids: Vec::new() }
     }
+}
+
+/// What AFK sends to a client.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AfkAction {
+    /// F13 pressed and released by scan code (no game binds it).
+    #[default]
+    F13,
+    /// One mouse-wheel step in, then one out, over the client.
+    Zoom,
+}
+
+/// One account's AFK state, as the AFK page shows it.
+#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AfkState {
+    /// "Use AFK" is off for it.
+    Off,
+    /// On, but AFK isn't running (or it has no client in a game).
+    Ready,
+    /// Its next action is planned.
+    Scheduled,
+    /// Due, but the keyboard or mouse is in use: it waits.
+    WaitingForYou,
+    /// Input is being sent to it now.
+    SendingInput,
+    /// Its last attempt didn't go through (`detail` says why).
+    Failed,
+}
+
+#[derive(Serialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AfkAccount {
+    pub account_id: i64,
+    pub on: bool,
+    pub state: AfkState,
+    /// Why it failed or waits; None otherwise.
+    pub detail: Option<String>,
+}
+
+/// One action's result (recent results, newest first).
+#[derive(Serialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AfkResult {
+    /// Unix ms.
+    pub at_ms: i64,
+    pub account_id: i64,
+    pub ok: bool,
+    pub note: String,
+}
+
+/// Keep PC awake as it is now (`instances::awake`); `keep_awake_status` and `keep-awake://status` carry it.
+#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum KeepAwakeState {
+    /// The setting is off (or AltHarbor is quitting).
+    Off,
+    /// On, but no running client is tracked: no request.
+    Waiting,
+    /// Windows accepted the request: automatic idle sleep is held off.
+    Active,
+    /// On and wanted, but Windows refused the request or the helper couldn't start (`reason`).
+    Unavailable,
+}
+
+#[derive(Serialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeepAwakeStatus {
+    pub state: KeepAwakeState,
+    /// Running clients counted (`Tracker::awake_clients`).
+    pub clients: u32,
+    /// Why it is unavailable, in the UI's language.
+    pub reason: Option<String>,
+}
+
+/// What `afk_status` and `afk://status` carry.
+#[derive(Serialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AfkStatus {
+    pub running: bool,
+    pub action: AfkAction,
+    pub interval_min: u32,
+    /// Unix ms of the next planned action while running (computed from the monotonic schedule when
+    /// sent; the page counts down from it); None when stopped or nothing is planned.
+    pub next_at_ms: Option<i64>,
+    pub accounts: Vec<AfkAccount>,
+    pub recent: Vec<AfkResult>,
 }
 
 
@@ -500,6 +617,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Theme::Dark,
+            style: Style::Harbor,
+            decorations: true,
             tab_layout: TabLayout::Top,
             accent: String::new(),
             background_dim: 60,
@@ -520,6 +639,7 @@ impl Default for Settings {
             skip_splash: false,
             protect_main: true,
             mute_on_launch: false,
+            keep_awake: false,
             window_layout: WindowLayout::Off,
             mem_restart_mb: 0,
             mem_throttle: MemThrottle::default(),
@@ -561,6 +681,10 @@ pub struct SettingsPatch {
     #[ts(optional)]
     pub theme: Option<Theme>,
     #[ts(optional)]
+    pub style: Option<Style>,
+    #[ts(optional)]
+    pub decorations: Option<bool>,
+    #[ts(optional)]
     pub tab_layout: Option<TabLayout>,
     #[ts(optional)]
     pub accent: Option<String>,
@@ -598,6 +722,8 @@ pub struct SettingsPatch {
     pub protect_main: Option<bool>,
     #[ts(optional)]
     pub mute_on_launch: Option<bool>,
+    #[ts(optional)]
+    pub keep_awake: Option<bool>,
     #[ts(optional)]
     pub window_layout: Option<WindowLayout>,
     #[ts(optional)]
@@ -986,6 +1112,8 @@ pub struct Instance {
     /// Why that relaunch has to wait, while it does.
     #[serde(default, skip_deserializing)]
     pub relaunch_problem: Option<String>,
+    /// `relaunch_problem` is only a wait for another launch to finish: nothing is wrong with this client.
+    pub relaunch_waiting: bool,
     /// Its note is "Signed in as another account", "Roblox wants a human check" or "Roblox refused
     /// the sign-in (error 403)" (the note itself is translated, so the UI can't match its text).
     #[serde(default)]

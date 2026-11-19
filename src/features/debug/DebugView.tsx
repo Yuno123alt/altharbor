@@ -20,7 +20,7 @@ const SHAPE: Record<Level, string> = { error: "diamond", warn: "triangle", info:
 /** The filter as a case-blind match with one capture group, which LogView marks. */
 const finder = (q: string) => (q ? new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i") : null);
 
-/** Everything AltHarbor logs (roalt.log), live: find the line that went wrong, or copy a report. */
+/** Everything AltHarbor logs (altharbor.log), live: find the line that went wrong, or copy a report. */
 export function DebugView() {
   const [shown, setShown] = useState<Record<Level, boolean>>({ error: true, warn: true, info: true, debug: false });
   const [query, setQuery] = useState("");
@@ -39,7 +39,7 @@ export function DebugView() {
     return c;
   }, [log.lines]);
 
-  const copyShown = () => writeText(visible.map((l) => l.text).join("\n")).then(() => toast(t("debug.copied")), toastError);
+  const copyShown = () => api.debugCopyText(visible.map((l) => l.text).join("\n")).then(writeText).then(() => toast(t("debug.copied")), toastError);
   const copyReport = () => {
     if (copying) return;
     setCopying(true);

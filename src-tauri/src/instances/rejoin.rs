@@ -116,22 +116,35 @@ async fn rejoin(app: &AppHandle, r: Rejoin, user_id: Option<i64>) {
     });
     let window = Duration::from_secs(u64::from(v.breaker_window_min) * 60);
     let n = with_recent(r.account_id, |t| recent(t, Instant::now(), window));
-    let (kills, since) = (s.bulk.kills(), Instant::now());
-    let (mut closed, mut tries) = (false, 0);
+    let kills = s.bulk.kills();
+    let (mut closed, mut budget) = (false, Retry::new(Instant::now()));
+    // The last go only waited for another launch (`Held::Launch`): not a problem of this client's.
+    let mut for_launch = false;
     // The waits are outside `attempt`'s turn, so one account's don't hold up the rest.
     let mut wait = jittered(backoff(v.launch_delay_ms, n));
     let mut press = RETRY_NOW.notified();
     loop {
-        // Ok: `retry_now`; Err: the wait is over.
-        let _ = tokio::time::timeout(wait, press).await;
+        let began = Instant::now();
+        if for_launch {
+            // Nothing is held meanwhile; Stop all, Close all or the client coming back end the wait at once.
+            crate::launcher::bulk::wait_cooldown(wait, || s.bulk.kills() != kills || !s.tracker.relaunch_wanted(&r.from, closed)).await;
+        } else {
+            // Ok: `retry_now`; Err: the wait is over.
+            let _ = tokio::time::timeout(wait, press).await;
+        }
+        for_launch = false;
         // From here: a press during the attempt counts for the wait after it.
         press = RETRY_NOW.notified();
-        let Some(why) = attempt(app, &s, &r, user_id, kills, &mut closed).await else { return };
-        s.tracker.set_relaunch_problem(&r.from, Some(why.clone()));
+        let Some(why) = attempt(app, &s, &r, user_id, kills, &mut closed, &mut for_launch).await else { return };
+        if for_launch {
+            s.tracker.set_relaunch_waiting(&r.from, why.clone());
+        } else {
+            s.tracker.set_relaunch_problem(&r.from, Some(why.clone()));
+        }
         commands::instances_changed(app);
         let again = if r.cause == CrashKind::Disconnect { "rejoin" } else { "restart" };
-        log::info!("auto-{again} of instance {} waits (try {}): {why}", r.from, tries + 1);
-        if since.elapsed() >= RETRY_FOR {
+        log::info!("auto-{again} of instance {} waits (try {}): {why}", r.from, budget.tries + 1);
+        let Some(next) = budget.later(Instant::now(), began.elapsed(), for_launch) else {
             let minutes = RETRY_FOR.as_secs() / 60;
             give_up(&s, &r, closed, tr!("Gave up after {minutes} minutes of trying", minutes = minutes));
             commands::instances_changed(app);
@@ -143,12 +156,11 @@ async fn rejoin(app: &AppHandle, r: Rejoin, user_id: Option<i64>) {
             };
             notice(app, true, text);
             return;
-        }
-        if say_waiting(Instant::now()) {
+        };
+        if !for_launch && say_waiting(Instant::now()) {
             notice(app, false, tr!("Waiting to relaunch clients. AltHarbor keeps trying for up to {minutes} minutes. Last problem: {why}", minutes = RETRY_FOR.as_secs() / 60, why = why));
         }
-        wait = retry_wait(tries);
-        tries += 1;
+        wait = next;
     }
 }
 
@@ -165,13 +177,14 @@ fn give_up(s: &App, r: &Rejoin, closed: bool, note: String) {
 /// (`Tracker::relaunch_wanted`). A public network waits. A client still open stays so until
 /// `launcher::update::update_hold` and `launcher::launch_check` pass; both go before the turn,
 /// so waiting on the network holds up no launches. Then, in its turn and in flight
-/// (`Bulk::begin_rejoin`), whether it is still wanted is asked again; skip it (`skip_reason`;
+/// (`Bulk::begin_rejoin`; behind a manual or tray launch it waits, `for_launch`, with its old client
+/// left open and no retry budget used), whether it is still wanted is asked again; skip it (`skip_reason`;
 /// logged, plus an `app://notice`, unless it may pass); give up (note "Gave up after N ...", error
 /// notice) when the breaker trips; close the client (graceful for `close_grace_s`, then forced;
 /// marked as closed by AltHarbor); `commands::launch_tracked(account, target, no favourite, the old
 /// client's FPS cap)` and `tracker.set_rejoins(new id, r.rejoins)`. Only a launch that happened
 /// counts for the breaker. `closed`: the old client was closed by an earlier go too.
-async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kills: u64, closed: &mut bool) -> Option<String> {
+async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kills: u64, closed: &mut bool, for_launch: &mut bool) -> Option<String> {
     let v = s.db.settings().unwrap_or_else(|e| {
         log::warn!("auto-rejoin of instance {}: could not read settings, using defaults: {e}", r.from);
         Settings::default()
@@ -234,7 +247,7 @@ async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kil
     let wait_until = Instant::now() + crate::launcher::update::INSTALL_TIMEOUT;
     let busy = loop {
         let busy = s.bulk.begin_rejoin();
-        if busy.is_none() || !s.update.installing() || s.bulk.kills() != kills || Instant::now() > wait_until {
+        if busy.is_err() || !s.update.installing() || s.bulk.kills() != kills || Instant::now() > wait_until {
             break busy;
         }
         drop(busy);
@@ -247,8 +260,13 @@ async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kil
     if s.update.installing() {
         return Some(commands::installing());
     }
-    if let Some((why, passes)) = skip_reason(s, r, account.as_ref(), busy.is_none()) {
+    if let Some(why) = crate::update::hold::refusal() {
+        return Some(why);
+    }
+    if let Some((why, passes)) = skip_reason(s, r, account.as_ref(), busy.as_ref().err().copied()) {
         if passes {
+            // The old client stays open and nothing was taken: it waits its turn behind that launch.
+            *for_launch = why == waiting_for_launch();
             return Some(format!("{why}."));
         }
         log::info!("auto-{again} of instance {} skipped: {why}", r.from);
@@ -330,14 +348,34 @@ async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kil
     }
     // The launch's own FPS cap carries over.
     let fps_cap = s.tracker.get(&r.from).and_then(|i| i.fps_cap);
-    match commands::launch_tracked(app, s, r.account_id, r.target.clone(), None, None, fps_cap, !*closed).await {
+    // Its old client is closed: under pressure the relaunch waits for room (Stop all or Close all cancels).
+    let was_closed = *closed;
+    let cancelled = || over(was_closed);
+    let told = |why: &str| {
+        // What a launch held off by this rejoin is told meanwhile (`Bulk::rejoin_busy`).
+        s.bulk.set_rejoin_wait(Some(why.to_owned()));
+        let text = if rejoin {
+            tr!("{name}'s rejoin waits for resources: {why}", name = name, why = why)
+        } else {
+            tr!("{name}'s restart waits for resources: {why}", name = name, why = why)
+        };
+        notice(app, false, text);
+    };
+    let gate = commands::Gate { entry: crate::instances::pressure::Entry::Rejoin, cancelled: &cancelled, paused: &told };
+    let launched = commands::launch_tracked(app, s, r.account_id, r.target.clone(), None, None, fps_cap, !*closed, gate).await;
+    s.bulk.set_rejoin_wait(None);
+    match launched {
         // Close all pressed during the launch: this client goes too.
         Ok((_, inst)) if !s.tracker.is_relaunching(&r.from) => {
             log::debug!("auto-{again} of instance {} dropped during the launch: closing {}", r.from, inst.id);
             if let Some((pid, started)) = s.tracker.mark_closing(&inst.id) {
                 match tauri::async_runtime::spawn_blocking(move || crate::instances::process::close(pid, started, true, Duration::ZERO)).await {
                     Ok(Ok(())) => {}
-                    Ok(Err(e)) => log::warn!("could not close client {pid} started during close all: {e}"),
+                    Ok(Err(e)) => {
+                        log::warn!("could not close client {pid} started during close all: {e}");
+                        // Not confirmed closed: followed on as running, not left "closing" for good.
+                        s.tracker.close_unconfirmed(pid);
+                    }
                     Err(e) => log::warn!("close of client {pid} started during close all failed: {e}"),
                 }
             }
@@ -380,6 +418,39 @@ fn failed(app: &AppHandle, name: &str, rejoin: bool, e: &AppError) -> Option<Str
 }
 
 /// The wait before trying again after `tries` retries: 15 s, doubling up to 2 minutes (pure).
+/// How often a relaunch waiting for another launch looks again.
+const LAUNCH_WAIT: Duration = Duration::from_secs(2);
+
+/// What a relaunch that can't go yet has used of its budget: its tries (which slow the retries
+/// down) and when its `RETRY_FOR` started.
+struct Retry {
+    tries: u32,
+    since: Instant,
+}
+
+impl Retry {
+    fn new(now: Instant) -> Self {
+        Retry { tries: 0, since: now }
+    }
+
+    /// After a go that said "later" (it and the wait before it took `took`): how long to wait
+    /// before the next, or None when `RETRY_FOR` is used up. `for_launch`: it only waited for
+    /// another launch to finish.
+    fn later(&mut self, now: Instant, took: Duration, for_launch: bool) -> Option<Duration> {
+        if for_launch {
+            // Not its trouble: the hour starts that much later and its retries don't slow down.
+            self.since += took;
+            return Some(LAUNCH_WAIT);
+        }
+        if now.duration_since(self.since) >= RETRY_FOR {
+            return None;
+        }
+        let wait = retry_wait(self.tries);
+        self.tries += 1;
+        Some(wait)
+    }
+}
+
 fn retry_wait(tries: u32) -> Duration {
     Duration::from_secs(15 << tries.min(3))
 }
@@ -423,7 +494,12 @@ pub(crate) fn backoff(delay_ms: u32, recent: u32) -> u32 {
 
 /// Why the rejoin can't go ahead now, and whether that may pass by itself (None: launch it).
 /// `account` is None when it was removed or its id now belongs to another user; `batch`: a batch is running.
-fn skip_reason(s: &App, r: &Rejoin, account: Option<&AccountSummary>, batch: bool) -> Option<(String, bool)> {
+/// What a relaunch held up by a manual or tray launch says: a wait, not a problem.
+fn waiting_for_launch() -> String {
+    tr!("Waiting for another launch")
+}
+
+fn skip_reason(s: &App, r: &Rejoin, account: Option<&AccountSummary>, held: Option<crate::launcher::bulk::Held>) -> Option<(String, bool)> {
     let busy = |i: &Instance| {
         i.id != r.from
             && i.account_id == r.account_id
@@ -443,9 +519,11 @@ fn skip_reason(s: &App, r: &Rejoin, account: Option<&AccountSummary>, batch: boo
         Some((tr!("the vault is locked"), true))
     } else if let Some(why) = s.pressure.launch_gate() {
         // Retried with the usual backoff: a relaunch never adds to sustained pressure.
-        Some((format!("resources are under pressure: {why}"), true))
-    } else if batch {
+        Some((tr!("resources are under pressure: {why}", why = why), true))
+    } else if held == Some(crate::launcher::bulk::Held::Batch) {
         Some((tr!("a batch is running"), true))
+    } else if held == Some(crate::launcher::bulk::Held::Launch) {
+        Some((waiting_for_launch(), true))
     } else if account.is_none() {
         Some((tr!("it was removed"), false))
     } else if account.is_some_and(|a| a.allow_disconnect) {
@@ -483,6 +561,27 @@ mod tests {
         assert_eq!(times.front(), Some(&(t0 + 8 * min)));
         assert_eq!(recent(&mut times, t0 + 60 * min, window), 0);
         assert!(times.is_empty());
+    }
+
+    /// Audit 2026-11-16 (approved policy): waiting for another launch costs a relaunch nothing of
+    /// its budget: neither its hour of trying nor the slow-down of its retries.
+    #[test]
+    fn audit_waiting_for_another_launch_uses_none_of_the_retry_budget() {
+        let t0 = Instant::now();
+        let mut r = Retry::new(t0);
+        // Two hours of nothing but waiting for other launches, looked at every `LAUNCH_WAIT`.
+        let mut now = t0;
+        for _ in 0..3600 {
+            now += LAUNCH_WAIT;
+            assert_eq!(r.later(now, LAUNCH_WAIT, true), Some(LAUNCH_WAIT), "looks again soon, never gives up");
+        }
+        assert!(now.duration_since(t0) > RETRY_FOR);
+        assert_eq!(r.later(now, Duration::ZERO, false), Some(retry_wait(0)), "its first real retry is still its first");
+        assert_eq!(r.later(now + Duration::from_secs(15), Duration::from_secs(15), false), Some(retry_wait(1)));
+        // Positive control: real trouble for the whole hour does use it up.
+        let mut r = Retry::new(t0);
+        assert!(r.later(t0 + RETRY_FOR - Duration::from_secs(1), Duration::ZERO, false).is_some());
+        assert_eq!(r.later(t0 + RETRY_FOR, Duration::ZERO, false), None);
     }
 
     #[test]

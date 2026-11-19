@@ -50,6 +50,10 @@ relaunching: boolean,
  */
 relaunchProblem: string | null, 
 /**
+ * `relaunch_problem` is only a wait for another launch to finish: nothing is wrong with this client.
+ */
+relaunchWaiting: boolean, 
+/**
  * Its note is "Signed in as another account", "Roblox wants a human check" or "Roblox refused
  * the sign-in (error 403)" (the note itself is translated, so the UI can't match its text).
  */

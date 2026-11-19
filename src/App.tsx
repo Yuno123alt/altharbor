@@ -81,9 +81,13 @@ function Root() {
         for (const queryKey of [qk.instances, qk.multi, qk.crashes, ["serverHistory"]]) qc.invalidateQueries({ queryKey });
       }),
       events.onBulkProgress((p) => qc.setQueryData(qk.bulk, p)),
+      events.onAfkStatus((a) => qc.setQueryData(qk.afk, a)),
+      events.onKeepAwakeStatus((k) => qc.setQueryData(qk.keepAwake, k)),
+      events.onSignupStatus((s) => qc.setQueryData(qk.signup, s)),
       events.onRobloxClient((c) => qc.setQueryData(qk.client, c)),
       events.onNetwork((n) => qc.setQueryData(qk.network, n)),
       events.onAppUpdate((u) => qc.setQueryData(qk.appUpdate, u)),
+      events.onUpdateState((u) => qc.setQueryData(qk.updateState, u)),
       // Errors stay until dismissed: the window may have been hidden in the tray.
       events.onNotice((n) => toast(n.message, n.error ? "error" : "ok", n.error, n.error ? "error" : "notification")),
       events.onVaultLocked(() => {

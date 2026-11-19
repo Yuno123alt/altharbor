@@ -12,6 +12,9 @@ import { ActionButton } from "../kit/ActionButton";
 import { useRow } from "../kit/rowError";
 import { SettingRow } from "../kit/SettingRow";
 import { unhideUpdate } from "../UpdateBanner";
+import { showWhatsNew } from "../../whatsnew/WhatsNew";
+import { Input } from "../../../ui/Field";
+import { checkNow, openUpdate, useUpdateState } from "../../update/UpdateDialog";
 
 const RELEASES = "https://github.com/inspectsoftware/RoALT/releases";
 
@@ -26,10 +29,11 @@ function SelfUpdate() {
     row.setError(null);
     row.setResult(null);
     try {
-      const u = await api.selfUpdateCheck();
+      // A newer release opens the update dialog at once (checkNow); the row keeps the outcome.
+      const found = await checkNow(qc);
       unhideUpdate();
-      qc.setQueryData(qk.appUpdate, u);
-      row.setResult(u.available ? t("settings.updateAvailable", { version: u.available }) : t("settings.upToDate"));
+      void qc.invalidateQueries({ queryKey: qk.appUpdate });
+      row.setResult(found ? t("settings.updateAvailable", { version: found }) : t("settings.upToDate"));
     } catch (e) {
       row.fail(e);
     } finally {
@@ -48,13 +52,64 @@ export function SelfUpdateRow() {
   return (
     <SettingRow id="selfUpdate">
       <SelfUpdate />
+      <UpdateToken />
     </SettingRow>
+  );
+}
+
+/** The release channel's read-only token: written once, stored encrypted on this PC, never shown again.
+ * Hidden while this build has no release channel (there is nothing it could be used for). */
+function UpdateToken() {
+  const row = useRow();
+  const st = useUpdateState();
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const live = st?.state === "available" || st?.state === "downloading" || st?.state === "ready" || st?.state === "failed";
+  if (!st || st.state === "notConfigured") return null;
+  async function run(f: () => Promise<void>, done: string) {
+    setBusy(true);
+    row.setError(null);
+    try {
+      await f();
+      setToken("");
+      row.setResult(done);
+    } catch (e) {
+      row.fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 basis-full">
+      {live && (
+        <Button size="md" icon="download" onClick={openUpdate}>
+          {t("update.view")}
+        </Button>
+      )}
+      <Input
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        className="min-w-0 flex-1"
+        style={{ minWidth: "16ch" }}
+        aria-label={t("update.token.label")}
+        placeholder={t("update.token.label")}
+        value={token}
+        onChange={(e) => setToken(e.target.value)}
+      />
+      <Button size="md" busy={busy} disabled={!token.trim()} onClick={() => void run(() => api.selfUpdateTokenSet(token), t("update.token.saved"))}>
+        {t("update.token.save")}
+      </Button>
+      <Button size="md" disabled={busy} onClick={() => void run(api.selfUpdateTokenClear, t("update.token.forgotten"))}>
+        {t("update.token.forget")}
+      </Button>
+    </div>
   );
 }
 
 function Releases() {
   const row = useRow();
-  if (!SHOW_UPSTREAM_LINKS) return <span className="text-fg-3">Fork of RoALT by inspectsoftware (MIT). No release channel.</span>;
+  if (!SHOW_UPSTREAM_LINKS) return <span className="text-fg-3">Fork of RoALT by inspectsoftware (MIT). Releases are private.</span>;
   return (
     <Button size="md" iconEnd="external" aria-describedby={row.describedBy} onClick={() => openUrl(RELEASES).catch(row.fail)}>
       {t("settings.openReleases")}
@@ -69,6 +124,23 @@ export function VersionRow() {
     <SettingRow id="version" name={`AltHarbor ${version}`} title={<span className="set-label">AltHarbor <span className="mono">{version}</span></span>}>
       <Releases />
     </SettingRow>
+  );
+}
+
+/** Settings → What's new: the release notes again, whenever asked for. */
+export function WhatsNewRow() {
+  return (
+    <SettingRow id="whatsNew">
+      <WhatsNewButton />
+    </SettingRow>
+  );
+}
+function WhatsNewButton() {
+  const row = useRow();
+  return (
+    <Button size="md" aria-describedby={row.describedBy} onClick={showWhatsNew}>
+      {t("whatsNew.show")}
+    </Button>
   );
 }
 

@@ -5,7 +5,8 @@ import { Chip, Skeleton } from "../../ui/Bits";
 import { Button, IconButton } from "../../ui/Button";
 import { toastError } from "../../ui/Toast";
 import { ago } from "../accounts/shared";
-import { useUpdateInstall, useUpdateOffer } from "../settings/UpdateBanner";
+import { useUpdateOffer } from "../settings/UpdateBanner";
+import { openUpdate } from "../update/UpdateDialog";
 import { markRead, useNewsFeed, type FeedItem } from "./news";
 import { releaseNotes } from "./notes";
 import "./news.css";
@@ -36,7 +37,6 @@ function open(item: FeedItem) {
 /** The newest AltHarbor release: its notes, and the update when this is the version on offer. */
 function Lead({ item, now }: { item: FeedItem; now: number }) {
   const offer = useUpdateOffer();
-  const update = useUpdateInstall(offer);
   const [all, setAll] = useState(false);
   const sections = releaseNotes(item.summary);
   const total = sections.reduce((n, s) => n + s.lines.length, 0);
@@ -72,8 +72,8 @@ function Lead({ item, now }: { item: FeedItem; now: number }) {
       )}
       <div className="flex flex-wrap items-center gap-2">
         {offer && offer === item.version && (
-          <Button variant="primary" icon="download" busy={update.busy} onClick={update.start}>
-            {t("settings.updateNow")}
+          <Button variant="primary" icon="download" onClick={openUpdate}>
+            {t("update.view")}
           </Button>
         )}
         {total > SHORT && (
@@ -85,7 +85,6 @@ function Lead({ item, now }: { item: FeedItem; now: number }) {
           {t("news.releasePage")}
         </Button>
       </div>
-      {update.dialog}
     </article>
   );
 }

@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, type ClientMetrics } from "../../api";
-import { qk, queryClient, useMetrics, useSetSettings, useSettings, useSystemUsage } from "../../data";
+import { qk, queryClient, useAfk, useMetrics, useSettings, useSystemUsage } from "../../data";
 import { t } from "../../i18n";
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented, Switch } from "../../ui/controls";
@@ -104,16 +105,18 @@ function PcSegment({ short }: { short: boolean }) {
   );
 }
 
-/** Anti-AFK where it's seen, running clients or not; how often it presses stays in Settings. */
+/** Anti-AFK where it's seen: starts or stops this session's AFK (the backend checks there is an
+ * account to act on and says why not); accounts, action and interval are on the AFK page. */
 function AfkSwitch() {
-  const afk = useSettings().data?.antiAfk;
-  const set = useSetSettings();
+  const afk = useAfk().data;
+  const qc = useQueryClient();
   const hint = useId();
   if (!afk) return null;
+  const turn = (on: boolean) => (on ? api.afkStart() : api.afkStop()).then((s) => qc.setQueryData(qk.afk, s), toastError);
   return (
     <label className="home-afk" data-tip={t("settings.antiAfkShort")}>
       {t("settings.antiAfk")}
-      <Switch label={t("settings.antiAfk")} describedBy={hint} checked={afk.enabled} onChange={(enabled) => set.mutate({ antiAfk: { ...afk, enabled } })} />
+      <Switch label={t("settings.antiAfk")} describedBy={hint} checked={afk.running} onChange={turn} />
       <span id={hint} hidden>{t("settings.antiAfkShort")}</span>
     </label>
   );

@@ -17,6 +17,121 @@
     min-width: 200px;
   }
 
+  /* Harbor: the areas in a side list that stays put while the rows scroll; the title stays
+     "Settings". Narrow (a small window, 200 % zoom): the list wraps above the rows. */
+  .set-page[data-nav] {
+    max-width: 1040px;
+    display: grid;
+    grid-template-columns: 184px minmax(0, 1fr);
+    align-items: start;
+    gap: 0 40px;
+  }
+  .set-col {
+    min-width: 0;
+  }
+  .set-nav {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 62px;
+  }
+  .set-nav button {
+    position: relative;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-radius: var(--r-control);
+    color: var(--fg-2);
+    line-height: 1.3;
+    text-align: start;
+    overflow-wrap: anywhere;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+  .set-nav button:hover {
+    background: var(--hover);
+    color: var(--fg);
+  }
+  .set-nav button[aria-current="page"] {
+    background: var(--nav-current, var(--sel));
+    color: var(--fg);
+    font-weight: 600;
+  }
+  /* The current area's mark: a short ice bar at its start edge (left, or right in RTL). */
+  .set-nav button[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 8px;
+    inset-inline-start: 0;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent-text);
+  }
+  .set-nav button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  @media (max-width: 900px) {
+    /* The title first, then the areas, then the rows. */
+    .set-page[data-nav] {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .set-page[data-nav] .set-col {
+      display: contents;
+    }
+    /* Now flex items: they may shrink below their content, so long rows wrap instead of overflowing. */
+    .set-page[data-nav] .set-col > * {
+      min-width: 0;
+    }
+    .set-page[data-nav] .set-head {
+      order: -1;
+    }
+    .set-nav {
+      position: static;
+      flex-direction: row;
+      flex-wrap: wrap;
+      padding-top: 0;
+      margin-bottom: 20px;
+    }
+    .set-nav button[aria-current="page"]::before {
+      inset-block: auto 0;
+      inset-inline: 10px;
+      width: auto;
+      height: 2px;
+    }
+  }
+  @media (forced-colors: active) {
+    .set-nav button[aria-current="page"] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+
+  /* The update on offer, on top of every area until it is installed or put off (Later). */
+  .set-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    margin-bottom: 32px;
+    padding: 16px 18px;
+  }
+  .set-offer-title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  /* Quieter Harbor (approved 2026-11-17): in the dark looks a panel is a surface step, not an
+     outline. The light look keeps its hairline, where white on light grey alone would not hold. */
+  :root[data-skin="harbor"]:not([data-theme="light"]) :is(.set-page .panel) {
+    box-shadow: none;
+  }
+
   /* A group: its heading, then one panel of rows. More room above a heading than below it. */
   .set-section + .set-section {
     margin-top: 32px;
@@ -24,6 +139,14 @@
   .set-heading {
     margin-bottom: 10px;
     padding-inline: 2px;
+  }
+  /* A line about the whole group, between its heading and its panel. */
+  .set-note {
+    margin: -4px 0 10px;
+    padding-inline: 2px;
+    max-width: 75ch;
+    font-size: 13px;
+    color: var(--fg-3);
   }
   .set-group {
     padding: 4px;

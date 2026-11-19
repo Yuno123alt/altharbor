@@ -24,10 +24,11 @@ import { ExportCookies } from "./ExportCookies";
 import { GroupChips } from "./GroupsNav";
 import { ago, useRemoveAccounts } from "./shared";
 
-type Filter = "all" | "inGame" | "online" | "offline" | Exclude<AccountStatus, "valid"> | "fav";
+type Filter = "all" | "attention" | "inGame" | "online" | "offline" | Exclude<AccountStatus, "valid"> | "fav";
 // The filters match what the Status column shows.
 const FILTERS: { key: Filter; label: Key }[] = [
   { key: "all", label: "accounts.filter.all" },
+  { key: "attention", label: "accounts.filter.attention" },
   { key: "inGame", label: "accounts.presence.inGame" },
   { key: "online", label: "accounts.presence.online" },
   { key: "offline", label: "accounts.presence.offline" },
@@ -43,7 +44,10 @@ const shownKey = (a: AccountSummary, p?: Presence): Filter | "valid" => {
   if (!p || p.kind === "unknown") return "valid";
   return p.kind === "studio" ? "online" : p.kind;
 };
-const inFilter = (a: AccountSummary, f: Filter, p?: Presence) => f === "all" || (f === "fav" ? a.favourite : shownKey(a, p) === f);
+/** Signed out or asked to verify: Play can't run until it is fixed. */
+const needsAttention = (a: AccountSummary) => a.status === "invalid" || a.status === "challenged";
+const inFilter = (a: AccountSummary, f: Filter, p?: Presence) =>
+  f === "all" || (f === "fav" ? a.favourite : f === "attention" ? needsAttention(a) : shownKey(a, p) === f);
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.matches("textarea, select, input:not([type=checkbox]):not([type=radio])") || el.isContentEditable);
 /** Main narrower than this: the details become a sheet over the list. */
@@ -133,7 +137,7 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
   const current = (selected !== null && byId.get(selected)) || shown[0] || null;
   // The account whose details show: none while the narrow layout's sheet is closed.
   const openId = narrow && !sheet ? undefined : current?.id;
-  const needsSignIn = accounts.filter((a) => a.status === "invalid").length;
+  const attention = accounts.filter(needsAttention).length;
   const lastChecked = Math.max(0, ...accounts.map((a) => a.statusCheckedAt ?? 0)) || null;
   const activeGroup = group === null ? null : groupById.get(group) ?? null;
   const friendable = checkedIds.filter((id) => byId.get(id)?.status === "valid").length;
@@ -374,27 +378,27 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
   return (
     <>
       <main ref={main} className={`@container scroll flex-1 min-w-0 page pb-6 flex flex-col gap-4 ${compact ? "compact" : ""}`}>
-        <header className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <header className="acc-head flex flex-wrap items-start gap-x-6 gap-y-3">
           <div className="min-w-0 pt-1">
             <h1 className="page-title">{t("accounts.title")}</h1>
             <p className="page-sub flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
                 <Counted k="accounts.total" n={accounts.length} />
               </span>
-              {needsSignIn > 0 && (
+              {attention > 0 && (
                 <button
                   type="button"
                   className="status-pill acc-need"
-                  aria-pressed={filter === "invalid"}
+                  aria-pressed={filter === "attention"}
                   onClick={() => {
-                    if (filter === "invalid") return setFilter("all");
+                    if (filter === "attention") return setFilter("all");
                     clearFilters();
-                    setFilter("invalid");
+                    setFilter("attention");
                   }}
                 >
                   <span aria-hidden="true" className="status-mark" data-shape="diamond" />
                   <span className="text-fg">
-                    <Counted k="accounts.toast.needSignIn" n={needsSignIn} />
+                    <Counted k="accounts.attention" n={attention} />
                   </span>
                 </button>
               )}
@@ -435,7 +439,7 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
           // Positioned: the narrow layout's sheet covers the filters and the list, never the header's pill.
           <div className="relative flex-1 min-h-0 flex flex-col gap-4">
             {/* Under the open sheet the filters and the list are out of reach (Tab stays in the sheet). */}
-            <div className="flex flex-wrap items-center gap-2" inert={(narrow && sheet) || undefined}>
+            <div className="acc-filters flex flex-wrap gap-2" inert={(narrow && sheet) || undefined}>
               <div className="acc-search relative flex-[1_1_220px] min-w-[200px] max-w-[320px] flex">
                 <Input
                   ref={filterInput}
@@ -498,7 +502,7 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
               <GroupChips groups={groups} accounts={accounts} active={activeGroup?.id ?? null} onPick={setGroup} />
             </div>
 
-            <div className="flex-[1_1_240px] min-h-0 flex" inert={(narrow && sheet) || undefined}>
+            <div className="flex-[1_1_240px] min-h-[240px] flex" inert={(narrow && sheet) || undefined}>
               <div className="panel flex-1 min-w-0 flex flex-col overflow-hidden">
                 <AccountsTable
                   rows={shown}
@@ -521,6 +525,7 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
                     setMenu({ id, x, y, from });
                   }}
                   onLaunch={(id) => onLaunch([id])}
+                  onValidate={(id) => runValidate([id])}
                   menuId={menu && !menu.solo ? menu.id : undefined}
                   onReorder={applyOrder}
                   onClearFilters={clearFilters}
@@ -537,7 +542,7 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
                     aria-label={t("accounts.details")}
                     onFocusCapture={pin}
                     style={{ width: detail.width, maxWidth: "40cqw" }}
-                    className="panel relative flex-none ms-3 overflow-hidden flex flex-col"
+                    className="acc-dock panel relative flex-none ms-3 overflow-hidden flex flex-col"
                   >
                     {panel}
                   </aside>

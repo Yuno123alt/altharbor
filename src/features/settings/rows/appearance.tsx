@@ -135,6 +135,7 @@ export function MotionRow() {
         value={pref}
         onChange={setMotionPreference}
         options={[
+          { value: "system", label: t("settings.motionSystem") },
           { value: "on", label: t("settings.motionOn") },
           { value: "reduced", label: t("settings.motionReduced") },
           { value: "off", label: t("settings.motionOff") },

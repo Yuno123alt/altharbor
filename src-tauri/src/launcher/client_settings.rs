@@ -74,6 +74,20 @@ const OURS: usize = 16;
 /// the file alone while it is held.
 pub static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Waits for `lock` (a launch waits here for the previous launch's client to read its settings);
+/// None when `stop` (Stop all) said so, so the pending client is never started.
+pub async fn lock_unless<'a>(lock: &'a tokio::sync::Mutex<()>, stop: impl Fn() -> bool) -> Option<tokio::sync::MutexGuard<'a, ()>> {
+    loop {
+        if stop() {
+            return None;
+        }
+        // Giving up a wait for the lock loses nothing but the place in line.
+        if let Ok(held) = tokio::time::timeout(Duration::from_millis(250), lock.lock()).await {
+            return (!stop()).then_some(held);
+        }
+    }
+}
+
 /// The settings as the file has them, in `KEYS` order; None: not in it.
 type Values = [Option<i64>; 3];
 
@@ -780,5 +794,32 @@ mod tests {
         assert!(!shows_read(b"x ! Joining game 'abc' place 1818 at 1.2.3.4"), "a join comes before the read");
         assert!(shows_read(b"x [FLog::Graphics] SceneManager: resizing main targets to 1004x758"));
         assert!(shows_read(b"x [FLog::Network] Replicator created: 000000007A26CF00"), "in a game");
+    }
+
+    /// Audit 2026-11-16: Stop all while a launch waited for the settings lock was only seen after
+    /// the wait, by which time the launch went on to start its client (and closed it again).
+    #[tokio::test]
+    async fn audit_stop_all_ends_the_wait_for_the_settings_lock() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let lock = Arc::new(tokio::sync::Mutex::new(()));
+        let previous = lock.clone().lock_owned().await;
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            drop(previous);
+        });
+        let stop = Arc::new(AtomicBool::new(false));
+        let s2 = stop.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            s2.store(true, Ordering::SeqCst);
+        });
+        let t = std::time::Instant::now();
+        assert!(lock_unless(&lock, || stop.load(Ordering::SeqCst)).await.is_none(), "stopped: no lock, no client");
+        assert!(t.elapsed() < std::time::Duration::from_secs(1), "took {:?}", t.elapsed());
+        // Positive controls: a free lock is taken, and a wait nobody stops gets it once it is free.
+        let free = tokio::sync::Mutex::new(());
+        assert!(lock_unless(&free, || false).await.is_some());
+        assert!(lock_unless(&lock, || false).await.is_some());
     }
 }

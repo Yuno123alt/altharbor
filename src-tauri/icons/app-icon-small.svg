@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- "Safe Passage" for 16–24 px: the same mark, larger on its tile, with a wider slit and channel
+       so the gap still reads after downscaling. Use app-icon.svg at 32 px and up. -->
+  <defs>
+    <clipPath id="arch">
+      <path d="M96 880 A416 720 0 0 1 928 880 Z"/>
+    </clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="200" fill="#141b26"/>
+  <g clip-path="url(#arch)">
+    <path fill="#9fd0f7" d="M96 880 L360 880 Q446 640 456 380 L456 0 L96 0 Z"/>
+    <path fill="#2563eb" d="M928 880 L664 880 Q578 640 568 380 L568 0 L928 0 Z"/>
+  </g>
+</svg>

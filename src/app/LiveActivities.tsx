@@ -10,7 +10,8 @@ import { LaunchProgress } from "../features/launch/LaunchProgress";
 import { isRunning, STATES } from "../features/launch/Running";
 import { jumpTo } from "../features/settings/jumpTo";
 import { usePublicBlock } from "../features/settings/PublicNetworkBanner";
-import { UpdateText, useUpdateInstall, useUpdateOffer } from "../features/settings/UpdateBanner";
+import { UpdateText, hideUpdate, useUpdateOffer } from "../features/settings/UpdateBanner";
+import { openUpdate } from "../features/update/UpdateDialog";
 import { announce } from "../ui/a11y";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -147,14 +148,10 @@ function RunningCapsule({ accounts }: { accounts: AccountSummary[] }) {
 /** An update on offer, or the public-network block: one slot, the update first. */
 function NoticeCapsule({ settings }: { settings: Settings }) {
   const version = useUpdateOffer();
-  const install = useUpdateInstall(version);
   const blocked = usePublicBlock(settings);
-  // Update now asks first while clients run (a modal, which needs the sheet closed); otherwise the
-  // sheet stays and shows the download.
-  const asks = (useInstances().data ?? []).some(isRunning);
   const kind = version ? "update" : blocked ? "network" : null;
   // Named for the state it shows; the verbs are the sheet's buttons.
-  const name = kind === "update" ? (install.busy ? t("settings.updateDownloading") : t("settings.updateAvailable", { version: version ?? "" })) : t("settings.publicNow");
+  const name = kind === "update" ? t("settings.updateAvailable", { version: version ?? "" }) : t("settings.publicNow");
   return (
     <>
       <Capsule
@@ -164,10 +161,10 @@ function NoticeCapsule({ settings }: { settings: Settings }) {
         sheet={(close) =>
           kind === "update" && version ? (
             <div className="flex flex-col gap-3 p-4">
-              <UpdateText version={version} busy={install.busy} />
+              <UpdateText version={version} />
               <div className="flex gap-2">
-                <Button variant="primary" size="md" icon="download" busy={install.busy} aria-disabled={install.busy || undefined} onClick={() => install.busy || (asks && close(), install.start())}>{t("settings.updateNow")}</Button>
-                <Button size="md" disabled={install.busy} onClick={() => (close(), install.later())}>{t("settings.updateLater")}</Button>
+                <Button variant="primary" size="md" icon="download" onClick={() => (close(), openUpdate())}>{t("update.view")}</Button>
+                <Button size="md" onClick={() => (close(), hideUpdate(version))}>{t("settings.updateLater")}</Button>
               </div>
             </div>
           ) : (
@@ -180,9 +177,8 @@ function NoticeCapsule({ settings }: { settings: Settings }) {
           )
         }
       >
-        {kind === "update" && install.busy ? <Icon name="refresh" size={15} className="spin" /> : <Icon name={kind === "update" ? "download" : "globe"} size={15} />}
+        <Icon name={kind === "update" ? "download" : "globe"} size={15} />
       </Capsule>
-      {install.dialog}
     </>
   );
 }

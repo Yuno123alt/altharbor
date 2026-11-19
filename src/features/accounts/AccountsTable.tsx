@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { AccountSummary, Group, Instance, Presence } from "../../api";
+import { browseAs } from "../../app/navigation";
 import { groupColor, useUpdateAccount } from "../../data";
 import { t } from "../../i18n";
 import { announce } from "../../ui/a11y";
@@ -15,6 +16,8 @@ type RowActions = {
   tick: (id: number, range: boolean) => void;
   menu: (id: number, x: number, y: number, from: HTMLElement) => void;
   launch: (id: number) => void;
+  /** Re-checks the sign-in of an account that needs a check (or was never checked). */
+  validate: (id: number) => void;
   favourite: (a: AccountSummary) => void;
   gripDown: (e: PointerEvent<HTMLButtonElement>, id: number) => void;
   gripMove: (e: PointerEvent) => void;
@@ -35,7 +38,7 @@ const OVERSCAN = 12;
 /** The accounts list. Its columns follow the table's own width (the `acc-table` container). Rows glide
  * to a new order (FLIP) and new ones rise in, on WAAPI and never with motion components: the drag sets
  * the row's transform inline. */
-export function AccountsTable({ rows, ordered, groupById, presence, compact, now, currentId, checked, all, some, live, isChecking, onTick, onTickAll, onOpen, onMenu, onLaunch, menuId, onReorder, onClearFilters }: {
+export function AccountsTable({ rows, ordered, groupById, presence, compact, now, currentId, checked, all, some, live, isChecking, onTick, onTickAll, onOpen, onMenu, onLaunch, onValidate, menuId, onReorder, onClearFilters }: {
   /** What the filters show, in list order. */
   rows: AccountSummary[];
   /** Every account in list order: a drop lands among them. */
@@ -57,6 +60,7 @@ export function AccountsTable({ rows, ordered, groupById, presence, compact, now
   onOpen: (id: number) => void;
   onMenu: (id: number, x: number, y: number, from: HTMLElement) => void;
   onLaunch: (id: number) => void;
+  onValidate: (id: number) => void;
   /** The row whose "…" menu is open. */
   menuId?: number;
   onReorder: (ids: number[]) => void;
@@ -234,6 +238,7 @@ export function AccountsTable({ rows, ordered, groupById, presence, compact, now
     tick: onTick,
     menu: onMenu,
     launch: onLaunch,
+    validate: onValidate,
     favourite: (a) => update.mutate({ id: a.id, patch: { favourite: !a.favourite } }),
     gripDown,
     gripMove,
@@ -298,6 +303,7 @@ export function AccountsTable({ rows, ordered, groupById, presence, compact, now
               checked={checked.has(a.id)}
               checking={isChecking(a.id)}
               playable={a.status === "valid" && !live.has(a.id)}
+              running={live.has(a.id)}
               swap={swap}
               drag={drag?.id === a.id}
               drop={dropLine === first + j ? "top" : dropLine === rows.length && first + j === rows.length - 1 ? "bottom" : undefined}
@@ -328,7 +334,7 @@ const Spacer = ({ height }: { height: number }) => (
 
 /** One account's row. Memoized on what it shows: a tick, an open or a presence update re-renders the
  * rows it changes, not all 300. */
-const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, groupById, compact, checkedAgo, current, checked, checking, playable, swap, drag, drop, act }: {
+const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, groupById, compact, checkedAgo, current, checked, checking, playable, running, swap, drag, drop, act }: {
   /** aria-rowindex, while the list is windowed. */
   index: number | undefined;
   /** Its controls are the list's Tab stop; the other rows' are reached with the arrow keys. */
@@ -345,6 +351,8 @@ const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, g
   checked: boolean;
   checking: boolean;
   playable: boolean;
+  /** It has a client on its way or in a game (no Play, nothing to fix). */
+  running: boolean;
   /** A check's result pops in (short lists only). */
   swap: boolean;
   drag: boolean;
@@ -417,7 +425,7 @@ const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, g
           <Avatar account={a} size={compact ? 22 : 28} />
           <div className={compact ? "flex items-baseline gap-2 min-w-0" : "flex flex-col min-w-0 leading-tight"}>
             <span className="flex items-center gap-1.5 min-w-0">
-              <button type="button" className="linkbtn font-semibold truncate" data-name={a.id} tabIndex={tab}>
+              <button type="button" id={`acc-name-${a.id}`} className="linkbtn font-semibold truncate" data-name={a.id} tabIndex={tab}>
                 {name}
               </button>
               {a.main && <MainBadge />}
@@ -478,7 +486,7 @@ const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, g
           {playable ? (
             <button
               type="button"
-              className="btn btn-xs btn-icon"
+              className="btn btn-xs btn-icon acc-play"
               tabIndex={tab}
               aria-label={t("accounts.playWith", { name })}
               data-tip={t("accounts.playWith", { name })}
@@ -489,8 +497,27 @@ const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, g
             >
               <Icon name="play" size={12} fill />
             </button>
-          ) : (
+          ) : running ? (
             <span aria-hidden="true" className="w-7 flex-none" />
+          ) : (
+            // Where Play can't run, the fix takes its place: sign in again when signed out, else a
+            // re-check (the approved design; the details also offer Sign in again for a challenge).
+            <button
+              type="button"
+              className="btn btn-xs acc-fix"
+              tabIndex={tab}
+              aria-describedby={`acc-name-${a.id}`}
+              aria-busy={checking || undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                // Not disabled while it checks: the focus stays on it.
+                if (checking) return;
+                if (a.status === "invalid") browseAs(a.id, "login");
+                else act.current.validate(a.id);
+              }}
+            >
+              {a.status === "invalid" ? t("accounts.detail.signInAgain") : t("accounts.menu.validate")}
+            </button>
           )}
         </span>
       </td>

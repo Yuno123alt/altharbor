@@ -1,7 +1,7 @@
 {
   "name": "altharbor",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.5",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -13,8 +13,15 @@
     "test:sounds": "node --experimental-strip-types scripts/test-sounds.mjs",
     "test:news": "node --experimental-strip-types scripts/test-news.mjs",
     "test:liquid": "node --experimental-strip-types scripts/test-liquid.mjs",
-    "tauri": "tauri",
-    "bindings": "cargo test --manifest-path src-tauri/Cargo.toml export_bindings"
+    "tauri": "node scripts/tauri.mjs",
+    "bindings": "cargo test --manifest-path src-tauri/Cargo.toml export_bindings",
+    "test:whatsnew": "node --experimental-strip-types scripts/test-whatsnew.mjs",
+    "test:update-offer": "node --experimental-strip-types scripts/test-update-offer.mjs",
+    "test:sessions": "node --experimental-strip-types scripts/test-sessions.mjs",
+    "test:presets": "node --experimental-strip-types scripts/test-presets.mjs",
+    "test:signupfill": "node scripts/test-signup-fill.mjs",
+    "test:privacy": "python -B scripts/test-privacy.py",
+    "test:release": "node --test scripts/release/release-tool.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

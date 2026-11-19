@@ -1,5 +1,5 @@
 //! Discord rich presence (`Settings.discord_presence`): "Playing AltHarbor", idling or with the
-//! game and how many alts run, plus Get AltHarbor / Join Discord buttons.
+//! game and how many alts run, plus a Join Discord button. No download button: AltHarbor has no public release page.
 //!
 //! Spoken to the Discord app on this PC over its local IPC pipe `\\.\pipe\discord-ipc-N`: each
 //! frame is an opcode and a length (u32 LE each), then JSON. Nothing goes over the network from
@@ -18,7 +18,6 @@ use crate::model::{Instance, InstanceState};
 
 /// The "AltHarbor" application on Discord's Developer Portal; its art asset `roalt` is the logo.
 const CLIENT_ID: &str = "1565066775752741165";
-const DOWNLOAD: &str = "https://github.com/inspectsoftware/RoALT/releases/latest";
 /// The same invite as the app's (`src/features/donate/links.ts`).
 const INVITE: &str = "https://discord.gg/roaltdev";
 /// Discord allows about 5 activity updates per 20 s; one is sent only when it changed.
@@ -131,7 +130,6 @@ fn activity((details, state): &(String, String), since_ms: i64) -> Value {
         "timestamps": { "start": since_ms / 1000 },
         "assets": { "large_image": "roalt", "large_text": format!("AltHarbor · {}", tr!("Managing Roblox alts")) },
         "buttons": [
-            { "label": tr!("Get AltHarbor"), "url": DOWNLOAD },
             { "label": tr!("Join Discord"), "url": INVITE },
         ],
     })
@@ -214,6 +212,7 @@ mod tests {
             fps_cap: None,
             relaunching: false,
             relaunch_problem: None,
+            relaunch_waiting: false,
             sign_in_problem: false,
             micro_size: None,
             applied_limits: Limits::default(),
@@ -256,10 +255,12 @@ mod tests {
     }
 
     #[test]
-    fn activity_has_both_buttons() {
+    fn activity_has_only_the_discord_button() {
         let a = activity(&("Idling".into(), "Managing Roblox alts".into()), 5_000);
         assert_eq!(a["timestamps"]["start"], 5);
-        assert_eq!(a["buttons"][0]["label"], "Get AltHarbor");
-        assert_eq!(a["buttons"][1]["url"], INVITE);
+        // No "Get AltHarbor" button: it pointed at upstream RoALT's releases.
+        assert_eq!(a["buttons"].as_array().unwrap().len(), 1);
+        assert_eq!(a["buttons"][0]["url"], INVITE);
+        assert!(!a.to_string().contains("RoALT/releases"));
     }
 }

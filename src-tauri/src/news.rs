@@ -10,8 +10,6 @@ use serde::Deserialize;
 
 use crate::model::{News, NewsItem, NewsSource};
 
-#[allow(dead_code)]
-const RELEASES: &str = "https://api.github.com/repos/inspectsoftware/RoALT/releases?per_page=5";
 const ANNOUNCEMENTS: &str = "https://devforum.roblox.com/c/updates/announcements/36.json";
 const RELEASE_NOTES: &str = "https://devforum.roblox.com/c/updates/release-notes/62.json";
 /// No feed: the page's article cards are read (`newsroom`).

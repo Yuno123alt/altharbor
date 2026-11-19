@@ -137,18 +137,27 @@ fn args_for(s: &App, account_id: i64) -> Result<Vec<String>> {
     launch_args(&own.map_or_else(|| s.db.settings().map(|v| v.launch_args), Ok)?)
 }
 
+/// The FPS cap a launch writes (0: Roblox's own): this launch's, else the account's own, else the
+/// default from Performance, which a Full quality account (the user's main) never gets.
+fn fps_for(launch: Option<u32>, own: Option<u32>, full_quality: bool, default: u32) -> u32 {
+    launch.or(own).unwrap_or(if full_quality { 0 } else { default })
+}
+
 /// One launch: resolve → `client-assertion` (failure ignored) → `authentication-ticket` →
 /// URI with a fresh `browsertrackerid` → start the client (`update::launch_client` + `client::start`,
 /// with the account's or the default launch arguments after the URI). Just before the client
-/// starts, `fps_cap`, else the account's or the default FPS cap, and the lowest graphics when
+/// starts, `fps_cap`, else the account's or (not for Full quality) the default FPS cap, and the lowest graphics when
 /// `Settings.low_graphics` is on, go into Roblox's settings file (`client_settings`). It returns
 /// once the client has started; a task keeps `client_settings::LOCK` until the client has read
 /// the file and the user's own are back, so the next launch waits for that, not the caller.
 /// `AppError::Locked` when the vault is locked; cookie errors as the API client maps them.
-pub async fn launch(s: &App, account_id: i64, target: &LaunchTarget, fps_cap: Option<u32>) -> Result<LaunchInfo> {
+/// `stopped`: Stop all was pressed since this launch began; looked at while waiting for `LOCK` and
+/// once more right before the client would start, so a stopped launch never starts one.
+pub async fn launch(s: &App, account_id: i64, target: &LaunchTarget, fps_cap: Option<u32>, stopped: &(dyn Fn() -> bool + Sync)) -> Result<LaunchInfo> {
+    let cancelled = || AppError::Invalid(tr!("Launch cancelled by Stop all."));
     // First: the previous launch's client may still be reading the settings file, and this
     // launch's exe, ticket and start time should come after that wait, not before it.
-    let held = client_settings::LOCK.lock().await;
+    let held = client_settings::lock_unless(&client_settings::LOCK, stopped).await.ok_or_else(cancelled)?;
     let cookie = account_cookie(s, account_id)?;
     // Before any cookie call: no ticket is fetched when Roblox isn't installed or the arguments
     // are refused.
@@ -163,11 +172,15 @@ pub async fn launch(s: &App, account_id: i64, target: &LaunchTarget, fps_cap: Op
         .inspect_err(|e| log::warn!("client assertion for account {account_id} failed, ticket fetched without it: {e}"))
         .ok();
     let ticket = s.api.authentication_ticket(account_id, &account_cookie(s, account_id)?, assertion.as_ref()).await?;
+    // Before anything is written for this launch: nothing to put back when it stops here.
+    if stopped() {
+        return Err(cancelled());
+    }
     let (browser_tracker_id, started_at) = (uri::new_browser_tracker_id(), crate::commands::now_ms());
     let place = uri::PlaceLaunch { join: &join, browser_tracker_id, join_attempt_id: Uuid::new_v4() };
     let settings = s.db.settings()?;
     let account = s.db.account(account_id)?;
-    let fps = fps_cap.or(account.fps_cap).unwrap_or(settings.fps_cap);
+    let fps = fps_for(fps_cap, account.fps_cap, account.full_quality, settings.fps_cap);
     let undo = client_settings::apply(&s.db, fps, settings.low_graphics && !account.full_quality);
     let lighter = (settings.lighter_rendering && !account.full_quality).then_some(&settings.render_flags);
     let custom = match settings.custom_flags_scope {
@@ -372,7 +385,17 @@ fn no_longer_valid() -> AppError {
 
 #[cfg(test)]
 mod tests {
-    use super::launch_args;
+    use super::{fps_for, launch_args};
+
+    #[test]
+    fn full_quality_skips_only_the_default_fps_cap() {
+        // (this launch's, the account's own, Full quality, the default) -> what the client gets.
+        assert_eq!(fps_for(None, None, false, 30), 30, "an alt: the default");
+        assert_eq!(fps_for(None, None, true, 30), 0, "Full quality: Roblox's own, not the default");
+        assert_eq!(fps_for(None, Some(60), true, 30), 60, "Full quality keeps the account's own cap");
+        assert_eq!(fps_for(Some(144), Some(60), true, 30), 144, "this launch's cap wins");
+        assert_eq!(fps_for(None, Some(20), false, 30), 20);
+    }
 
     #[test]
     fn launch_args_are_plain_words() {

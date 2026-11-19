@@ -126,6 +126,11 @@ pub fn exe_name(pid: u32) -> Option<String> {
 /// process now holding `pid` is left alone. Already gone → Ok. A client that can't be read is
 /// only asked, and it stays an error: it may not close.
 pub fn close(pid: u32, expected: Option<u64>, force: bool, grace: Duration) -> Result<()> {
+    // 0: its start time was never read. That is no identity: nothing is asked or ended on it, and
+    // the caller hears so (the next poll reads it; then a close works).
+    if expected == Some(0) {
+        return Err(AppError::Wait(tr!("AltHarbor hasn't identified this client's process yet. Try again in a moment.")));
+    }
     let seen = start_time(pid);
     if seen.is_none() && unreadable_client(pid) {
         post_close(pid);
@@ -401,4 +406,23 @@ mod tests {
         assert!(is_named(&utf16("RobloxPlayerInstaller.exe\0"), INSTALLER_EXE));
         let _ = installer_running();
     }
+
+    /// Audit 2026-11-17: a client whose start time was never read (0) was "closed" by doing
+    /// nothing and saying nothing, and stayed marked closing. An unknown start time is not an
+    /// identity: nothing is terminated on it, and the caller is told.
+    #[test]
+    fn audit_a_close_without_a_known_start_time_is_refused_not_skipped() {
+        let mut c = std::process::Command::new("cmd.exe").args(["/c", "ping -n 30 127.0.0.1 >nul"]).spawn().unwrap();
+        let pid = c.id();
+        let real = start_time(pid).expect("our own child can be read");
+        assert!(close(pid, Some(0), true, Duration::ZERO).is_err(), "said, not silently skipped");
+        assert!(c.try_wait().unwrap().is_none(), "and nothing was terminated on an unknown identity");
+        // Unchanged: another start time means the pid was reused; that process is left alone, quietly.
+        assert!(close(pid, Some(real + 1), true, Duration::ZERO).is_ok());
+        assert!(c.try_wait().unwrap().is_none(), "a process with another start time is never touched");
+        // Positive control: the right start time closes it.
+        close(pid, Some(real), true, Duration::ZERO).unwrap();
+        assert!(c.wait().is_ok());
+    }
+
 }

@@ -56,6 +56,9 @@ const WRITER_AFTER_MS: i64 = 2_000;
 /// ... and proves a running client for this long: an idle client logs every 2 minutes (measured).
 const WRITER_PROOF_MS: i64 = 150_000;
 
+/// How long a reconnect (`rejoin`) keeps the PC awake without a client of its own (`awake_clients`).
+const RECONNECT_AWAKE_MS: i64 = 5 * 60_000;
+
 pub struct Tracker {
     inner: Mutex<Vec<Entry>>,
     /// Accounts being launched (`claim`); locked before `inner`.
@@ -64,6 +67,8 @@ pub struct Tracker {
     crashes: Mutex<Vec<Ended>>,
     /// Playtime of entries cleared before `take_playtime` handed it out; locked after `inner`.
     unsaved_play: Mutex<Vec<(i64, i64, i64)>>,
+    /// Clients to close that appeared after Close was asked (`take_closes`); locked after `inner`.
+    closes: Mutex<Vec<(u32, Option<u64>)>>,
     /// What `persist` last wrote to the database; locked after `inner`.
     persisted: Mutex<Vec<Saved>>,
     /// The window layout's slots: account id by slot (`reserve`). In memory only; never locked
@@ -252,6 +257,14 @@ struct Entry {
     expected_user: Option<i64>,
     user_checked: bool,
     closing: bool,
+    /// Close was asked while it had no process (between processes for Roblox's own update): the
+    /// client that appears is closed (`take_closes`), instead of the entry ending and that client
+    /// running on untracked.
+    close_pending: bool,
+    /// Stop all or Close Roblox asked to close it (`close_targets`): if it survives, it is followed
+    /// on but never auto-rejoined or restarted for that stop (`cause` is None). Only a launch the
+    /// user starts (a new entry) recovers again; the account's auto-rejoin setting is untouched.
+    stopped: bool,
     /// Unix ms the client first reached a server.
     in_game_at: Option<i64>,
     /// Polls in a row its window was not responding (`process::hung`).
@@ -343,6 +356,8 @@ impl Entry {
             expected_user: None,
             user_checked: false,
             closing: false,
+            close_pending: false,
+            stopped: false,
             in_game_at: None,
             hung_polls: 0,
             gave_up: None,
@@ -386,9 +401,13 @@ impl Entry {
         self.relaunching = None;
         self.inst.relaunching = false;
         self.inst.relaunch_problem = None;
+        self.inst.relaunch_waiting = false;
     }
 
     fn cause(&self) -> Option<CrashKind> {
+        if self.stopped {
+            return None;
+        }
         wants_rejoin(&self.inst, &self.facts, self.hung()).or_else(|| {
             (self.mem_high() && self.inst.state != InstanceState::Exited && self.inst.note.is_none()).then_some(CrashKind::Mem)
         })
@@ -402,6 +421,7 @@ impl Tracker {
             claimed: Mutex::new(Vec::new()),
             crashes: Mutex::new(Vec::new()),
             unsaved_play: Mutex::new(Vec::new()),
+            closes: Mutex::new(Vec::new()),
             persisted: Mutex::new(Vec::new()),
             slots: Mutex::new(Vec::new()),
             slots_pending: Mutex::new(Vec::new()),
@@ -437,6 +457,7 @@ impl Tracker {
             fps_cap: info.fps_cap,
             relaunching: false,
             relaunch_problem: None,
+            relaunch_waiting: false,
             sign_in_problem: false,
             micro_size: None,
             applied_limits: Limits::default(),
@@ -445,6 +466,7 @@ impl Tracker {
         // The account has a new client: nothing is waiting to bring back an older one any more.
         for e in entries.iter_mut().filter(|e| e.inst.account_id == info.account_id) {
             e.inst.relaunch_problem = None;
+            e.inst.relaunch_waiting = false;
         }
         entries.push(Entry::new(inst.clone(), info.browser_tracker_id, info.pid_start, !info.via_bootstrapper));
         inst
@@ -549,7 +571,43 @@ impl Tracker {
         let e = entries.iter_mut().find(|e| e.inst.id == id && e.inst.state != InstanceState::Exited)?;
         e.closing = true;
         e.mem_restart = cause == Some(CrashKind::Mem);
+        // Nothing to close right now, yet its client may still appear: that one is closed then.
+        e.close_pending = e.adopted && !e.alive;
         e.alive.then_some((e.inst.pid, e.start_time))
+    }
+
+    /// Clients to close that only showed up after Close was asked (`close_pending`), each once:
+    /// pid and start time, as the process list gave them.
+    pub fn take_closes(&self) -> Vec<(u32, Option<u64>)> {
+        std::mem::take(&mut *self.closes.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Close Roblox and Stop all: every entry counts as closed by the user, and what to close is
+    /// the Roblox processes Windows lists (`listed`) plus the followed clients it doesn't list
+    /// (their start time can't be read now), each with the start time it was last seen with.
+    pub fn close_targets(&self, listed: &[ProcInfo]) -> Vec<(u32, Option<u64>)> {
+        let mut out: Vec<(u32, Option<u64>)> = listed.iter().map(|p| (p.pid, Some(p.start_time))).collect();
+        for e in self.entries().iter_mut().filter(|e| e.inst.state != InstanceState::Exited) {
+            e.closing = true;
+            e.stopped = true;
+            e.mem_restart = false;
+            e.close_pending = e.adopted && !e.alive;
+            if e.alive && !out.iter().any(|t| t.0 == e.inst.pid) {
+                out.push((e.inst.pid, e.start_time));
+            }
+        }
+        out
+    }
+
+    /// The close of process `pid` couldn't be confirmed: its client is followed on as running
+    /// (anti-AFK, keep-awake, limits; rejoin too, unless Stop all or Close Roblox asked: `stopped`),
+    /// not left "closing" for good.
+    pub fn close_unconfirmed(&self, pid: u32) {
+        for e in self.entries().iter_mut().filter(|e| e.inst.pid == pid && e.inst.state != InstanceState::Exited) {
+            e.closing = false;
+            e.mem_restart = false;
+            e.close_pending = false;
+        }
     }
 
     /// Launches still in a bootstrapper's hands, whose client hasn't appeared: for the panic button.
@@ -560,7 +618,10 @@ impl Tracker {
     /// Panic button: every entry, ended ones too, counts as closed by the user, so no rejoin or
     /// restart waiting for its turn goes ahead (`still_wants_rejoin`).
     pub fn mark_all_closing(&self) {
-        self.entries().iter_mut().for_each(|e| e.closing = true);
+        self.entries().iter_mut().for_each(|e| {
+            e.closing = true;
+            e.close_pending = e.adopted && !e.alive && e.inst.state != InstanceState::Exited;
+        });
     }
 
     /// The crash breaker tripped for this client: `note` ("Gave up after ...") stays its note,
@@ -615,6 +676,7 @@ impl Tracker {
         if let Some(e) = self.entries().iter_mut().find(|e| e.inst.id == id) {
             e.closing = false;
             e.mem_restart = false;
+            e.close_pending = false;
         }
     }
 
@@ -673,15 +735,24 @@ impl Tracker {
         true
     }
 
-    /// Clients anti-AFK may press keys in: in a game, opted in, not being closed, the client itself
-    /// known. `since`: its last anti-AFK press, else when it reached the game.
+    /// Clients anti-AFK may act on: in a game, not opted out, not being closed, the client itself
+    /// known (pid and start time). `since`: its last anti-AFK press, else when it reached the game.
     pub fn afk_clients(&self) -> Vec<super::afk::AfkClient> {
         self.entries()
             .iter()
             .filter(|e| e.inst.state == InstanceState::InGame && e.inst.anti_afk && !e.closing)
             .filter_map(|e| {
-                let (pid, _) = client_of(e)?;
-                Some(super::afk::AfkClient { id: e.inst.id.clone(), pid, since: e.inst.afk_at.or(e.in_game_at)? })
+                let (pid, started) = client_of(e)?;
+                Some(super::afk::AfkClient {
+                    id: e.inst.id.clone(),
+                    account_id: e.inst.account_id,
+                    // Filled in by `afk::clients` from the accounts (the tracker doesn't keep user ids).
+                    user_id: 0,
+                    pid,
+                    started,
+                    since: e.inst.afk_at.or(e.in_game_at)?,
+                    recovering: e.inst.relaunching,
+                })
             })
             .collect()
     }
@@ -798,6 +869,22 @@ impl Tracker {
             .collect()
     }
 
+    /// Clients that keep the PC awake (`awake`): the client itself known, not being closed, in a game
+    /// or joining one, with its main window (`has_window`, looked for outside the lock), so a leftover
+    /// process without a window doesn't count. A reconnect `rejoin` began under `RECONNECT_AWAKE_MS`
+    /// ago also counts, so the PC doesn't fall asleep between the old client and the new one.
+    pub fn awake_clients(&self, now: i64, has_window: &dyn Fn(u32) -> bool) -> u32 {
+        let (mut n, mut look) = (0, Vec::new());
+        for e in self.entries().iter() {
+            if e.relaunching.is_some_and(|began| now - began < RECONNECT_AWAKE_MS) {
+                n += 1;
+            } else if !e.closing && matches!(e.inst.state, InstanceState::InGame | InstanceState::Joining) {
+                look.extend(client_of(e).map(|(pid, _)| pid));
+            }
+        }
+        n + look.into_iter().filter(|&pid| has_window(pid)).count() as u32
+    }
+
     /// Anti-AFK pressed a key in the client at `at` (unix ms).
     pub fn mark_afk(&self, id: &str, at: i64) {
         if let Some(e) = self.entries().iter_mut().find(|e| e.inst.id == id) {
@@ -850,9 +937,19 @@ impl Tracker {
     }
 
     /// Why this client's relaunch has to wait (None: it no longer does); the UI shows it.
+    /// The relaunch of `id` waits for another launch to finish (`why` says so): shown as a wait,
+    /// not as a problem.
+    pub fn set_relaunch_waiting(&self, id: &str, why: String) {
+        self.set_relaunch_problem(id, Some(why));
+        if let Some(e) = self.entries().iter_mut().find(|e| e.inst.id == id) {
+            e.inst.relaunch_waiting = true;
+        }
+    }
+
     pub fn set_relaunch_problem(&self, id: &str, why: Option<String>) {
         if let Some(e) = self.entries().iter_mut().find(|e| e.inst.id == id && e.relaunching.is_some()) {
             e.inst.relaunch_problem = why;
+            e.inst.relaunch_waiting = false;
         }
     }
 
@@ -900,6 +997,7 @@ impl Tracker {
                 e.rejoin_seen = false;
                 e.gave_up = None;
                 e.inst.relaunch_problem = None;
+                e.inst.relaunch_waiting = false;
             } else if !e.rejoin_seen {
                 e.rejoin_seen = true;
                 if let Some(cause) = e.cause() {
@@ -1051,6 +1149,9 @@ impl Tracker {
                     let moved = s.tracker.poll(dir.as_deref(), &Live, &user_of, crate::commands::now_ms());
                     // The shared login files are held only while AltHarbor's clients run (or launch).
                     s.multi.release_if(|| !s.tracker.any_running());
+                    // Windows are looked for only while Keep PC awake is on.
+                    let awake = if s.awake.enabled() { s.tracker.awake_clients(crate::commands::now_ms(), &|pid| process::main_window(pid).is_some()) } else { 0 };
+                    s.awake.set_clients(awake);
                     // Also gives a client re-adopted under a new pid its limits again.
                     let clients = s.tracker.clients();
                     super::resize::set_clients(clients.iter().map(|c| c.1).collect());
@@ -1162,8 +1263,9 @@ impl Tracker {
                             log::warn!("could not record the end of instance {}: {e}", c.instance_id);
                         }
                         // AltHarbor closed that one itself, for its memory.
-                        if c.kind != CrashKind::Mem {
-                            std::thread::spawn(move || super::autopsy::report(&c));
+                        if c.kind != CrashKind::Mem && let Ok(accounts) = s.db.accounts() {
+                            let names = accounts.into_iter().flat_map(|a| [a.username, a.display_name, a.alias]).collect::<Vec<_>>();
+                            std::thread::spawn(move || super::autopsy::report(&c, &names));
                         }
                     }
                     s.tracker.persist(&s.db, tick.is_multiple_of(10));
@@ -1196,6 +1298,10 @@ impl Tracker {
                     crate::discord::transitions(&app, &moved);
                 }
                 super::rejoin::handle(&app, rejoins);
+                let late = app.state::<crate::App>().tracker.take_closes();
+                if !late.is_empty() {
+                    crate::commands::close_late(&app, late);
+                }
             }
         });
     }
@@ -1225,6 +1331,14 @@ impl Tracker {
             let closing = e.closing && (e.adopted || !w.adopted);
             let old = std::mem::replace(e, w);
             e.closing = closing;
+            e.close_pending = old.close_pending;
+            e.stopped = old.stopped;
+            // The client a Close was waiting for has appeared (rebound by its log, pid and start
+            // time from the process list): handed out to be closed, once.
+            if e.close_pending && e.alive {
+                e.close_pending = false;
+                self.closes.lock().unwrap_or_else(|e| e.into_inner()).push((e.inst.pid, e.start_time));
+            }
             // set_rejoins / set_limits / give_up / set_anti_afk / mark_afk may have run since the
             // copy was taken.
             e.inst.rejoins = old.inst.rejoins;
@@ -1233,6 +1347,7 @@ impl Tracker {
             (e.inst.throttled, e.inst.micro, e.inst.micro_size, e.window_seen) = (old.inst.throttled, old.inst.micro, old.inst.micro_size, old.window_seen);
             (e.gave_up, e.relaunching) = (old.gave_up, old.relaunching);
             (e.inst.relaunching, e.inst.relaunch_problem) = (old.inst.relaunching, old.inst.relaunch_problem.clone());
+            e.inst.relaunch_waiting = old.inst.relaunch_waiting;
             let had_game = old.in_game_at.is_some();
             (e.mem_strikes, e.mem_mb, e.mem_restart) = (old.mem_strikes, old.mem_mb, old.mem_restart);
             // take_playtime may have handed its time out since (the exit flush): not counted twice.
@@ -1574,7 +1689,7 @@ fn created_secs(path: &Path) -> Option<u64> {
 /// launched under 120 s ago, and wasn't closed (a close that reached only a bootstrapper gets
 /// 5 s for the client it may already have started to show up).
 fn may_appear(e: &Entry, now: i64) -> bool {
-    let closed = e.closing && (e.adopted || e.gone_at.is_some_and(|g| now - g >= BOOTSTRAPPER_GRACE_MS));
+    let closed = e.closing && !e.close_pending && (e.adopted || e.gone_at.is_some_and(|g| now - g >= BOOTSTRAPPER_GRACE_MS));
     e.in_game_at.is_none() && !closed && !e.facts.replaced && now - e.inst.started_at < REBIND_MS
 }
 
@@ -1879,6 +1994,36 @@ mod tests {
     }
 
     #[test]
+    fn only_running_clients_with_a_window_keep_the_pc_awake() {
+        let t = Tracker::new();
+        let now = now_ms();
+        let a = t.register(&LaunchInfo { pid_start: Some(50), ..info(900, now, false) }, target()).id;
+        t.register(&LaunchInfo { pid_start: Some(60), ..info(901, now, true) }, target());
+        let set = |f: &dyn Fn(&mut Entry)| t.entries().iter_mut().filter(|e| e.inst.id == a).for_each(f);
+        assert_eq!(t.awake_clients(now, &|_| true), 0, "starting: not yet");
+        t.entries().iter_mut().for_each(|e| e.inst.state = InGame);
+        assert_eq!(t.awake_clients(now, &|_| true), 1, "a bootstrapper isn't the client");
+        assert_eq!(t.awake_clients(now, &|_| false), 0, "a leftover without a window");
+        set(&|e| e.inst.state = Joining);
+        assert_eq!(t.awake_clients(now, &|_| true), 1, "joining a game");
+        set(&|e| e.inst.state = Disconnected);
+        assert_eq!(t.awake_clients(now, &|_| true), 0, "disconnected, no reconnect under way");
+        set(&|e| e.relaunching = Some(now));
+        assert_eq!(t.awake_clients(now + 1_000, &|_| false), 1, "a reconnect under way");
+        assert_eq!(t.awake_clients(now + RECONNECT_AWAKE_MS, &|_| false), 0, "a reconnect that takes long doesn't hold it");
+        set(&|e| e.relaunching = None);
+        set(&|e| e.inst.state = InGame);
+        set(&|e| e.closing = true);
+        assert_eq!(t.awake_clients(now, &|_| true), 0, "being closed");
+        set(&|e| e.closing = false);
+        set(&|e| e.alive = false);
+        assert_eq!(t.awake_clients(now, &|_| true), 0, "its process is gone");
+        set(&|e| e.alive = true);
+        set(&|e| e.inst.state = Exited);
+        assert_eq!(t.awake_clients(now, &|_| true), 0, "ended");
+    }
+
+    #[test]
     fn each_client_is_handed_out_once_when_it_reaches_a_game() {
         let t = Tracker::new();
         let a = t.register(&LaunchInfo { pid_start: Some(50), ..info(900, now_ms(), false) }, target()).id;
@@ -2140,6 +2285,161 @@ mod tests {
             .set_created(UNIX_EPOCH + Duration::from_secs(secs))
             .set_modified(std::time::SystemTime::now() - Duration::from_secs(2));
         std::fs::File::options().write(true).open(path).unwrap().set_times(times).unwrap();
+    }
+
+    /// Audit 2026-11-17: Close pressed while a client is between processes for Roblox's own update
+    /// ended its entry at once; the client the updater then started was signed in, untracked, and
+    /// its account could be launched a second time.
+    #[test]
+    fn audit_a_close_between_processes_reaches_the_client_the_updater_starts() {
+        let dir = temp_dir();
+        let t = Tracker::new();
+        let start = now_ms() - 10_000;
+        let secs = (start / 1000) as u64;
+        let id = t.register(&info(100, start, false), target()).id;
+        let procs = Fake::new(&[(100, secs)]);
+        let poll = |now: i64| t.poll(Some(&dir), &procs, &user_of, now);
+        let old = dir.join("0.743.0.7431134_20261024T120000Z_Player_AAAAA_last.log");
+        append(&old, &[btid_line(BTID), "[FLog::UpdateController] Update check thread: updateRequired TRUE".into()]);
+        old_log(&old, secs);
+        poll(start + 1_000);
+        procs.set(&[]);
+        poll(start + 2_000);
+        assert_eq!(state(&t, &id), (Joining, None, 100), "between processes");
+
+        assert_eq!(t.mark_closing(&id), None, "Close: there is no process to close right now");
+        poll(start + 3_000);
+        assert_ne!(state(&t, &id).0, Exited, "the updater may still start its client: not written off");
+        assert!(t.has_live_client(1), "so the account can't be launched a second time meanwhile");
+        assert!(t.take_closes().is_empty(), "nothing to close yet");
+
+        let new = dir.join("0.744.0.7441080_20261024T120010Z_Player_BBBBB_last.log");
+        append(&new, &[btid_line(BTID)]);
+        append(&new, &join_lines(USER));
+        // Another Roblox client started at the same moment is not ours and is never handed out.
+        procs.set(&[(200, secs + 10), (999, secs - 500)]);
+        poll(start + 12_000);
+        assert_eq!(t.take_closes(), vec![(200, Some(secs + 10))], "the client that appeared is handed out to be closed, by pid and start time");
+        assert!(t.take_closes().is_empty(), "once");
+        assert_eq!(state(&t, &id).2, 200, "and is followed until it has closed");
+
+        procs.set(&[(999, secs - 500)]);
+        poll(start + 13_000);
+        assert_eq!(state(&t, &id), (Exited, note("Closed"), 200));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The same Close when the updater never starts a client: the entry ends as closed once the
+    /// time a client may still appear in is over (control for the test above).
+    #[test]
+    fn audit_a_close_between_processes_ends_when_no_client_appears() {
+        let dir = temp_dir();
+        let t = Tracker::new();
+        let start = now_ms() - 10_000;
+        let secs = (start / 1000) as u64;
+        let id = t.register(&info(100, start, false), target()).id;
+        let procs = Fake::new(&[(100, secs)]);
+        let poll = |now: i64| t.poll(Some(&dir), &procs, &user_of, now);
+        poll(start + 1_000);
+        procs.set(&[]);
+        poll(start + 2_000);
+        assert_eq!(t.mark_closing(&id), None);
+        poll(start + REBIND_MS + 1_000);
+        assert_eq!(state(&t, &id), (Exited, note("Closed"), 100));
+        assert!(t.take_closes().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Audit 2026-11-17: Close Roblox and Stop all took their targets from the process list, which
+    /// leaves out a client whose start time Windows won't give: it was never asked to close, no
+    /// error was seen, and it stayed "closing" for good (no anti-AFK, no keep-awake, no rejoin).
+    #[test]
+    fn audit_a_client_windows_wont_read_is_a_close_target_and_is_not_left_closing() {
+        let dir = temp_dir();
+        let t = Tracker::new();
+        let start = now_ms() - 10_000;
+        let secs = (start / 1000) as u64;
+        let id = t.register(&info(100, start, false), target()).id;
+        let procs = Fake::new(&[(100, secs), (300, secs)]);
+        let poll = |now: i64| t.poll(Some(&dir), &procs, &user_of, now);
+        poll(start + 1_000);
+        // From here Windows refuses to read it: it is no longer in the list of readable processes.
+        procs.set(&[(300, secs)]);
+        procs.set_unreadable(&[100]);
+        poll(start + 2_000);
+        assert_ne!(state(&t, &id).0, Exited, "still running, still followed");
+
+        let targets = t.close_targets(&procs.roblox());
+        assert!(targets.contains(&(300, Some(secs))), "a listed Roblox process, as before");
+        assert!(targets.contains(&(100, Some(secs))), "the followed client Windows won't list is a target too, with the start time it was last seen with");
+        assert_eq!(targets.len(), 2, "each once");
+        assert!(t.entries()[0].closing, "asked to close");
+
+        // Its close could not be confirmed (`process::close` only asks such a client, and says so).
+        t.close_unconfirmed(100);
+        poll(start + 3_000);
+        assert!(!t.entries()[0].closing, "not closing for good: it is followed on as running");
+        assert_ne!(state(&t, &id).0, Exited);
+        // Control: one that does close ends as closed.
+        let id2 = t.register(&LaunchInfo { account_id: 2, browser_tracker_id: BTID + 1, ..info(300, start, false) }, target()).id;
+        poll(start + 4_000);
+        t.close_targets(&procs.roblox());
+        procs.set(&[]);
+        poll(start + 5_000);
+        assert_eq!(state(&t, &id2).0, Exited);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Decision 2026-11-17: a client that survives Stop all or Close Roblox stays followed, but is
+    /// never auto-rejoined or restarted for that stop; only a launch the user starts recovers again.
+    #[test]
+    fn audit_a_stop_all_survivor_is_followed_but_never_rejoined() {
+        let dir = temp_dir();
+        let t = Tracker::new();
+        let start = now_ms();
+        let secs = (start / 1000) as u64;
+        let log = |pid: u32| dir.join(format!("0.744.0.7441080_20261024T1200{pid}Z_Player_R{pid}_last.log"));
+        let in_game = |pid: u32| {
+            append(&log(pid), &[btid_line(BTID + i64::from(pid))]);
+            append(&log(pid), &join_lines(USER));
+            append(&log(pid), &[replicator()]);
+        };
+        let launch = |pid: u32| LaunchInfo { browser_tracker_id: BTID + i64::from(pid), ..info(pid, start, false) };
+        let id = t.register(&launch(100), target()).id;
+        in_game(100);
+        let procs = Fake::new(&[(100, secs)]);
+        let poll = |now: i64| t.poll(Some(&dir), &procs, &user_of, now);
+        poll(start + 1_000);
+        assert_eq!(state(&t, &id).0, InGame);
+
+        // Stop all: its close can't be confirmed.
+        t.cancel_relaunches();
+        t.close_targets(&procs.roblox());
+        t.close_unconfirmed(100);
+        poll(start + 2_000);
+        assert_eq!(state(&t, &id).0, InGame, "still followed as running");
+        assert!(!t.entries()[0].closing, "not left closing");
+
+        // Kicked later, then gone: neither is handed out for a rejoin or restart.
+        append(&log(100), &["[FLog::Network] Lost connection with reason : You have been kicked from the game".into()]);
+        poll(start + 3_000);
+        assert_eq!(state(&t, &id).0, Disconnected, "its trouble is still shown");
+        assert!(t.take_rejoins().is_empty(), "no rejoin for a client Stop all couldn't close");
+        assert!(!t.still_wants_rejoin(&id));
+        procs.set(&[]);
+        poll(start + 4_000);
+        assert!(t.take_rejoins().is_empty(), "no restart either");
+
+        // Control: a launch the user starts afterwards recovers as usual.
+        let id2 = t.register(&launch(200), target()).id;
+        in_game(200);
+        procs.set(&[(200, secs)]);
+        poll(start + 5_000);
+        assert_eq!(state(&t, &id2).0, InGame);
+        append(&log(200), &["[FLog::Network] Lost connection with reason : You have been kicked from the game".into()]);
+        poll(start + 6_000);
+        assert_eq!(t.take_rejoins().len(), 1, "a new launch is rejoined again");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -2585,7 +2885,12 @@ mod tests {
         poll(start + 2_000);
         assert_eq!(t.take_rejoins().len(), 1);
         t.begin_relaunch(&id, start);
+        // Audit 2026-11-16: a wait for another launch is told apart from a problem, and a problem replaces it.
+        t.set_relaunch_waiting(&id, "Waiting for another launch.".into());
+        assert!(t.get(&id).unwrap().relaunch_waiting && t.get(&id).unwrap().relaunch_problem.is_some());
         t.set_relaunch_problem(&id, Some("no network".into()));
+        assert!(!t.get(&id).unwrap().relaunch_waiting, "a real problem is shown as one");
+        t.set_relaunch_waiting(&id, "Waiting for another launch.".into());
         t.give_up(&id, "Gave up".into());
         poll(start + 3_000);
         assert_eq!(state(&t, &id).1, note("Gave up"));
@@ -2597,6 +2902,7 @@ mod tests {
         poll(start + 4_000);
         assert!(t.take_rejoins().is_empty());
         assert_eq!(t.get(&id).unwrap().relaunch_problem, None, "back in a game: nothing to wait for");
+        assert!(!t.get(&id).unwrap().relaunch_waiting);
         poll(start + 5_000);
         assert_eq!(state(&t, &id), (InGame, None, 100));
         append(&log, &["[FLog::Network] Sending disconnect with reason: 267".into()]);

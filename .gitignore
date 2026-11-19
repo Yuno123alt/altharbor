@@ -20,3 +20,21 @@ installers/
 /docs/memory-test.md
 /docs/research/*
 !/docs/research/fixtures/
+# Release signing keys never belong in the repository (release-tool.mjs also refuses to write them here).
+*.altharbor-key.json
+/release-out/
+target/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.db-wal
+*.db-shm
+*.bak
+*.roalt
+update-token.bin
+AltHarbor-cookies-*.txt*

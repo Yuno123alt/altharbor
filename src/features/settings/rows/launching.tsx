@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, asError, events, type InstallProgress, type RobloxClient } from "../../../api";
-import { qk, useMultiStatus } from "../../../data";
+import { qk, useKeepAwake, useMultiStatus } from "../../../data";
 import { fmtDate, t } from "../../../i18n";
 import { Skeleton } from "../../../ui/Bits";
 import { Button } from "../../../ui/Button";
@@ -323,6 +323,23 @@ export function MultiRow() {
     <SettingRow id="multi" below={<MultiNotice wanted={false} className="mt-3" />}>
       <MultiSwitch />
     </SettingRow>
+  );
+}
+
+/** Keep PC awake: the switch, and beside it whether the request is in place now. The switch being
+ * on never says the request is: the status comes from the backend's worker. */
+export function KeepAwakeRow() {
+  const k = useKeepAwake().data;
+  const pill = k && (() => {
+    switch (k.state) {
+      case "off": return <StatusPill tone="neutral" label={t("settings.keepAwakeOff")} />;
+      case "waiting": return <StatusPill tone="info" label={t("settings.keepAwakeWaiting")} />;
+      case "active": return <StatusPill tone="ok" label={t("settings.keepAwakeActive")} />;
+      case "unavailable": return <StatusPill tone="err" label={t("settings.keepAwakeUnavailable")} />;
+    }
+  })();
+  return (
+    <SettingRow id="keepAwake" status={pill} detail={k?.state === "unavailable" && k.reason && <span className="alert">{k.reason}</span>} />
   );
 }
 

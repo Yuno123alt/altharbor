@@ -112,6 +112,57 @@
     --press-deep: 0.9; /* island tiles and icon circles press deeper */
   }
 
+  /* Harbor (under review; on only with localStorage `altharbor.skin` = "harbor"). Midnight navy
+     grounds, obsidian panels. Cobalt is the one primary action, ice blue is navigation and focus,
+     status hues stay apart from both. Dark only: a light theme keeps the base light tokens. */
+  :root[data-skin="harbor"]:not([data-theme="light"]) {
+    --ground: #0e141b;
+    --nav-ground: #0b1320; /* sidebar, details column, status bar */
+    --surface-1: #121a23; /* the table panel */
+    --surface-head: #151e29; /* table header row */
+    --surface-2: #0a111a; /* fields: an inset below the ground */
+    --surface-3: #1b2633; /* hovered secondary buttons, tags */
+    --island: #101724;
+    --island-inset: #1b2633;
+    --float: #141d29;
+    --thumb: #24344a;
+    --hover: rgb(171 216 248 / 0.06);
+    --press: rgb(171 216 248 / 0.1);
+    --sel: #1d2c40;
+    --pick: rgb(171 216 248 / 0.12);
+    --pick-ring: rgb(171 216 248 / 0.4);
+    --line: #212c39;
+    --edge: #5f6b7d;
+    --fg: #e6edf5;
+    --fg-2: #b6c2d0;
+    --fg-3: #8d9aab;
+    --fg-disabled: #5b6777;
+    --on-fg: #0b1320;
+    --accent: #2563eb; /* cobalt: primary actions and checked boxes only */
+    --on-accent: #ffffff;
+    --accent-text: #9fd0f7; /* ice: current place, links, the open tab */
+    --focus: #9fd0f7;
+    --nav-current: #1d2e44;
+    --ok: #3ddc84;
+    --info: #7cc0f5;
+    --attention: #f59e5b;
+    --warn: #f5c451;
+    --err: #f2696b;
+    --idle: #8d9aab;
+    --scrollbar: rgb(171 216 248 / 0.18);
+    --r-xl: 14px;
+    --r-lg: 10px;
+    --r-md: 8px;
+    --r-sm: 6px;
+    --r-xs: 4px;
+    --r-control: 8px;
+    --row-h: 52px;
+    --fs-title: 26px;
+    --shadow-island: none;
+    --shadow-pop: 0 0 0 1px #26323f, 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-dialog: 0 0 0 1px #26323f, 0 24px 64px -12px rgb(0 0 0 / 0.7);
+  }
+
   :root[data-theme="light"] {
     color-scheme: light;
     --ground: #f3f3f3;

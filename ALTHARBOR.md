@@ -11,23 +11,51 @@ upstream's Discord, donations and releases are hidden (`src/features/donate/link
 
 ## Build status on this PC
 
-**Not compiled.** Smart App Control is on. It blocks every freshly built unsigned exe, including
-cargo build scripts. Evidence: `os error 4551`, and CodeIntegrity event 3077 names
-`target\debug\build\proc-macro2-…\build-script-build.exe` under policy
-`{0283ac0f-fff1-49ae-ada1-8a933130cad6}`. Per the user's instruction, the setting was not changed.
+**Compiled and tested on GitHub Actions and on this PC; the CI exe runs here.** While Smart App
+Control was on, it blocked cargo's build scripts here (`os error 4551`, CodeIntegrity event 3077).
+The user later turned it off themselves. The local build also needed Strawberry Perl for the
+vendored OpenSSL (see BUILD.md).
 
-Checks that ran, and their results:
+| Check | Where | Result |
+|---|---|---|
+| `npm run build` (tsc, i18n check, Vite) | CI and local | pass |
+| `test:sounds`, `test:news`, `test:liquid` | local | pass |
+| `cargo check --all-targets --locked` | CI (`windows-latest`, Rust 1.99.1) | pass |
+| `cargo test --locked` | CI | 529 passed, 0 failed, 13 ignored |
+| `cargo clippy --all-targets --locked -- -D warnings` | CI | pass |
+| ts-rs bindings vs `src/bindings` | CI | identical |
+| `npm run tauri build -- --no-bundle` | CI | `altharbor.exe`, 15,792,640 bytes, unsigned |
+| `cargo check --all-targets` / `cargo test` | local (Strawberry Perl 5.42.3.1 via `OPENSSL_SRC_PERL`) | pass; 529 passed, 0 failed, 13 ignored; bindings unchanged |
+| 9 safe ignored tests | local | 9 pass (`captures_a_real_window` after its fix, see below) |
+| CI exe started on this PC (no accounts) | local | starts, DPAPI vault unlocks, all sections open, closes cleanly |
+| Lab → Resources against Windows counters | local | total RAM, commit charge/limit and manager memory match Windows within one sample |
 
-| Check | Result |
-|---|---|
-| `npx tsc --noEmit` | pass |
-| `node scripts/check-i18n.mjs` | pass (17 languages, 341 Rust keys; existing "still English" warnings only) |
-| `npx vite build` | pass |
-| Rendered UI (vite dev + `src/dev/mockIpc.ts`, browser pane) | Lab page renders; Suggest works against mock data |
-| `cargo check` / `cargo test` / `cargo build --release` | **not run**: blocked by Smart App Control |
+CI run 3: commit `8a49386`, exe SHA-256
+`cac2182a3dbea5616fefdecc4e1cc007158121584dd91ddcb21aef4d24176e62`. Runs 1–2 failed on three
+`self_update` tests (the rebrand had changed a signed test vector and a recorded upstream release)
+and on one clippy `needless_borrow`; all were fixed.
 
-Every Rust unit test listed below was written but **has not been run**. Nothing has been launched
-against Roblox.
+Nothing has been launched against Roblox, and no account was added or created. The only Roblox
+request so far is one sign-in check of a made-up, invalid cookie, which was correctly refused.
+
+### Ignored tests (13)
+
+| Test | Needs | Safe to run locally |
+|---|---|---|
+| `autopsy::asks_windows` | this PC's Application event log | yes |
+| `capture::captures_a_real_window` | a desktop session (captures the taskbar) | yes |
+| `gpu::reads_real_counters` | Windows GPU counters | yes |
+| `window::move_loop_…`, `window::size_loop_…`, `resize::dragging_an_edge_…` | opens and moves its own test windows | yes; best with no typing meanwhile |
+| `capture::measures_flashes` | `ROALT_TEST_HWND` set to a client window | returns at once without it |
+| `news::live`, `rolimons::live`, `roblox_api::live_public_endpoints` | network to DevForum, Roblox newsroom, Rolimons, public roblox.com APIs; no cookie | yes; public reads only |
+| `diagnostics::redacts_real_logs` | this PC's Roblox logs | ask first: reads logs that name the user's accounts |
+| `resize::real_client_window` | starts Roblox | ask first |
+| `online::live` | pings upstream RoALT's usage counter | no: AltHarbor deliberately never contacts it |
+
+Local results (2026-11-10):
+- Pass: `asks_windows`; `reads_real_counters` (37 processes with GPU memory); the three window tests; `news::live`; `rolimons::live` (2,583 items); `live_public_endpoints`.
+- `captures_a_real_window` used to capture the taskbar. On this PC it failed 4 of 4 runs ("not one flat colour"), because the taskbar auto-hides. It now creates, paints and destroys a window of its own, so it touches no other app. It passed 3 of 3 runs with the taskbar still auto-hidden.
+- Not run: `redacts_real_logs` (Roblox logs), `real_client_window` (starts Roblox), `online::live` (upstream counter).
 
 ## Architecture (what was added or changed)
 

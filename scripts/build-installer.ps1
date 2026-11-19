@@ -18,6 +18,12 @@
 #>
 param([switch]$Dev)
 
+# Retired (2026-11-14): this builds upstream RoALT's installer (installer\RoALT.iss: RoALT's name,
+# AppId and mutex). AltHarbor must never ship or install it. AltHarbor's own packaging comes with
+# its private update channel (see HANDOFF.md, "Private updates").
+Write-Host "build-installer: retired - it builds upstream RoALT's installer, which AltHarbor doesn't use." -ForegroundColor Red
+exit 1
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 

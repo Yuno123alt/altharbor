@@ -111,7 +111,7 @@ export function RecoveryCodeDialog({ code, onClose }: { code: string | null; onC
   if (gate.code !== code) setGate({ code, saved: false, refused: 0 });
   const close = () => (gate.saved ? onClose() : setGate({ ...gate, refused: gate.refused + 1 }));
   return (
-    <Dialog open={!!code} onClose={close} title={t("vault.recovery.showTitle")} width={460}>
+    <Dialog open={!!code} onClose={close} title={t("vault.recovery.showTitle")} width={460} secret>
       {code && <RecoveryCodeStep key={code} code={code} saved={gate.saved} onSaved={(saved) => setGate({ ...gate, saved })} refused={gate.refused} onDone={close} />}
     </Dialog>
   );

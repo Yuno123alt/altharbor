@@ -671,6 +671,7 @@ mod tests {
             fps_cap: None,
             relaunching: false,
             relaunch_problem: None,
+            relaunch_waiting: false,
             sign_in_problem: false,
             micro_size: None,
             applied_limits: crate::model::Limits::default(),

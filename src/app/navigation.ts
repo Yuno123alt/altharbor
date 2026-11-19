@@ -3,7 +3,7 @@ import type { Key } from "../i18n";
 import type { IconName } from "../ui/Icon";
 import type { SettingsArea } from "../features/settings/areas";
 
-export type View = "dashboard" | "accounts" | "launch" | "browse" | "performance" | "servers" | "monitor" | "discord" | "debug" | "settings" | "lab";
+export type View = "dashboard" | "accounts" | "launch" | "browse" | "performance" | "servers" | "monitor" | "discord" | "debug" | "settings" | "lab" | "sessions" | "resources" | "signup" | "afk";
 
 export const VIEW_NAME: Record<View, Key> = {
   dashboard: "app.nav.dashboard",
@@ -17,12 +17,19 @@ export const VIEW_NAME: Record<View, Key> = {
   debug: "app.nav.debug",
   settings: "app.nav.settings",
   lab: "app.nav.lab",
+  sessions: "harbor.nav.sessions",
+  resources: "app.nav.performance",
+  signup: "harbor.nav.signup",
+  afk: "harbor.nav.afk",
 };
 
 /** The island's places, by the ids `roalt.sectionOrder` keeps (Debug moved into Tools). */
 export const MAIN_SECTIONS = ["home", "play", "browse", "accounts", "performance"] as const;
 export const TOOL_SECTIONS = ["servers", "monitor", "lab", "discord", "debug"] as const;
-export type Section = (typeof MAIN_SECTIONS)[number] | (typeof TOOL_SECTIONS)[number];
+/** The Harbor skin's places: its own screens in front, the classic Performance page kept as a tool ("presets"). */
+export const HARBOR_MAIN = ["home", "accounts", "sessions", "play", "resources", "signup"] as const;
+export const HARBOR_TOOLS = ["browse", "servers", "monitor", "afk", "presets", "lab", "discord", "debug"] as const;
+export type Section = (typeof MAIN_SECTIONS)[number] | (typeof TOOL_SECTIONS)[number] | (typeof HARBOR_MAIN)[number] | (typeof HARBOR_TOOLS)[number];
 
 export const SECTION_VIEW: Record<Section, View> = {
   home: "dashboard",
@@ -35,6 +42,11 @@ export const SECTION_VIEW: Record<Section, View> = {
   discord: "discord",
   debug: "debug",
   lab: "lab",
+  sessions: "sessions",
+  resources: "resources",
+  signup: "signup",
+  presets: "performance",
+  afk: "afk",
 };
 export const SECTION_ICON: Record<Section, IconName> = {
   home: "home",
@@ -47,6 +59,11 @@ export const SECTION_ICON: Record<Section, IconName> = {
   discord: "bell",
   debug: "terminal",
   lab: "gauge",
+  sessions: "window",
+  resources: "bars",
+  signup: "userPlus",
+  presets: "sliders",
+  afk: "clock",
 };
 
 /** Ctrl and a digit, by key position (so Ctrl+1 works where the digits need Shift). */

@@ -1,0 +1,329 @@
+/* AltHarbor's update dialog (the approved updater mockups, 2026-11-12): version pills, the release
+   notes as What's New groups them, a progress bar with its three steps, the signature line and the
+   amber wait for Roblox. Tokens only, so Harbor, Classic, light and Christmas all carry it. */
+@layer views {
+  .update-dialog .dlg-head {
+    padding-block-start: 18px;
+  }
+  .update-dialog .dlg-title {
+    font-size: 24px;
+    text-wrap: balance;
+  }
+  .update-lead {
+    margin: -8px 0 0;
+    color: var(--fg-2);
+    font-size: 15px;
+  }
+  .update-lead-accent {
+    color: var(--accent-text);
+  }
+  .update-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+  .update-aside {
+    max-width: 30ch;
+  }
+  .update-quiet {
+    margin: 0;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .update-strong {
+    margin: 0 0 2px;
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .update-versions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+  .update-pill {
+    padding: 5px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-3);
+    color: var(--fg);
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .update-pill[data-new] {
+    border-color: var(--accent-text);
+    background: transparent;
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .update-arrow {
+    flex-shrink: 0;
+    color: var(--fg-2);
+    transform: rotate(-90deg);
+  }
+  :root[dir="rtl"] .update-arrow {
+    transform: rotate(90deg);
+  }
+
+  .update-notes {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .update-notes > h3 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .update-notes .whatsnew-body {
+    max-height: min(28vh, 300px);
+  }
+  /* Short windows and 200% zoom: one scroll area (the dialog's), not a sliver inside it. */
+  @media (max-height: 520px) {
+    .update-notes .whatsnew-body {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
+  .update-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent-text) 45%, transparent);
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--accent-text) 6%, transparent);
+    color: var(--fg);
+  }
+  .update-callout > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--accent-text);
+  }
+  .update-callout-plain {
+    padding-inline: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--fg-2);
+  }
+  .update-callout-plain > svg {
+    color: var(--fg-2);
+  }
+
+  .update-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .update-bar {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-3);
+  }
+  .update-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transform-origin: left center;
+    transition: transform 240ms linear;
+  }
+  :root[dir="rtl"] .update-bar > span {
+    transform-origin: right center;
+  }
+  .update-progress-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .update-steps,
+  .update-numbered {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .update-steps > li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    color: var(--fg);
+  }
+  .update-steps > li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .update-steps > li::before {
+    content: "";
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--fg-3);
+  }
+  .update-steps > li[data-step="active"]::before {
+    background: var(--accent);
+  }
+  .update-steps > li > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .update-steps > li > span:last-child {
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .update-verified {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .update-verified > svg {
+    flex-shrink: 0;
+    color: var(--ok);
+  }
+  .update-verified p {
+    margin: 0;
+  }
+
+  .update-waiting {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid color-mix(in srgb, var(--warn) 70%, transparent);
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--warn) 9%, transparent);
+    color: var(--fg);
+  }
+  .update-waiting > svg {
+    flex-shrink: 0;
+    color: var(--warn);
+  }
+  .update-waiting p {
+    margin: 0;
+  }
+
+  .update-numbered {
+    gap: 12px;
+    counter-reset: update-step;
+  }
+  .update-numbered > li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    counter-increment: update-step;
+  }
+  .update-numbered > li::before {
+    content: counter(update-step);
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1.5px solid var(--accent-text);
+    border-radius: 50%;
+    color: var(--accent-text);
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .update-error {
+    margin: 0;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+
+  .update-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-small);
+  }
+  .update-foot > span:first-child {
+    min-width: 0;
+  }
+  /* Very narrow windows: the buttons wrap instead of running past the dialog's edge. */
+  .update-foot > span:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .update-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .update-link:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: var(--r-xs);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .update-bar > span {
+      transition: none;
+    }
+  }
+}
+
+/* The status bar's "Available X.Y.Z": opens the update dialog. */
+@layer views {
+  .harbor-status-update {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    margin: -2px -6px;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .harbor-status-update:hover {
+    background: var(--hover);
+  }
+  .harbor-status-update:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  /* Quieter Harbor (approved 2026-11-17): in the dark looks the version pills and the notes are fills
+     and tints, not outlines; the new version keeps its ice text on the current-place fill. The light
+     look keeps its lines. */
+  :root[data-skin="harbor"]:not([data-theme="light"]) {
+    .update-pill {
+      border-color: transparent;
+    }
+    .update-pill[data-new] {
+      background: var(--nav-current, var(--sel));
+    }
+    :is(.update-callout, .update-waiting) {
+      border-color: transparent;
+    }
+  }
+}

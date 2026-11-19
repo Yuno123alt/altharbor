@@ -80,7 +80,7 @@ export type Entry = {
   /** Where search and jumps go while `when` is false (else the parent). */
   fallback?: string;
   /** Queries a successful write makes stale. */
-  invalidates?: readonly ("multi" | "values")[];
+  invalidates?: readonly ("multi" | "values" | "keepAwake")[];
   /** ASCII search words (fps, afk, qos): never shown, never translated. */
   aliases?: readonly string[];
 };
@@ -95,6 +95,8 @@ const security = { view: "settings", area: "security" } as const;
 const data = { view: "settings", area: "data" } as const;
 const about = { view: "settings", area: "about" } as const;
 const master = (c: Ctx) => c.vault.mode === "master";
+/** The light appearance is in use (Christmas shows only on dark). */
+const lightLook = (c: Ctx) => c.s.theme === "light" || (c.s.theme === "system" && !matchMedia("(prefers-color-scheme: dark)").matches);
 
 /** Settings' own rows, in screen order (areas.ts groups them). */
 const SETTINGS_ENTRIES: readonly Entry[] = [
@@ -115,10 +117,18 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
   { id: "autoRejoin", place: launching, label: "settings.autoRejoin", hint: "settings.autoRejoinHint", field: "autoRejoin", control: SWITCH, aliases: ["reconnect", "disconnect", "kick"] },
   { id: "autoRestart", place: launching, label: "settings.autoRestart", hint: "settings.autoRestartShort", more: "settings.autoRestartHint", field: "autoRestartOnCrash", control: SWITCH, aliases: ["crash", "hang", "relaunch"] },
   { id: "breaker", place: launching, label: "settings.breaker", more: "settings.breakerHint", field: ["breakerMax", "breakerWindowMin"], control: CUSTOM, aliases: ["breaker", "retries", "tries"] },
-  { id: "antiAfk", place: launching, label: "settings.antiAfk", hint: "settings.antiAfkShort", more: ["settings.antiAfkHint", "settings.antiAfkHowHint"], field: "antiAfk.enabled", control: SWITCH, aliases: ["afk", "idle", "kick"] },
+  // AFK starts and stops on its page (and Home); here: what it sends and how often.
   {
-    id: "antiAfkEvery", place: launching, parent: "antiAfk", when: (c) => c.s.antiAfk.enabled, label: "settings.antiAfkEvery", hint: "settings.antiAfkEveryHint", field: "antiAfk.intervalMin",
+    id: "antiAfk", place: launching, label: "settings.antiAfk", hint: "settings.antiAfkShort", more: ["settings.antiAfkHint", "settings.antiAfkHowHint"], field: "antiAfk.action",
+    control: { kind: "segmented", options: [{ value: "f13", label: "afk.f13" }, { value: "zoom", label: "afk.zoom" }] }, aliases: ["afk", "idle", "kick", "zoom", "f13"],
+  },
+  {
+    id: "antiAfkEvery", place: launching, parent: "antiAfk", label: "settings.antiAfkEvery", hint: "settings.antiAfkEveryHint", field: "antiAfk.intervalMin",
     control: { kind: "number", min: 1, max: 19, unit: "settings.unit.minutes", short: "settings.unit.min" }, aliases: ["afk", "interval"],
+  },
+  {
+    id: "keepAwake", place: launching, label: "settings.keepAwake", hint: "settings.keepAwakeHint", field: "keepAwake", control: SWITCH,
+    invalidates: ["keepAwake"], aliases: ["sleep", "awake", "power", "standby", "idle"],
   },
   {
     id: "panic", place: launching, label: "settings.panic", hint: "settings.panicShort", more: "settings.panicHint", field: "panicHotkey",
@@ -129,6 +139,16 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
   { id: "client", place: launching, label: "settings.client", more: "settings.clientInstallHint", control: ACTION, aliases: ["roblox", "install", "update", "version", "bloxstrap"] },
   { id: "autoUpdate", place: launching, label: "settings.autoUpdate", more: "settings.autoUpdateHint", field: "autoUpdate", control: SWITCH, aliases: ["roblox", "version"] },
 
+  // Harbor or its Christmas look (dark appearance only; never switched by date).
+  {
+    id: "style", place: appearance, label: "settings.style", field: "style", aliases: ["christmas", "xmas", "holiday", "festive", "seasonal", "theme", "harbor"],
+    hint: (c) => (c.s.style === "christmas" && lightLook(c) ? "settings.styleLightNote" : "settings.styleHint"),
+    control: { kind: "segmented", options: [{ value: "harbor", label: "settings.styleHarbor" }, { value: "christmas", label: "settings.styleChristmas" }] },
+  },
+  {
+    id: "decorations", place: appearance, parent: "style", when: (c) => c.s.style === "christmas", label: "settings.decorations", hint: "settings.decorationsHint",
+    field: "decorations", control: SWITCH, aliases: ["garland", "holly", "ornaments", "christmas", "decor"],
+  },
   {
     id: "theme", place: appearance, label: "settings.theme", hint: "settings.themeHint", field: "theme", aliases: ["dark", "light", "mode"],
     control: { kind: "segmented", options: [{ value: "dark", label: "settings.themeDark" }, { value: "light", label: "settings.themeLight" }, { value: "system", label: "settings.themeSystem" }] },
@@ -154,7 +174,7 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
   { id: "sounds", place: appearance, label: "settings.soundEffects", hint: "settings.soundHint", field: "local:sounds", control: CUSTOM, aliases: ["audio", "volume", "sfx"] },
   {
     id: "motion", place: appearance, label: "settings.motion", field: "local:motion", control: CUSTOM, aliases: ["animation", "animations", "movement", "reduced"],
-    hint: () => ({ on: "settings.motionHintOn", reduced: "settings.motionHintReduced", off: "settings.motionHintOff" } as const)[motionPreference()],
+    hint: () => ({ system: "settings.motionHintSystem", on: "settings.motionHintOn", reduced: "settings.motionHintReduced", off: "settings.motionHintOff" } as const)[motionPreference()],
   },
   { id: "closeToTray", place: appearance, label: "settings.closeToTray", hint: "settings.closeToTrayHint", field: "closeToTray", control: SWITCH, aliases: ["minimize", "hide"] },
   { id: "skipSplash", place: appearance, label: "settings.skipSplash", hint: "settings.skipSplashHint", field: "skipSplash", control: SWITCH, aliases: ["intro", "startup", "animation"] },
@@ -190,6 +210,7 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
     control: SWITCH, invalidates: ["values"], aliases: ["rolimons", "value", "rap", "limiteds", "trading", "privacy"],
   },
   { id: "version", place: about, label: "settings.openReleases", hint: "settings.aboutShort", more: "settings.aboutHint", control: ACTION, aliases: ["version", "about", "changelog", "privacy"] },
+  { id: "whatsNew", place: about, label: "whatsNew.settingsLabel", more: "whatsNew.settingsHint", control: ACTION, aliases: ["changelog", "release notes", "news", "version"] },
   { id: "support", place: about, label: "app.joinDiscord", control: ACTION, aliases: ["donate", "robux", "community", "help"] },
 ];
 

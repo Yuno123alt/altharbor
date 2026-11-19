@@ -5,13 +5,13 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./theme.css";
 import App from "./App";
-import { accentTokens, ACCENT_KEY, applyAccent, THEME_KEY } from "./app/theme";
-import { debugLog } from "./api";
+import { accentTokens, ACCENT_KEY, applyAccent, applyStyle, DECOR_KEY, STYLE_KEY, THEME_KEY } from "./app/theme";
+import { api, debugLog } from "./api";
 import { loadLastLang, t } from "./i18n";
 import { LayoutPreview, type PreviewData } from "./features/launch/LayoutPreview";
 import { assertMotionTokens, installReactive, installReducedMotion } from "./ui/motion";
 
-// Everything that goes wrong in the UI reaches roalt.log (the Debug tab).
+// Everything that goes wrong in the UI reaches altharbor.log (the Debug tab).
 let forwarding = false;
 function report(level: "error" | "warn", message: string) {
   // A failure while forwarding must not forward itself again.
@@ -23,6 +23,18 @@ function report(level: "error" | "warn", message: string) {
     forwarding = false;
   }
 }
+// Harbor is the default look (approved 2026-11-12); `altharbor.skin = "classic"` keeps the island look.
+document.documentElement.dataset.skin = "harbor";
+try {
+  // Dev preview only (dead code in production): `?skin=classic` / `?skin=harbor` for renders made outside the app.
+  const params = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+  const asked = params?.get("skin") ?? localStorage.getItem("altharbor.skin");
+  if (params?.has("view")) (window as { __ROALT_SKIP_SPLASH?: boolean }).__ROALT_SKIP_SPLASH = true;
+  if (asked === "classic") delete document.documentElement.dataset.skin;
+} catch {
+  // No storage (a locked-down profile): the default look.
+}
+
 const describe = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}${e.stack ? `\n${e.stack}` : ""}` : String(e));
 window.addEventListener("error", (e) => report("error", `uncaught ${describe(e.error ?? e.message)} (${e.filename}:${e.lineno}:${e.colno})`));
 window.addEventListener("unhandledrejection", (e) => report("error", `unhandled rejection ${describe(e.reason)}`));
@@ -61,6 +73,8 @@ try {
   const theme = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
   const root = document.documentElement;
   if (theme === "light") root.dataset.theme = theme;
+  // The Christmas look (never chosen by date): only what the user picked last time.
+  applyStyle(localStorage.getItem(STYLE_KEY), localStorage.getItem(DECOR_KEY) !== "off");
   const accent = localStorage.getItem(ACCENT_KEY);
   if (accent && /^#[0-9a-f]{6}$/i.test(accent)) {
     applyAccent(accent, theme);
@@ -111,3 +125,7 @@ createRoot(document.getElementById("root")!).render(
     </StrictMode>
   ),
 );
+
+// After the first paint: tells a supervised start after an update that the UI is up (no-op otherwise).
+if (!preview && !gallery) requestAnimationFrame(() => setTimeout(() => void api.updateUiMounted().catch(() => {}), 0));
+
