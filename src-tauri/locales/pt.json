@@ -377,7 +377,7 @@
   "{name}'s restart waits for resources: {why}": "O reinício de {name} aguarda recursos: {why}",
   "resources are under pressure: {why}": "os recursos estão sob pressão: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "Uma reentrada aguarda recursos: {why} Inicie de novo quando ela terminar ou toque em Parar tudo.",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "Inícios pausados antes de {name}: {why} Eles continuam sozinhos quando aliviar, ou toque em Cancelar.",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "Inícios pausados antes de {name}: {why} Eles continuam sozinhos quando aliviar, ou toque em Cancelar lote.",
   "Turn on Use AFK for an account that is in a game, then start.": "Ligue Usar AFK para uma conta que esteja em um jogo e depois inicie.",
   "Not in a game": "Fora de um jogo",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "Escolha um intervalo de 1 a 19 minutos: o Roblox desconecta após 20 minutos ocioso.",

@@ -49,6 +49,10 @@
     color: var(--fg-2);
     font-size: var(--fs-small);
   }
+  .hb-failed {
+    color: var(--attention);
+    font-size: var(--fs-small);
+  }
   .hb-faint {
     color: var(--fg-3);
     font-size: var(--fs-meta);

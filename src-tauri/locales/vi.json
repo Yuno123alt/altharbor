@@ -366,7 +366,7 @@
   "{name}'s restart waits for resources: {why}": "Việc khởi động lại của {name} đang chờ tài nguyên: {why}",
   "resources are under pressure: {why}": "tài nguyên đang thiếu: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "Một lần vào lại đang chờ tài nguyên: {why} Hãy khởi chạy lại khi nó xong, hoặc nhấn Dừng tất cả.",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "Đã tạm dừng khởi chạy trước {name}: {why} Sẽ tự tiếp tục khi đỡ hơn, hoặc nhấn Hủy.",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "Đã tạm dừng khởi chạy trước {name}: {why} Sẽ tự tiếp tục khi đỡ hơn, hoặc nhấn Hủy lô.",
   "Turn on Use AFK for an account that is in a game, then start.": "Bật Dùng AFK cho một tài khoản đang trong game, rồi bắt đầu.",
   "Not in a game": "Không trong game",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "Chọn khoảng từ 1 đến 19 phút: Roblox ngắt kết nối sau 20 phút treo máy.",

@@ -377,7 +377,7 @@
   "{name}'s restart waits for resources: {why}": "{name} için yeniden başlatma kaynak bekliyor: {why}",
   "resources are under pressure: {why}": "kaynaklar baskı altında: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "Bir yeniden katılma kaynak bekliyor: {why} O bitince yeniden başlatın veya Tümünü durdur'a basın.",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "{name} öncesinde başlatmalar duraklatıldı: {why} Durum hafifleyince kendiliğinden devam eder veya İptal'e basın.",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "{name} öncesinde başlatmalar duraklatıldı: {why} Durum hafifleyince kendiliğinden devam eder veya Toplu işlemi iptal et'e basın.",
   "Turn on Use AFK for an account that is in a game, then start.": "Oyunda olan bir hesap için AFK kullan'ı açın, sonra başlatın.",
   "Not in a game": "Oyunda değil",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "1 ile 19 dakika arasında bir aralık seçin: Roblox 20 dakika boşta kalınca bağlantıyı keser.",

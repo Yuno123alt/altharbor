@@ -2,7 +2,7 @@ import { useId, useState, type Dispatch, type SetStateAction } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { AccountSummary } from "../../api";
 import { requestNavigation } from "../../app/navigation";
-import { publicBlock, useBulk, useInstances, useMultiStatus, useNetwork, useRobloxClient, useSettings } from "../../data";
+import { publicBlock, useBulk, useInstances, useMultiStatus, useNetwork, usePresence, useRobloxClient, useSettings } from "../../data";
 import { t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -12,6 +12,8 @@ import { accountName } from "../accounts/shared";
 import { AccountPicker } from "../launch/AccountPicker";
 import { LaunchButton } from "../launch/LaunchButton";
 import { launchBlocked, launchOne, launchSame } from "../launch/launchQueue";
+import { LaunchSummary, planWorthShowing, recheckPlan, runningWhere } from "../launch/LaunchSummary";
+import { planKey, planLaunch } from "../launch/plan";
 import { useMoveConfirm } from "../launch/MoveDialog";
 import { MultiNotice } from "../launch/MultiNotice";
 import { isLive, isRunning } from "../launch/Running";
@@ -36,12 +38,18 @@ export function ServersView({ accounts, picked, setPicked, place, setPlace }: {
   const [asId, setAsId] = useState<number | null>(null);
   const { target, free, summary, restricted } = choice;
 
-  const has = new Set(picked);
   const live = new Set(instances.filter(isLive).map((i) => i.accountId));
   const valid = accounts.filter((a) => a.status === "valid");
-  // In list order, which is also the batch's. A playing account is only ever picked on its own
-  // (AccountPicker): joining moves its client, asked first.
-  const mine = valid.filter((a) => has.has(a.id));
+  // The launcher's rule, as in Play: the batch takes signed-in accounts with no live client; one on
+  // this exact server is already there, one elsewhere is left out (and can be moved on its own).
+  const plan = planLaunch(accounts, picked, instances, target);
+  const shownKey = planKey(plan);
+  const solo = plan.selected.length === 1 && plan.eligible.length === 0 && plan.skipped.length === 0 ? plan.selected[0] : null;
+  // In list order, which is also the batch's.
+  const mine = solo ? [solo] : plan.eligible;
+  const summarise = !!target && !solo && planWorthShowing(plan);
+  const presenceOfRunning = usePresence(plan.running.map((r) => r.account.id)).data;
+  const [changedAt, setChangedAt] = useState<string | null>(null);
   const move = useMoveConfirm();
   const n = mine.length;
   // Who asks Roblox (the signed-in sorts, private servers, the access check). A pick that started
@@ -76,7 +84,9 @@ export function ServersView({ accounts, picked, setPicked, place, setPlace }: {
   const join = () => {
     if (!target) return;
     const one = mine[0];
-    if (n > 1) void launchSame(mine, target);
+    setChangedAt(null);
+    if (summarise) void launchSame(mine, target, { recheck: () => recheckPlan(picked, target, shownKey, setChangedAt) });
+    else if (n > 1) void launchSame(mine, target);
     else if (one && move.liveOf(one)) move.ask(one, (from) => void launchOne(one, target, undefined, from));
     else if (one) void launchOne(one, target);
   };
@@ -119,8 +129,25 @@ export function ServersView({ accounts, picked, setPicked, place, setPlace }: {
                 </p>
               )}
             </div>
-            <LaunchButton label={!n ? t("play.pickFirst") : !target ? t("servers.pickServerFirst") : t("servers.joinWith", { count: n })} disabled={blocked} reason={reason} noted={noted} shortcut onLaunch={join} className="srv-send-go" />
+            <LaunchButton label={!n ? (plan.selected.length && target ? t("launch.plan.noneEligible") : t("play.pickFirst")) : !target ? t("servers.pickServerFirst") : t("servers.joinWith", { count: n })} disabled={blocked} reason={reason} noted={noted} shortcut onLaunch={join} className="srv-send-go" />
           </div>
+          {summarise && (
+            <div className="pt-3">
+              <LaunchSummary
+                compact
+                plan={plan}
+                exactServer={target?.kind === "server"}
+                whereIs={runningWhere(plan, presenceOfRunning, target)}
+                moveDisabled={!!batch && !batch.done}
+                onMove={(a) => target && move.ask(a, (from) => void launchOne(a, target, undefined, from))}
+              />
+            </div>
+          )}
+          {changedAt !== null && changedAt === shownKey && (
+            <p role="alert" className="alert pt-2.5 text-[13px]">
+              {t("launch.plan.changed")}
+            </p>
+          )}
           <div aria-live="polite">
             {warnings.map((w, i) => (
               <Collapse key={i} open={!!w}>

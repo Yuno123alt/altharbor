@@ -936,7 +936,7 @@ impl Run {
     /// A pause for resources: the account waits in the queue and the batch says why (once).
     fn paused(&self, i: usize, name: &str, why: &str) {
         self.set_stage(i, BulkStage::Queued);
-        let why = tr!("Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.", name = name, why = why);
+        let why = tr!("Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.", name = name, why = why);
         log::info!("bulk batch {}: {why}", self.batch_id);
         let mut before = self.before_pause.lock().unwrap_or_else(|e| e.into_inner());
         self.update(|p| pause_note(&mut p.note, &mut before, Some(why)));

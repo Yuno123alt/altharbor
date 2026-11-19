@@ -806,6 +806,15 @@ function privatePage(placeId: number, a: AccountSummary): PrivateServerPage {
 
 // ?gate=1 / ?gate=rejoin: the launch gate is closed (fake reading), worded as instances::pressure says it.
 const GATE_WHY = "Only 2900 MB of memory available (launches wait below 3072 MB).";
+// The backend's tr!: a key from src-tauri/locales in the mock's language (?lang=), placeholders filled.
+const RUST_CATALOGS = import.meta.glob<Record<string, unknown>>("../../src-tauri/locales/*.json", { eager: true, import: "default" });
+const rustTr = (key: string, args: Record<string, string | number>) => {
+  const text = RUST_CATALOGS[`../../src-tauri/locales/${settings.language}.json`]?.[key];
+  return (typeof text === "string" ? text : key).replace(/\{(\w+)\}/g, (m, k: string) => (k in args ? String(args[k]) : m));
+};
+let gateClosed = new URLSearchParams(location.search).get("gate") === "1";
+// Dev only: lets a check ease the pretend memory gate, as the real one eases when memory frees.
+(window as { __altharborMock?: object }).__altharborMock = { easeGate: () => void (gateClosed = false) };
 
 async function runBatch(b: BulkProgress, favouriteId: number | null, fpsCap: number | null) {
   const until = async (ok: () => boolean, ms: number) => {
@@ -836,14 +845,20 @@ async function runBatch(b: BulkProgress, favouriteId: number | null, fpsCap: num
       await until(() => batchCancel, b.delayMs - 1000 + Math.random() * 2000);
     }
     if (batchCancel) break;
-    // ?gate=1: the gate closes after the first account; the rest wait, queued, until Cancel (pressure::admit).
-    if (preview.get("gate") === "1" && prev) {
+    // ?gate=1: the gate closes after the first account; the rest wait, queued, until it eases
+    // (window.__altharborMock.easeGate(), as pressure::admit resumes by itself) or Cancel.
+    if (gateClosed && prev) {
       const who = find(item.accountId);
       item.stage = { kind: "queued" };
-      b.note ??= `Launches paused before ${who?.alias || who?.displayName}: ${GATE_WHY} They go on by themselves once it eases, or press Cancel.`;
+      const before = b.note;
+      const why = rustTr("Only {available} MB of memory available (launches wait below {floor} MB).", { available: 2900, floor: 3072 });
+      b.note = rustTr("Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.", { name: who?.alias || who?.displayName || "", why });
       bulkChanged();
-      await until(() => batchCancel, 3_600_000);
-      break;
+      await until(() => batchCancel || !gateClosed, 3_600_000);
+      if (batchCancel) break;
+      // As bulk.rs pause_note: the note from before the pause comes back.
+      b.note = before;
+      bulkChanged();
     }
     item.stage = { kind: "ticket" };
     bulkChanged();
@@ -1098,7 +1113,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       // As Bulk::rejoin_busy and pressure::refused_message under a closed gate.
       if (preview.get("gate") === "rejoin") return fail("invalid", `A rejoin is waiting for resources: ${GATE_WHY} Launch again once it has gone, or press Stop all.`);
       await sleep(1200);
-      if (preview.get("gate") === "1") return fail("invalid", `Not started: ${GATE_WHY} This launch won't retry by itself. Launch again once this eases.`);
+      if (gateClosed) return fail("invalid", `Not started: ${GATE_WHY} This launch won't retry by itself. Launch again once this eases.`);
       const a = find(args.accountId);
       if (!a) return fail("notFound", "Not found.");
       // As commands::launch_tracked: one live client per account.
@@ -1719,7 +1734,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       const sample = { atMs: Date.now(), system: { availableMb: 18_200, totalMb: 32_412, commitUsedMb: 17_900, commitLimitMb: 37_300, cpuPct: 23.4, pagesInPerS: 12 },
         manager: { main: g(1, 64, 0.3), webview: g(6, 310, 0.8) }, clients: { clients: 2, privateWorkingSetMb: 1300, workingSetMb: 1900, privateBytesMb: 2400, cpuPct: 14.2 }, loopLagMs: 3, gated: false };
       // ?gate=1: launches paused (Sessions' banner).
-      return { latest: sample, gate: preview.get("gate") ? GATE_WHY : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
+      return { latest: sample, gate: gateClosed || preview.get("gate") === "rejoin" ? GATE_WHY : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
         advice: { running: 2, perClientWorkingSetMb: 950, perClientPrivateBytesMb: 1200, perClientCpuPct: 7.1, moreByMemory: 10, moreByCommit: 15, moreByCpu: 9, suggestedTotal: 11, limitedBy: "CPU" },
         history: [sample] };
     }

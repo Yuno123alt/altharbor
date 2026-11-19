@@ -479,3 +479,78 @@
     }
   }
 }
+
+/* Play's and Servers' launch summary: who launches, who is already there, who is left out and why. */
+@layer views {
+  .launch-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface-2);
+    font-size: 13px;
+  }
+  .launch-plan.is-compact {
+    margin-bottom: 0;
+  }
+  .launch-plan-tally {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .launch-plan-list {
+    display: grid;
+    gap: 6px;
+  }
+  .launch-plan-list > div {
+    display: grid;
+    grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .launch-plan-list dt {
+    color: var(--fg-3);
+  }
+  .launch-plan-hint {
+    display: block;
+    margin-top: 2px;
+    color: var(--fg-3);
+    font-size: 12px;
+  }
+  .launch-plan-skips {
+    display: grid;
+    gap: 2px;
+  }
+  .launch-plan-skips li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+  }
+  .launch-plan-act {
+    padding: 2px 6px;
+    margin: -2px -6px;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .launch-plan-act:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .launch-plan-act:disabled {
+    color: var(--fg-disabled);
+    cursor: default;
+  }
+  .launch-plan-act:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+}

@@ -327,3 +327,33 @@
     }
   }
 }
+
+/* The status bar's client count and paused queue: both open Sessions. */
+@layer views {
+  .harbor-status-link {
+    padding: 2px 6px;
+    margin: -2px -6px;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .harbor-status-link[data-tone="warn"] {
+    color: var(--warn);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .harbor-status-link:hover {
+    background: var(--hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .harbor-status-link:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+}

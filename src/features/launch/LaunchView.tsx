@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type React
 import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { api, type AccountSummary, type Favourite, type JoinCandidate, type SameServer } from "../../api";
-import { publicBlock, useBulk, useFavourites, useInstances, useMultiStatus, useNetwork, useRobloxClient, useSetSettings, useSettings } from "../../data";
+import { publicBlock, usePresence, useBulk, useFavourites, useInstances, useMultiStatus, useNetwork, useRobloxClient, useSetSettings, useSettings } from "../../data";
+import type { LaunchTarget } from "../../api";
 import { fmtNum, t } from "../../i18n";
 import { announce, overlayOpen } from "../../ui/a11y";
 import { Disclosure } from "../../ui/Bits";
@@ -19,6 +20,8 @@ import { JoinDialog } from "./JoinDialog";
 import { LaunchButton } from "./LaunchButton";
 import { launchBlocked, launchOne, launchSame, launchStep, sessionFps, useLaunchActivity, useSessionFps } from "./launchQueue";
 import { LaunchProgress } from "./LaunchProgress";
+import { LaunchSummary, planWorthShowing, recheckPlan, runningWhere } from "./LaunchSummary";
+import { planKey, planLaunch } from "./plan";
 import { MultiNotice } from "./MultiNotice";
 import { useMoveConfirm } from "./MoveDialog";
 import { isRunning } from "./Running";
@@ -88,7 +91,7 @@ function Option({ id, label, hint, more, children, below }: { id: string; label:
 type Chip = { key: string; text: string; edit?: string };
 
 /** Play: who plays (left), where and the launch (right). Two columns when there is room, else stacked. */
-export function LaunchView({ accounts, picked, setPicked, sameServer, setSameServer, draft, setDraft, onAdd, onServers, onPickFavourite, onHome, onAccounts, onSettings }: {
+export function LaunchView({ accounts, picked, setPicked, sameServer, setSameServer, draft, setDraft, onAdd, onServers, onPickFavourite, onHome, onAccounts, onSettings, onSessions }: {
   accounts: AccountSummary[];
   picked: number[];
   setPicked: Dispatch<SetStateAction<number[]>>;
@@ -103,6 +106,7 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
   onHome: () => void;
   onAccounts: () => void;
   onSettings: () => void;
+  onSessions: () => void;
 }) {
   const favourites = useFavourites();
   const multi = useMultiStatus().data;
@@ -130,12 +134,37 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
   const wide = useWide(root);
 
   const instances = useInstances().data ?? [];
-  // In list order, which is also the bulk launch order. A playing account is only ever picked on its
-  // own (AccountPicker): launching it moves its client, asked first.
-  const has = new Set(picked);
-  const chosen = accounts.filter((a) => a.status === "valid" && has.has(a.id));
-  const account = chosen[0] ?? null;
   const move = useMoveConfirm();
+  // A parse that hasn't caught up yet is launchable.
+  const { parsed, place, look, usable: usableTarget, pending } = readDraft(draft);
+  // Where this goes, as far as it's known before launching ("already there" needs it; a username or
+  // share link still to be looked up is nowhere yet, so nobody is already there).
+  const dest: LaunchTarget | null =
+    parsed?.kind === "target" ? parsed.target : parsed?.kind === "jobIdOnly" && place !== null ? { kind: "server", placeId: place, jobId: parsed.jobId } : null;
+  // The launcher's own rule: a batch takes signed-in accounts with no live client; the rest are said.
+  const plan = planLaunch(accounts, picked, instances, dest);
+  const shownKey = planKey(plan);
+  // One playing account picked on its own moves its client, asked first (unchanged).
+  const solo = plan.selected.length === 1 && plan.eligible.length === 0 && plan.skipped.length === 0 ? plan.selected[0] : null;
+  // In list order, which is also the bulk launch order.
+  const chosen = solo ? [solo] : plan.eligible;
+  const account = chosen[0] ?? null;
+  const summarise = !solo && planWorthShowing(plan);
+  const presenceOfRunning = usePresence([...plan.running.map((r) => r.account.id), ...plan.eligible.map((a) => a.id)]).data;
+  const whereIs = runningWhere(plan, presenceOfRunning, dest);
+  // Will launch although Roblox shows them in a game: AltHarbor has no client of theirs to move.
+  const outside = plan.eligible.filter((a) => presenceOfRunning?.get(a.id)?.kind === "inGame");
+  // The plan on the picked tiles too, while there is a destination to be "there".
+  const notes = new Map<number, string>(
+    summarise && dest
+      ? [
+          ...plan.already.map((a) => [a.id, t("launch.plan.alreadyTile")] as const),
+          ...plan.running.map((r) => [r.account.id, whereIs(r.account.id, true)] as const),
+        ]
+      : [],
+  );
+  // Pressed after something changed (a sign-in, a client): nothing was sent; it says so until the list changes again.
+  const [changedAt, setChangedAt] = useState<string | null>(null);
   // Who asks Roblox (friends to join, the signed-in sorts, private servers): the first one picked, else any signed in.
   const asker = account ?? accounts.find((a) => a.status === "valid") ?? null;
   const bulk = chosen.length > 1;
@@ -162,8 +191,6 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
     return () => window.removeEventListener("keydown", onKey, true);
   }, [folded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A parse that hasn't caught up yet is launchable.
-  const { parsed, look, usable: usableTarget, pending } = readDraft(draft);
   const fav = draft.favId === null ? undefined : favourites.data?.find((f) => f.id === draft.favId);
   const pub = publicBlock(network, settings);
   // Turned on but held up by a Roblox already running: another client would still replace it.
@@ -194,10 +221,14 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
   };
 
   // The FPS cap is read now: a value committed by this click's blur counts.
+  /** Reads the accounts and clients again as Launch is pressed: what is sent is what the summary showed. */
+  const recheck = () => recheckPlan(picked, dest, shownKey, setChangedAt);
   const launch = () => {
     if (!account) return;
     const where = { draft, setDraft };
-    if (bulk) void launchSame(chosen, where, { sameServer, fpsCap: sessionFps() || null });
+    setChangedAt(null);
+    if (summarise) void launchSame(chosen, where, { sameServer, fpsCap: sessionFps() || null, recheck });
+    else if (bulk) void launchSame(chosen, where, { sameServer, fpsCap: sessionFps() || null });
     else if (move.liveOf(account)) move.ask(account, (from) => void launchOne(account, where, sessionFps(), from));
     else void launchOne(account, where, sessionFps());
   };
@@ -284,7 +315,7 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
               </button>
             </Collapse>
             <Collapse open={!folded} className="flex flex-col min-h-0">
-              <AccountPicker variant="tiles" accounts={accounts} picked={picked} onPicked={setPicked} label={t("play.who")} onAdd={onAdd} onAccounts={onAccounts} className="play-picker min-h-0" />
+              <AccountPicker variant="tiles" accounts={accounts} picked={picked} onPicked={setPicked} notes={notes} label={t("play.who")} onAdd={onAdd} onAccounts={onAccounts} className="play-picker min-h-0" />
             </Collapse>
           </section>
 
@@ -476,18 +507,33 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
                   )}
                 </div>
               </Morph>
+              {summarise && (usableTarget || pending) && (
+                <LaunchSummary
+                  plan={plan}
+                  exactServer={dest?.kind === "server"}
+                  whereIs={whereIs}
+                  outside={outside}
+                  moveDisabled={(!!batch && !batch.done) || inPlace}
+                  onMove={(a) => move.ask(a, (from) => void launchOne(a, { draft, setDraft }, sessionFps(), from))}
+                />
+              )}
+              {changedAt !== null && changedAt === shownKey && (
+                <p role="alert" className="alert enter text-[13px] pb-2">
+                  {t("launch.plan.changed")}
+                </p>
+              )}
               <Collapse open={!inPlace} className="-mx-2 px-2">
                 <LaunchButton
                   big
                   shortcut
-                  label={!account ? t("play.pickFirst") : !usableTarget && !pending ? t("play.chooseWhere") : bulk ? t("launch.launchMany", { count: chosen.length }) : t("launch.launchAs", { name: accountName(account) })}
+                  label={!account ? (plan.selected.length ? t("launch.plan.noneEligible") : t("play.pickFirst")) : !usableTarget && !pending ? t("play.chooseWhere") : bulk ? t("launch.launchMany", { count: chosen.length }) : t("launch.launchAs", { name: accountName(account) })}
                   disabled={!canLaunch}
                   reason={reason}
                   noted={noted}
                   onLaunch={launch}
                 />
               </Collapse>
-              <LaunchProgress onPick={setPicked} />
+              <LaunchProgress onPick={setPicked} onSessions={onSessions} />
             </div>
           </div>
         </div>

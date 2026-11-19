@@ -127,7 +127,7 @@ const gb = (mb: number) => (mb / 1024).toFixed(1);
 
 /** Live CPU, memory and clients, from the same 2 s resource reading as Lab. Never invented: while no
  * reading has come in it says so. */
-export function HarborStatus({ instances }: { instances: Instance[] }) {
+export function HarborStatus({ instances, onSessions }: { instances: Instance[]; onSessions: () => void }) {
   const status = useQuery({ queryKey: ["resources-status"], queryFn: api.resourcesStatus, refetchInterval: 2000 });
   const s = status.data?.latest?.system;
   const running = instances.filter(isLive).length;
@@ -151,11 +151,16 @@ export function HarborStatus({ instances }: { instances: Instance[] }) {
         <span>{status.isError ? t("harbor.status.unavailable") : t("harbor.status.reading")}</span>
       )}
       <span className="harbor-status-sep" aria-hidden="true" />
-      <span>{t("harbor.status.running", { count: running })}</span>
+      {/* The client count and a paused queue are the ways into Sessions, where both are in full. */}
+      <button type="button" className="harbor-status-link" onClick={onSessions}>
+        {t("harbor.status.running", { count: running })}
+      </button>
       {status.data?.gate && (
         <>
           <span className="harbor-status-sep" aria-hidden="true" />
-          <span data-tone="warn">{t("harbor.status.paused", { reason: status.data.gate })}</span>
+          <button type="button" className="harbor-status-link" data-tone="warn" onClick={onSessions}>
+            {t("harbor.status.paused", { reason: status.data.gate })}
+          </button>
         </>
       )}
       {offer && (

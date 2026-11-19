@@ -1,7 +1,7 @@
 import { lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, ViewTransition, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { LoadFailed, toast } from "../ui/Toast";
+import { LoadFailed } from "../ui/Toast";
 import type { Favourite, SameServer, Settings, VaultStatus } from "../api";
 import { qk, useAccounts, useGroups, useInstances } from "../data";
 import { t } from "../i18n";
@@ -11,7 +11,6 @@ import { DashboardView } from "../features/dashboard/DashboardView";
 import { useHomeTabs, useSectionOrder } from "../features/dashboard/homeLayout";
 import { LaunchFlight } from "../features/launch/LaunchButton";
 import { lastLaunchAccount } from "../features/launch/launchQueue";
-import { isLive } from "../features/launch/Running";
 import { draftFor, EMPTY_DRAFT, type Draft } from "../features/launch/target";
 import { AREAS, type SettingsArea } from "../features/settings/areas";
 import { jumpTo } from "../features/settings/jumpTo";
@@ -228,14 +227,13 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
     go("accounts");
     setGroup(null);
   };
-  /** Opens Launch with these accounts picked; ones that can't launch (signed out, already
-   * playing) are left out, and with none left nothing changes. */
+  /** Opens Play with these accounts picked as they are: its summary says who launches, who is already
+   * there and who is left out, and why (signed out, playing elsewhere). Ids no longer stored are
+   * dropped; with none left nothing changes. */
   const launchAs = (ids: number[]) => {
-    const live = new Set(instances.filter(isLive).map((i) => i.accountId));
-    const valid = ids.filter((id) => !live.has(id) && accounts.data?.some((a) => a.id === id && a.status === "valid"));
-    if (valid.length < ids.length) toast(t("app.leftOut", { count: ids.length - valid.length }));
-    if (!valid.length) return;
-    setPicked(valid);
+    const known = ids.filter((id) => accounts.data?.some((a) => a.id === id));
+    if (!known.length) return;
+    setPicked(known);
     go("launch");
   };
   const pickFavourite = (f: Favourite) => {
@@ -350,6 +348,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
               onHome={() => go("dashboard")}
               onAccounts={showAll}
               onSettings={() => jumpTo("client")}
+              onSessions={() => go("sessions")}
             />
           ) : view === "browse" ? (
             <BrowseView accounts={accounts.data} ask={browseAsk} />
@@ -399,7 +398,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
       <WhatsNew ready={phase === "gone"} onGetStarted={() => (accounts.data!.length ? showAll() : openAdd())} />
       <UpdateDialog />
     </div>
-    {harbor && <HarborStatus instances={instances} />}
+    {harbor && <HarborStatus instances={instances} onSessions={() => go("sessions")} />}
     </>
   );
 }

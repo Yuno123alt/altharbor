@@ -173,12 +173,19 @@ export const launchEach = (list: Job[]) => runLocal(list);
 
 /** A backend batch: several accounts into one target, in the order given (the Accounts list's).
  * The launch delay is read now, so one committed by this click's blur counts. */
-export async function launchSame(accounts: AccountSummary[], where: Where, opts: { sameServer?: SameServer; fpsCap?: number | null } = {}) {
+/** `recheck`: reads the accounts and clients again once the launch has its step, and gives the ids to
+ * send, or null when they changed since the screen showed them (then nothing is sent). */
+export async function launchSame(accounts: AccountSummary[], where: Where, opts: { sameServer?: SameServer; fpsCap?: number | null; recheck?: () => Promise<AccountSummary[] | null> } = {}) {
   if (state.step !== null || !accounts.length) return;
   const g = gen;
   const step = (s: string | null) => g === gen && set({ step: s });
   step(t("launch.step.batch"));
   try {
+    if (opts.recheck) {
+      const fresh = await opts.recheck();
+      if (g !== gen || !fresh?.length) return;
+      accounts = fresh;
+    }
     const target = "draft" in where ? await resolveTarget(where.draft, where.setDraft, (name) => step(t("launch.step.lookup", { name }))) : where;
     if (g !== gen) return;
     step(t("launch.step.batch"));

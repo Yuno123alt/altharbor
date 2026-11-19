@@ -38,8 +38,8 @@ function pips(r: LaunchRow, done: boolean) {
  * away when gone.
  * "island": the island's sheet. "full": Play, where a finished launch folds into one line (a shape,
  * the count and how it went), which opens the rows again. `onPick`: picks the accounts that never
- * started, in Play. */
-export function LaunchProgress({ onPick, variant = "full" }: { onPick: (ids: number[]) => void; variant?: "full" | "island" }) {
+ * started, in Play. `onSessions`: Play's way to the queue's details in Sessions. */
+export function LaunchProgress({ onPick, onSessions, variant = "full" }: { onPick: (ids: number[]) => void; onSessions?: () => void; variant?: "full" | "island" }) {
   const shown = useLaunchActivity();
   // The last one stays on screen while the block folds away.
   const last = useRef(shown);
@@ -122,13 +122,19 @@ export function LaunchProgress({ onPick, variant = "full" }: { onPick: (ids: num
               </>
             )}
           </Swap>
+          {!island && onSessions && (
+            <Button size="sm" variant="ghost" icon="window" className="flex-none" onClick={onSessions}>
+              {t("launch.batch.viewInSessions")}
+            </Button>
+          )}
           <Swap k={a.done ? "done" : stoppable ? "run" : "none"}>
             {a.done ? (
               <IconButton icon="x" size="sm" label={a.kind === "batch" ? t("launch.batch.dismiss") : t("common.dismiss")} onClick={a.dismiss} />
             ) : (
               stoppable && (
                 <Button size="sm" className="flex-none launch-cancel" busy={a.cancelling} aria-disabled={a.cancelling || undefined} onClick={() => !a.cancelling && a.cancel()}>
-                  {a.cancelling ? t("launch.batch.cancelling") : t("common.cancel")}
+                  {/* A batch's pause note names "Cancel batch", so its button reads the same here as in Sessions. */}
+                  {a.cancelling ? t("launch.batch.cancelling") : a.kind === "batch" ? t("harbor.sessions.cancelBatch") : t("common.cancel")}
                 </Button>
               )
             )}

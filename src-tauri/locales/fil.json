@@ -377,7 +377,7 @@
   "{name}'s restart waits for resources: {why}": "Naghihintay ng resources ang restart ni {name}: {why}",
   "resources are under pressure: {why}": "kulang ang resources: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "Naghihintay ng resources ang isang rejoin: {why} Mag-launch ulit kapag tapos na ito, o pindutin ang Ihinto lahat.",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "Naka-pause ang mga launch bago si {name}: {why} Kusang magpapatuloy kapag lumuwag, o pindutin ang Kanselahin.",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "Naka-pause ang mga launch bago si {name}: {why} Kusang magpapatuloy kapag lumuwag, o pindutin ang Kanselahin ang batch.",
   "Turn on Use AFK for an account that is in a game, then start.": "I-on ang Gamitin ang AFK para sa account na nasa laro, saka simulan.",
   "Not in a game": "Wala sa laro",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "Pumili ng pagitan mula 1 hanggang 19 minuto: dinidiskonekta ng Roblox pagkatapos ng 20 idle na minuto.",

@@ -366,7 +366,7 @@
   "{name}'s restart waits for resources: {why}": "{name} の再起動はリソースを待っています: {why}",
   "resources are under pressure: {why}": "リソースが逼迫しています: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "再参加がリソースを待っています: {why} 終わってからもう一度起動するか、全停止を押してください。",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "{name} の前で起動を一時停止: {why} 落ち着けば自動で再開します。取り消すには キャンセル を押してください。",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "{name} の前で起動を一時停止: {why} 落ち着けば自動で再開します。取り消すには「バッチを取り消す」を押してください。",
   "Turn on Use AFK for an account that is in a game, then start.": "ゲーム中のアカウントで「AFK を使う」をオンにしてから開始してください。",
   "Not in a game": "ゲーム中ではありません",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "間隔は1〜19分から選んでください: Roblox は放置20分で切断します。",

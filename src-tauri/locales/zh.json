@@ -366,7 +366,7 @@
   "{name}'s restart waits for resources: {why}": "{name} 的重启正在等待资源：{why}",
   "resources are under pressure: {why}": "资源紧张：{why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "一个重新加入正在等待资源：{why} 等它完成后再启动，或按“全部停止”。",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "{name} 之前的启动已暂停：{why} 情况缓解后会自动继续，或按“取消”。",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "{name} 之前的启动已暂停：{why} 情况缓解后会自动继续，或按“取消批次”。",
   "Turn on Use AFK for an account that is in a game, then start.": "请为一个正在游戏中的账号开启“使用 AFK”,然后开始。",
   "Not in a game": "不在游戏中",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "请选择 1 到 19 分钟的间隔:Roblox 闲置 20 分钟后会断开连接。",

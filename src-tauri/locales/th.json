@@ -366,7 +366,7 @@
   "{name}'s restart waits for resources: {why}": "การรีสตาร์ตของ {name} กำลังรอทรัพยากร: {why}",
   "resources are under pressure: {why}": "ทรัพยากรตึงตัว: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "การกลับเข้ารายการหนึ่งกำลังรอทรัพยากร: {why} เปิดอีกครั้งเมื่อเสร็จ หรือกดหยุดทั้งหมด",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "หยุดการเปิดชั่วคราวก่อน {name}: {why} จะเปิดต่อเองเมื่อดีขึ้น หรือกดยกเลิก",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "หยุดการเปิดชั่วคราวก่อน {name}: {why} จะเปิดต่อเองเมื่อดีขึ้น หรือกด ยกเลิกชุด",
   "Turn on Use AFK for an account that is in a game, then start.": "เปิด ใช้ AFK ให้บัญชีที่อยู่ในเกม แล้วเริ่ม",
   "Not in a game": "ไม่ได้อยู่ในเกม",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "เลือกช่วงเวลา 1 ถึง 19 นาที: Roblox ตัดการเชื่อมต่อเมื่อไม่ได้ใช้งาน 20 นาที",

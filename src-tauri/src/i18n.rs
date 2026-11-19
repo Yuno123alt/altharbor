@@ -208,4 +208,22 @@ mod tests {
         assert_eq!(LANGS[resolve("de")], "de");
         assert_eq!(LANGS[resolve("fil-PH")], "fil");
     }
+
+    /// The paused-batch note (bulk.rs) tells people to press the Sessions button by its own label.
+    #[test]
+    fn pause_note_names_the_cancel_batch_button() {
+        const NOTE: &str = "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.";
+        for (i, lang) in LANGS.iter().enumerate() {
+            let ui = std::fs::read_to_string(format!("{}/../src/i18n/locales/{lang}.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
+            let ui: serde_json::Value = serde_json::from_str(&ui).unwrap();
+            let label = ui["harbor.sessions.cancelBatch"].as_str().unwrap();
+            let note = match catalog(i).get(NOTE) {
+                Some(Entry::Text(t)) => t.as_str(),
+                _ => NOTE,
+            };
+            assert!(note.contains(label), "{lang}: {note:?} doesn't name {label:?}");
+            let filled = fill(note, &[("name", &"Deck 1"), ("why", &"Low memory.")]);
+            assert!(filled.contains("Deck 1") && filled.contains("Low memory."), "{lang}: {filled:?}");
+        }
+    }
 }

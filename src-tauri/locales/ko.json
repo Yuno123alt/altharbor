@@ -366,7 +366,7 @@
   "{name}'s restart waits for resources: {why}": "{name}의 재시작이 리소스를 기다리는 중이에요: {why}",
   "resources are under pressure: {why}": "리소스가 부족해요: {why}",
   "A rejoin is waiting for resources: {why} Launch again once it has gone, or press Stop all.": "재접속이 리소스를 기다리는 중이에요: {why} 끝난 뒤 다시 실행하거나 모두 중지를 누르세요.",
-  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel.": "{name} 앞에서 실행이 일시 중지됐어요: {why} 나아지면 저절로 이어지며, 취소를 눌러도 돼요.",
+  "Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.": "{name} 앞에서 실행이 일시 중지됐어요: {why} 나아지면 저절로 이어지며, '일괄 실행 취소'를 눌러도 돼요.",
   "Turn on Use AFK for an account that is in a game, then start.": "게임 중인 계정에서 'AFK 사용'을 켠 뒤 시작하세요.",
   "Not in a game": "게임 중이 아님",
   "Choose an interval from 1 to 19 minutes: Roblox disconnects after 20 idle minutes.": "간격은 1~19분 중에서 고르세요: Roblox는 20분 동안 입력이 없으면 연결을 끊어요.",

@@ -35,11 +35,14 @@ function Search({ value, onChange, find }: { value: string; onChange: (v: string
 }
 
 type Picks = { accounts: AccountSummary[]; picked: number[]; onPicked: (ids: number[]) => void; label: string };
+/** Play's launch plan on a picked tile, in place of its status ("Already there", "Skipped · Running in …"). */
+type Notes = { notes?: ReadonlyMap<number, string> };
 
 /** One of Play's tiles. Memoised on primitive props, so a pick or an instances poll re-renders only the
  * tiles that changed. */
-const Tile = memo(function Tile({ account: a, on, can, live, focusable, presence, i, flip, onToggle, onFocusId }: {
+const Tile = memo(function Tile({ account: a, on, can, live, note, focusable, presence, i, flip, onToggle, onFocusId }: {
   account: AccountSummary;
+  note?: string;
   on: boolean;
   can: boolean;
   live: boolean;
@@ -73,7 +76,16 @@ const Tile = memo(function Tile({ account: a, on, can, live, focusable, presence
           {a.main && <MainBadge />}
         </span>
         <span className="flex text-[13px] font-normal text-fg-2 min-w-0">
-          {live ? t("play.already") : <Status status={a.status} presence={presence} />}
+          {note ? (
+            <span className="truncate text-attention" data-plan-note>{note}</span>
+          ) : live ? (
+            t("play.already")
+          ) : a.status === "valid" && presence?.kind === "inGame" ? (
+            // Roblox's presence, with no AltHarbor client behind it: nothing to move, so it can launch.
+            <span className="truncate" data-presence-outside data-tip={t("launch.plan.outsideTip")}>{t("launch.plan.outsideTile")}</span>
+          ) : (
+            <Status status={a.status} presence={presence} />
+          )}
         </span>
       </span>
     </button>
@@ -85,7 +97,7 @@ const PAGE = 120;
 
 /** Play's grid. Shift picks a range (click or Space), Ctrl+A and Select all take what's shown (the MAIN
  * account left out while Settings protects it, and the note says so). One Tab stop; arrows move. */
-function Tiles({ accounts, picked, onPicked, label, onAdd, onAccounts, className = "" }: Picks & { onAdd: () => void; onAccounts: () => void; className?: string }) {
+function Tiles({ accounts, picked, onPicked, label, onAdd, onAccounts, notes, className = "" }: Picks & Notes & { onAdd: () => void; onAccounts: () => void; className?: string }) {
   const groups = useGroups().data ?? [];
   const protect = useSettings().data?.protectMain !== false;
   const live = useLive();
@@ -108,7 +120,8 @@ function Tiles({ accounts, picked, onPicked, label, onAdd, onAccounts, className
   const all = pool.filter((id) => id !== mainId);
   const allPicked = all.length > 0 && all.every((id) => has.has(id));
   const mainLeft = allPicked && mainId !== null && pool.includes(mainId) && !has.has(mainId);
-  const count = accounts.filter((a) => a.status === "valid" && has.has(a.id)).length;
+  // Every picked account, launchable or not: the same number Play's summary calls selected.
+  const count = accounts.filter((a) => has.has(a.id)).length;
 
   // A pick that is playing goes with this one, or it would come back by itself when its client ends.
   const add = (ids: number[]) => onPicked([...new Set([...picked.filter((id) => !live.has(id)), ...ids])]);
@@ -123,7 +136,8 @@ function Tiles({ accounts, picked, onPicked, label, onAdd, onAccounts, className
       anchor.current = null;
       return onPicked(has.has(a.id) ? picked.filter((id) => id !== a.id) : [a.id]);
     }
-    if (!can(a)) return;
+    // Picked elsewhere (Accounts) though it can't launch: it can still be unticked here.
+    if (!can(a)) return void (has.has(a.id) && onPicked(picked.filter((id) => id !== a.id)));
     const from = range && anchor.current !== null ? shown.findIndex((x) => x.id === anchor.current) : -1;
     const to = shown.indexOf(a);
     const ids = from < 0 ? [a.id] : shown.slice(Math.min(from, to), Math.max(from, to) + 1).filter(can).map((x) => x.id);
@@ -220,7 +234,7 @@ function Tiles({ accounts, picked, onPicked, label, onAdd, onAccounts, className
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[var(--h-md)]">
-        <span className="text-[13px] text-fg-2" aria-live="polite">{t("launch.pickedOfValid", { picked: count, count: validIds.length })}</span>
+        <span className="text-[13px] text-fg-2" aria-live="polite">{t("launch.pickedOfValid", { picked: count, count: accounts.length })}</span>
         {pool.length > 1 && (
           <Button variant="ghost" size="md" onClick={allPicked ? clear : selectAll}>
             {allPicked ? t("launch.clear") : t("launch.selectAll")}
@@ -248,9 +262,10 @@ function Tiles({ accounts, picked, onPicked, label, onAdd, onAccounts, className
             <Tile
               key={a.id}
               account={a}
-              on={a.status === "valid" && has.has(a.id)}
-              can={a.status === "valid"}
+              on={has.has(a.id)}
+              can={a.status === "valid" || has.has(a.id)}
               live={live.has(a.id)}
+              note={notes?.get(a.id)}
               focusable={a.id === focusable}
               presence={presence?.get(a.id)}
               i={i}
@@ -413,7 +428,7 @@ function List({ accounts, picked, onPicked, label }: Picks) {
 }
 
 export type AccountPickerProps =
-  | ({ variant: "tiles"; onAdd: () => void; onAccounts: () => void; className?: string } & Picks)
+  | ({ variant: "tiles"; onAdd: () => void; onAccounts: () => void; className?: string } & Picks & Notes)
   | ({ variant: "chips" } & Picks)
   | ({ variant: "list" } & Picks)
   | { variant: "menu"; accounts: AccountSummary[]; label: string; onPick: (id: number) => void; onAdd: () => void };

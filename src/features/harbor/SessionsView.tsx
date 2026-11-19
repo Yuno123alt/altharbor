@@ -233,6 +233,8 @@ function Preview({ id, name }: { id: string; name: string }) {
 function Queue({ gate }: { gate: string | null }) {
   const a = useLaunchActivity();
   const rows = a?.rows.filter(waiting) ?? [];
+  // Failures stay in sight here after Play, with Roblox's reason, until the launch is dismissed.
+  const failed = a?.rows.filter((r) => r.stage.kind === "failed") ?? [];
   const live = !!a && !a.done && rows.length > 0;
   return (
     <section aria-labelledby="hb-queue">
@@ -250,7 +252,7 @@ function Queue({ gate }: { gate: string | null }) {
         </div>
         {/* Why the batch waits (its note): the paused-for-resources reason among them. */}
         {a?.note && !a.done && <p className="hb-queue-note" role="status">{a.note}</p>}
-        {rows.length ? (
+        {rows.length || failed.length ? (
           <ol className="hb-queue-list">
             {rows.map((r) => (
               <li key={r.accountId}>
@@ -258,6 +260,15 @@ function Queue({ gate }: { gate: string | null }) {
                 <span className="min-w-0">
                   <b className="block truncate">{r.account ? accountName(r.account) : t("dashboard.account", { id: r.accountId })}</b>
                   <span className="hb-muted">{t(QUEUE_NOTE[r.stage.kind])}</span>
+                </span>
+              </li>
+            ))}
+            {failed.map((r) => (
+              <li key={r.accountId} data-stage="failed">
+                {r.account && <Avatar account={r.account} size={28} />}
+                <span className="min-w-0">
+                  <b className="block truncate">{r.account ? accountName(r.account) : t("dashboard.account", { id: r.accountId })}</b>
+                  <span className="hb-failed">{r.stage.kind === "failed" && t("launch.batch.failedNote", { message: r.stage.message })}</span>
                 </span>
               </li>
             ))}
