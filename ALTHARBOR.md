@@ -9,6 +9,23 @@ upstream's Discord, donations and releases are hidden (`src/features/donate/link
 - **MultiAlt** (GPL-3.0) was read for reference only. None of its code is copied here.
 - **RobloxAccountManagerPlus** contains only docs and screenshots, no source.
 
+## Screenshots
+
+Captured from the dev-only preview (`npm run dev` in a browser, `src/dev/mockIpc.ts`) at 1280×800.
+The screenshots use fictional demo data: every account, game and number is invented. The preview's
+"Preview · fake data" badge is hidden for these captures only.
+
+<img src="docs/images/sessions.webp" alt="Sessions: launches paused for low memory, with the reason, Open Performance and Cancel batch, beside four running clients" width="900">
+
+**Sessions:** running clients, the launch queue, and why launches are paused with what to do next.
+
+| | |
+|---|---|
+| <img src="docs/images/home.webp" alt="Overview: four running clients with live previews"><br>**Overview** | <img src="docs/images/home-light.webp" alt="Overview in the light theme"><br>**Overview, light theme** |
+| <img src="docs/images/accounts.webp" alt="Accounts: status, groups and a details panel"><br>**Accounts** | <img src="docs/images/play.webp" alt="Play: who plays, where to, and a batch with one failed account"><br>**Play** |
+| <img src="docs/images/monitor.webp" alt="Monitor: CPU, memory, commit, GPU and I/O per client"><br>**Monitor** | <img src="docs/images/servers.webp" alt="Servers: a game's public servers by players, ping and FPS"><br>**Servers** |
+| <img src="docs/images/performance.webp" alt="Performance: presets and fine-tuning"><br>**Performance** | <img src="docs/images/settings.webp" alt="Settings: launching and recovery"><br>**Settings** |
+
 ## Build status on this PC
 
 **Compiled and tested on GitHub Actions and on this PC; the CI exe runs here.** While Smart App

@@ -1,16 +1,16 @@
 // Dev-only fake backend so the UI can be previewed in a normal browser (`npm run dev`).
 // main.tsx loads it only when import.meta.env.DEV and there is no Tauri runtime.
 // Master password for the fake vault: "password". A pasted cookie containing "bad" is rejected.
-// Launching as "AFK 1" fails with an expired cookie; "Builder" launches through a bootstrapper.
+// Launching as "Watch 1" fails with an expired cookie; "Shipwright" launches through a bootstrapper.
 // A username containing "nobody" doesn't exist.
 // Launched clients start, join and play on timers; one fake Roblox client is already running,
 // so turning multi-instance on first asks to close it.
-// A bulk launch runs on timers too; "AFK 1" fails in it the same way and the batch goes on.
-// Servers: place 1 doesn't exist; Mega Obby (7719004215) sells no private servers; "Builder" may
+// A bulk launch runs on timers too; "Watch 1" fails in it the same way and the batch goes on.
+// Servers: place 1 doesn't exist; Gullwing Run (6388120915) sells no private servers; "Shipwright" may
 // not join private servers. Without an account the public list allows 3 requests a minute, as Roblox does.
-// "Alt 02"'s first client is kicked 20 s into its game; with auto-rejoin on it is closed and comes back once.
+// "Deck 2"'s first client is kicked 20 s into its game; with auto-rejoin on it is closed and comes back once.
 // Each kick is recorded as a disconnect, shown under the ended row in Running clients. "Kill all" ends everything.
-// Monitor: each running client's CPU, memory and IO drift over time; "Alt 01"'s memory keeps growing (a leak).
+// Monitor: each running client's CPU, memory and IO drift over time; "Deck 1"'s memory keeps growing (a leak).
 // The bandwidth limit "applies" after a pretend admin prompt; 1234 kbit/s fails as a declined prompt.
 // Moving the data folder to a path containing "bad" fails as a folder that already has a AltHarbor database.
 // Anti-AFK (when on) "presses a key" in each opted-in client in a game every 20 s, so the time moves.
@@ -41,23 +41,23 @@ const DAY = 86_400_000;
 const now = Date.now();
 
 const groups: Group[] = [
-  { id: 1, name: "main", color: "#C6F432", sortOrder: 0 },
-  { id: 2, name: "farm", color: "#7AB0FF", sortOrder: 1 },
-  { id: 3, name: "afk", color: "#5FE0C8", sortOrder: 2 },
-  { id: 4, name: "trade", color: "#FFA05C", sortOrder: 3 },
-  { id: 5, name: "dev", color: "#B49CFF", sortOrder: 4 },
+  { id: 1, name: "crew", color: "#C6F432", sortOrder: 0 },
+  { id: 2, name: "harvest", color: "#7AB0FF", sortOrder: 1 },
+  { id: 3, name: "watch", color: "#5FE0C8", sortOrder: 2 },
+  { id: 4, name: "market", color: "#FFA05C", sortOrder: 3 },
+  { id: 5, name: "workshop", color: "#B49CFF", sortOrder: 4 },
 ];
 
 const seed: [string, string, string, number, string | null, AccountStatus, number[], boolean][] = [
-  ["Main", "Nova", "nova_builds", 2840197733, "#C6F432", "valid", [1], true],
-  ["Alt 01", "Nova Alt", "nova_alt01", 4519920471, "#7AB0FF", "valid", [2], false],
-  ["Alt 02", "Nova Alt", "nova_alt02", 4519987310, "#7AB0FF", "valid", [2], false],
-  ["Trader", "Quiet Market", "quietmarket", 1977304452, "#FFA05C", "challenged", [4], true],
-  ["AFK 1", "unit one", "afk_unit_1", 5102947781, "#5FE0C8", "valid", [3], false],
-  ["AFK 2", "unit two", "afk_unit_2", 5102951106, "#5FE0C8", "invalid", [3], false],
-  ["Builder", "Nova Studio", "studio_nova", 3308812290, "#B49CFF", "valid", [5], false],
-  ["", "test acc", "nova_test_acc", 5560021849, null, "valid", [5], false],
-  ["Event", "Nova Events", "nova_event", 4870033617, "#FF8FC7", "unknown", [], false],
+  ["Harbor", "Tide", "tidewright_ko", 6120447391, "#C6F432", "valid", [1], true],
+  ["Deck 1", "Tide Deck", "tidewright_d1", 6120458810, "#7AB0FF", "valid", [2], false],
+  ["Deck 2", "Tide Deck", "tidewright_d2", 6120463302, "#7AB0FF", "valid", [2], false],
+  ["Purser", "Brine Purse", "brinepurse", 6087731294, "#FFA05C", "challenged", [4], true],
+  ["Watch 1", "watch one", "lantern_watch1", 6151190427, "#5FE0C8", "valid", [3], false],
+  ["Watch 2", "watch two", "lantern_watch2", 6151196658, "#5FE0C8", "invalid", [3], false],
+  ["Shipwright", "Keelsmith", "keelsmith_ko", 6099320476, "#B49CFF", "valid", [5], false],
+  ["", "spare hand", "spare_hand_ko", 6173342185, null, "valid", [5], false],
+  ["Regatta", "Regatta Crew", "regatta_ko", 6164408753, "#FF8FC7", "unknown", [], false],
 ];
 
 let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId, color, status, groupIds, favourite], i) => ({
@@ -94,7 +94,7 @@ let settings: Settings = {
   breakerMax: 3, breakerWindowMin: 10, closeGraceS: 5, launchArgs: "", closeToTray: false,
   memRestartMb: 0, memThrottle: { mb: 0, cpuCap: 10 }, trimEveryMin: 0, autoSpread: false, fairCap: false,
   adaptive: { enabled: false, background: { cpuCap: 25, eco: true, trimEveryMin: null, affinity: null } }, bandwidthKbps: 0,
-  // Two of the fictional accounts start with Use AFK on (Main, Alt 01), for the AFK page's preview.
+  // Two of the fictional accounts start with Use AFK on (Harbor, Deck 1), for the AFK page's preview.
   antiAfk: { intervalMin: 15, action: "zoom", userIds: [] },
   discord: { crash: true, hang: true, memRestart: true, disconnect: true, restart: true, breaker: true, batchDone: true, launch: false, statusEveryMin: 0, ping: "" },
   autoUpdate: false, selfUpdate: true, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
@@ -156,10 +156,11 @@ if (updateParam && !DEMO) {
 // Dev only, for the update offer (fake data): &find=<seconds> sets when the background check
 // "finds" the release (default 10), &periodic repeats that finding every 6 s (duplicate offers),
 // &nonotes gives it no release notes, &check=current|fail sets what Check now answers.
+// &quiet: no background find, so captures show no pretend update.
 const offerParams = new URLSearchParams(location.search);
 if (offerParams.has("nonotes")) for (const k of ["added", "improved", "fixed", "removed"] as const) UPDATE_NOTES[k] = [];
 const backgroundFind = () => {
-  if (DEMO || !settings.selfUpdate) return;
+  if (DEMO || !settings.selfUpdate || offerParams.has("quiet")) return;
   if (["downloading", "ready", "installing"].includes(updateState.state)) return;
   appUpdate = NEXT_VERSION;
   setUpdate({ state: "available", version: NEXT_VERSION, notes: UPDATE_NOTES, size: UPDATE_SIZE });
@@ -461,19 +462,20 @@ function addFake(username: string): AccountSummary {
 
 /** A blocky head on a transparent background, so the account colour shows behind it. */
 function headshot(seed: number) {
-  const skin = ["#F5CD9B", "#E0A878", "#C68642", "#8D5524", "#FFDBAC"][seed % 5];
-  const shirt = ["#2B2F36", "#3A6EA5", "#7A3E9D", "#2E7D5B", "#B23A48"][seed % 7 % 5];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="8" y="36" width="32" height="12" fill="${shirt}"/><rect x="13" y="9" width="22" height="24" fill="${skin}"/><rect x="18" y="18" width="3" height="4" fill="#111"/><rect x="27" y="18" width="3" height="4" fill="#111"/><rect x="20" y="27" width="8" height="2" fill="#111"/></svg>`;
+  const skin = ["#F2C7A5", "#D9A273", "#B97A4A", "#7E4E2D", "#FBE0C4"][seed % 5];
+  const cap = ["#1E3A8A", "#0F766E", "#9A3412", "#6D28D9", "#334155"][seed % 7 % 5];
+  const coat = ["#475569", "#2563EB", "#0E7490", "#A16207", "#BE123C"][seed % 11 % 5];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="9" y="35" width="30" height="13" rx="5" fill="${coat}"/><rect x="12" y="11" width="24" height="24" rx="7" fill="${skin}"/><rect x="10" y="8" width="28" height="7" rx="3" fill="${cap}"/><circle cx="19" cy="22" r="1.8" fill="#111"/><circle cx="29" cy="22" r="1.8" fill="#111"/><path d="M19 28q5 3 10 0" stroke="#111" stroke-width="1.6" fill="none"/></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 const NO_HEADSHOT = 8; // shows the initials fallback
 
 const SKY: Presence = {
-  kind: "inGame", lastLocation: "Sky Islands", placeId: 4410028153, rootPlaceId: 4410028153, universeId: 1559201384,
+  kind: "inGame", lastLocation: "Lantern Reef", placeId: 6201457734, rootPlaceId: 6201457734, universeId: 2207731459,
   gameId: "8f3a1c2e-77b0-4c1d-9e52-0b6c1d3fa911",
 };
 const OBBY: Presence = {
-  kind: "inGame", lastLocation: "Mega Obby", placeId: 7719004215, rootPlaceId: 7719004215, universeId: 2650339475,
+  kind: "inGame", lastLocation: "Gullwing Run", placeId: 6388120915, rootPlaceId: 6388120915, universeId: 2650339475,
   gameId: "1c0e9b44-3a2f-4f6e-a1d8-55e0c2b97a03",
 };
 const plain = (kind: Presence["kind"], lastLocation: string | null = null): Presence =>
@@ -483,9 +485,9 @@ const presenceOf = (a: AccountSummary) => PRESENCE[a.id] ?? plain("offline");
 
 const ABOUT: Record<number, string> = {
   1: [
-    "Builder and scripter. Sky Islands team since 2019.",
+    "Builder and scripter. Lantern Reef team since 2019.",
     "Commissions open for maps, UI and small systems; message me first.",
-    "No trades, no group invites, please. Alts: nova_alt01, nova_alt02, nova_event.",
+    "No trades, no group invites, please. Alts: tidewright_d1, tidewright_d2, regatta_ko.",
     "If you find a bug in one of my games, the group wall is the fastest way to reach me.",
   ].join("\n"),
   4: "Fair trades only. Check my rap before asking.",
@@ -588,17 +590,17 @@ function share(q: Map<string, string>): ParsedInput {
 }
 
 const FRIENDS: JoinCandidate[] = [
-  { userId: 1203994411, username: "skyrunner_k", displayName: "Kai", accountId: null, presence: SKY },
+  { userId: 1203994411, username: "reefrunner_m", displayName: "Mara", accountId: null, presence: SKY },
   // In a game, but Roblox hides which server: picking this one follows.
-  { userId: 998120347, username: "mossy_bricks", displayName: "Moss", accountId: null, presence: { ...OBBY, placeId: null, gameId: null } },
-  { userId: 3001772200, username: "lunatrades", displayName: "Luna", accountId: null, presence: plain("online", "Website") },
+  { userId: 998120347, username: "barnacle_bo", displayName: "Bo", accountId: null, presence: { ...OBBY, placeId: null, gameId: null } },
+  { userId: 3001772200, username: "saltwhistle", displayName: "Sal", accountId: null, presence: plain("online", "Website") },
 ];
 
 const favSeed: [string, LaunchTarget, number[]][] = [
-  ["Sky Islands", { kind: "place", placeId: 4410028153, launchData: null }, [1, 2, 3]],
-  ["Sky Islands · VIP", { kind: "shareLink", code: "7c1f0e9a2b4d4e61", linkType: "Server" }, [1]],
-  ["Mega Obby", { kind: "place", placeId: 7719004215, launchData: null }, [5]],
-  ["Follow @nova_builds", { kind: "followUser", userId: 2840197733 }, [2]],
+  ["Lantern Reef", { kind: "place", placeId: 6201457734, launchData: null }, [1, 2, 3]],
+  ["Lantern Reef · VIP", { kind: "shareLink", code: "7c1f0e9a2b4d4e61", linkType: "Server" }, [1]],
+  ["Gullwing Run", { kind: "place", placeId: 6388120915, launchData: null }, [5]],
+  ["Follow @tidewright_ko", { kind: "followUser", userId: 6120447391 }, [2]],
 ];
 let favourites: Favourite[] = favSeed.map(([name, t, accountIds], i) => ({
   id: i + 1, name, target: t, accountIds, inTray: i === 0, sortOrder: i, lastUsedAt: null,
@@ -664,8 +666,8 @@ const ISLAND = `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#7AB0FF"/><rect x="10" y="34" width="44" height="10" fill="#2E7D5B"/><rect x="18" y="44" width="28" height="8" fill="#8D5524"/><rect x="40" y="12" width="10" height="10" fill="#FFDBAC"/></svg>`,
 )}`;
 const GAMES: Record<number, [name: string, creator: string, universeId: number]> = {
-  4410028153: ["Sky Islands", "Sky Islands Team", 1559201384],
-  7719004215: ["Mega Obby", "ObbyWorks", 2650339475],
+  6201457734: ["Lantern Reef", "Lantern Reef Team", 2207731459],
+  6388120915: ["Gullwing Run", "ObbyWorks", 2650339475],
 };
 function fakeGame(placeId: number): GameInfo {
   const [name, creator, universeId] = GAMES[placeId] ?? [`Test Place ${placeId}`, "AltHarbor Dev", 1_000_000 + (placeId % 9_000_000)];
@@ -675,23 +677,23 @@ function fakeGame(placeId: number): GameInfo {
     iconUrl: placeId === SKY.placeId ? ISLAND : null, privateServers: placeId !== OBBY.placeId,
   };
 }
-/** A game's details: six passes (one off sale), twelve badges (the last never won); Mega Obby's
+/** A game's details: six passes (one off sale), twelve badges (the last never won); Gullwing Run's
  * badge list is "cut short". */
 function fakeStats(universeId: number): GameStats {
   const n = universeId % 97;
   const passNames = ["VIP", "Double Coins", "Radio", "Pet Slot", "Speed Coil", "Old Bundle"];
   const prices = [480, 299, 99, 150, 75, null];
-  const badgeNames = ["Welcome", "First Island", "Sky High", "Collector", "Speedrunner", "Night Owl", "Builder", "Trader", "Champion", "Legend", "Mythic", "Impossible"];
+  const badgeNames = ["Welcome", "First Island", "Sky High", "Collector", "Speedrunner", "Night Owl", "Shipwright", "Purser", "Champion", "Legend", "Mythic", "Impossible"];
   return {
     universeId, playing: 12_000 + n * 140, visits: 4_535_560_984 - n * 1_000_003, favourites: 2_985_238 - n * 1_001, maxPlayers: 12,
     created: "2019-07-14T19:26:21.347Z", updated: new Date(Date.now() - 2 * 86_400_000).toISOString(), genre: "RPG", subgenre: n % 2 ? "Action RPG" : null,
     upVotes: 96_236 - n * 10, downVotes: 15_161 + n * 7,
     passes: passNames.map((name, i) => ({ id: universeId * 10 + i, name, price: prices[i], iconUrl: i === 0 ? ISLAND : null })),
     badges: badgeNames.map((name, i) => ({ id: universeId * 100 + i, name, awarded: Math.round(5_000_000 / (i + 1) ** 2), awardedYesterday: Math.round(9_000 / (i + 1)), winRate: i === 11 ? 0 : 0.8 / (i + 1) ** 2.4, iconUrl: i === 0 ? ISLAND : null })),
-    morePasses: false, moreBadges: universeId === GAMES[7719004215][2],
+    morePasses: false, moreBadges: universeId === GAMES[6388120915][2],
     ageRating: { label: n % 2 ? "Mild" : "Minimal", minimumAge: n % 2 ? 9 : null, descriptors: n % 2 ? ["Violence (Repeated/Mild)", "Fear (Occasional/Mild)"] : [] },
     avatarType: n % 3 ? "MorphToR15" : "PlayerChoice", copying: false, places: 1 + (n % 15),
-    servers: Math.ceil((12_000 + n * 140) / 12), groupMembers: n % 2 ? 19_677_072 - n * 1_000 : null, archived: universeId === GAMES[7719004215][2],
+    servers: Math.ceil((12_000 + n * 140) / 12), groupMembers: n % 2 ? 19_677_072 - n * 1_000 : null, archived: universeId === GAMES[6388120915][2],
   };
 }
 
@@ -702,7 +704,7 @@ function fakePlayer(userId: number): PlayerStats {
     userId, name: userId === 156 ? "builderman" : `Player${userId}`, displayName: userId === 156 ? "builderman" : `Player ${userId}`,
     verified: userId === 156, banned: false, created: "2006-03-08T17:17:52.900Z", headshotUrl: ISLAND,
     friends: 120 + n, followers: 69_896_436 - n, following: 3 + n,
-    presence: { kind: n % 3 === 0 ? 2 : n % 3, place: n % 3 === 0 ? "Sky Islands" : null },
+    presence: { kind: n % 3 === 0 ? 2 : n % 3, place: n % 3 === 0 ? "Lantern Reef" : null },
     groups: [
       { id: 8, name: "Builders Club", role: "Owner", members: 1_377_559 },
       { id: 3829, name: "Staff", role: "ROBLOX Staff", members: 302_968 },
@@ -711,7 +713,7 @@ function fakePlayer(userId: number): PlayerStats {
       { id: 1, name: "Administrator", imageUrl: null },
       { id: 12, name: "Veteran", imageUrl: null },
     ],
-    games: n % 2 ? [] : [{ universeId: 1559201384, placeId: 4410028153, name: "Sky Islands", visits: 24_854 }],
+    games: n % 2 ? [] : [{ universeId: 2207731459, placeId: 6201457734, name: "Lantern Reef", visits: 24_854 }],
     moreGames: false,
   };
 }
@@ -734,7 +736,7 @@ const ROLI: Record<number, RolimonsItem> = {
 const holdings = new Map<number, { fetchedAt: number; items: { assetId: number; name: string; copies: number; rap: number }[] }>();
 function holdingsOf(a: AccountSummary) {
   // Main holds a lot (some twice), Trader nothing, the others a few.
-  const picked = a.id === 1 ? LIMITEDS : a.alias === "Trader" ? [] : LIMITEDS.filter((_, i) => (i + a.id) % 4 === 0);
+  const picked = a.id === 1 ? LIMITEDS : a.alias === "Purser" ? [] : LIMITEDS.filter((_, i) => (i + a.id) % 4 === 0);
   return picked.map(([assetId, name, rap], i) => ({ assetId, name, rap, copies: a.id === 1 && i < 2 ? 2 : 1 }));
 }
 function valueOf(h: { fetchedAt: number; items: { assetId: number; name: string; copies: number; rap: number }[] }): AccountValue {
@@ -795,13 +797,13 @@ function privatePage(placeId: number, a: AccountSummary): PrivateServerPage {
     };
   };
   const servers = placeId === OBBY.placeId ? [] : [
-    s(70011, "Nova's VIP", "nova_builds", 3, 12, true),
-    s(70012, "Trade hub", "lunatrades", 0, 12, true),
-    s(70013, "Kai's friends only", "skyrunner_k", 11, 12, false),
+    s(70011, "Tide's cove", "tidewright_ko", 3, 12, true),
+    s(70012, "Trade hub", "saltwhistle", 0, 12, true),
+    s(70013, "Kai's friends only", "reefrunner_m", 11, 12, false),
     s(70014, "", null, 2, 8, false),
     ...bought.map((b) => s(b.vipServerId, "", b.ownerName, 0, 12, true)),
   ];
-  return { servers, nextCursor: null, joinRestricted: a.username === "studio_nova" };
+  return { servers, nextCursor: null, joinRestricted: a.username === "keelsmith_ko" };
 }
 
 // ?gate=1 / ?gate=rejoin: the launch gate is closed (fake reading), worded as instances::pressure says it.
@@ -864,7 +866,7 @@ async function runBatch(b: BulkProgress, favouriteId: number | null, fpsCap: num
     bulkChanged();
     await sleep(800);
     const a = find(item.accountId);
-    if (!a || a.username === "afk_unit_1") {
+    if (!a || a.username === "lantern_watch1") {
       if (a) {
         a.status = "invalid";
         changed();
@@ -876,7 +878,7 @@ async function runBatch(b: BulkProgress, favouriteId: number | null, fpsCap: num
     retakeLock();
     const job = spread?.shift();
     const own: LaunchTarget = job && target.kind === "place" ? { kind: "server", placeId: target.placeId, jobId: job } : target;
-    const i = track(a.id, 14000 + Math.floor(Math.random() * 9000), own, placeOfTarget(own), a.username === "studio_nova", 0, fpsCap);
+    const i = track(a.id, 14000 + Math.floor(Math.random() * 9000), own, placeOfTarget(own), a.username === "keelsmith_ko", 0, fpsCap);
     item.instanceId = i.id;
     item.stage = { kind: "starting" };
     bulkChanged();
@@ -1119,7 +1121,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       // As commands::launch_tracked: one live client per account.
       if (instances.some((i) => i.accountId === a.id && ["starting", "joining", "inGame"].includes(i.state)))
         return fail("invalid", `${a.alias || a.displayName} is already running. Close its client first.`);
-      if (a.username === "afk_unit_1") {
+      if (a.username === "lantern_watch1") {
         a.status = "invalid";
         changed();
         return fail("cookieInvalid", "This cookie is not valid or has expired. Sign in again.");
@@ -1128,10 +1130,10 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (f) f.lastUsedAt = Date.now();
       retakeLock();
       const pid = 14000 + Math.floor(Math.random() * 9000);
-      track(a.id, pid, args.target, placeOfTarget(args.target), a.username === "studio_nova", 0, args.fpsCap || null);
+      track(a.id, pid, args.target, placeOfTarget(args.target), a.username === "keelsmith_ko", 0, args.fpsCap || null);
       return {
         accountId: a.id, pid, browserTrackerId: Math.floor(Math.random() * 1e12),
-        placeId: placeOfTarget(args.target), startedAt: Date.now(), viaBootstrapper: a.username === "studio_nova",
+        placeId: placeOfTarget(args.target), startedAt: Date.now(), viaBootstrapper: a.username === "keelsmith_ko",
         warning: args.target.kind === "shareLink" && args.target.code.startsWith("0") ? "This share link has expired, so Roblox may refuse the join." : null,
         fpsCap: args.fpsCap || null,
       };
@@ -1217,9 +1219,9 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     case "games_popular": {
       await sleep(500);
       const games = (names: string[], seed: number) =>
-        names.map((name, i) => ({ universeId: seed + i, rootPlaceId: 4410028153 + seed + i, name, playing: 120_000 - i * 9_000 - seed, upVotes: 9_000 - i * 400, downVotes: 600 + i * 90, iconUrl: null }));
+        names.map((name, i) => ({ universeId: seed + i, rootPlaceId: 6201457734 + seed + i, name, playing: 120_000 - i * 9_000 - seed, upVotes: 9_000 - i * 400, downVotes: 600 + i * 90, iconUrl: null }));
       return [
-        { id: "top-trending", name: "Top Trending", games: games(["Sky Islands", "Mega Obby", "Pet Valley", "Tower Run", "Fruit Seas", "Mine Rush"], 0) },
+        { id: "top-trending", name: "Top Trending", games: games(["Lantern Reef", "Gullwing Run", "Pet Valley", "Tower Run", "Fruit Seas", "Mine Rush"], 0) },
         { id: "up-and-coming", name: "Up-and-Coming", games: games(["Tiny Kingdoms", "Neon Drift", "Garden Grow"], 100) },
         { id: "top-playing-now", name: "Top Playing Now", games: games(["Steal An Egg", "Brick Battle", "Doors Below", "Speed Simulator"], 200) },
       ];
@@ -1227,18 +1229,18 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     case "playtime_list":
       await sleep(300);
       return [
-        { accountId: accounts[0].id, placeId: 4410028153, ms: 3 * 3_600_000 + 12 * 60_000, lastPlayed: Date.now() - 20 * 60_000 },
-        { accountId: accounts[1].id, placeId: 4410028153, ms: 95 * 60_000, lastPlayed: Date.now() - 3 * 3_600_000 },
-        { accountId: accounts[2].id, placeId: 7719004215, ms: 42 * 60_000, lastPlayed: Date.now() - 26 * 3_600_000 },
+        { accountId: accounts[0].id, placeId: 6201457734, ms: 3 * 3_600_000 + 12 * 60_000, lastPlayed: Date.now() - 20 * 60_000 },
+        { accountId: accounts[1].id, placeId: 6201457734, ms: 95 * 60_000, lastPlayed: Date.now() - 3 * 3_600_000 },
+        { accountId: accounts[2].id, placeId: 6388120915, ms: 42 * 60_000, lastPlayed: Date.now() - 26 * 3_600_000 },
       ];
     case "target_place": {
       await sleep(300);
       const t: LaunchTarget = args.target;
       if ("placeId" in t) return t.placeId;
-      if (t.kind === "universe") return 4410028153;
+      if (t.kind === "universe") return 6201457734;
       if (t.kind === "followUser") return fail("invalid", "That link doesn't lead to a game.");
       if (!args.accountId) return fail("invalid", "Pick an account first: share links open as an account.");
-      return 4410028153;
+      return 6201457734;
     }
     case "private_servers_list": {
       await sleep(500);
@@ -1826,7 +1828,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
 //   ?norecovery=1  no recovery code set
 //   ?theme=light|dark|system  ?lang=ar  ?accent=c6f432  ?layout=side
 //   ?accounts=200  that many more accounts (long-list checks)
-//   ?scenario=busy  three clients start, then a batch of three ("AFK 1" fails in it)
+//   ?scenario=busy  three clients start, then a batch of three ("Watch 1" fails in it)
 //   ?bandwidth=lapsed  a limit Windows has dropped (it restarted)   ?bandwidth=error  its status can't be read
 //   ?instances=slow  Home's client list comes late   ?instances=fail  it can't be read
 //   (?splash=1 replays the splash: Splash.tsx; ?rm=1 reduces motion: ui/motion/reduced.ts)
@@ -1851,7 +1853,7 @@ for (let n = 0; n < extra; n++) {
   accounts.push({ ...accounts[1], id, userId: 7_000_000_000 + n, username: `bulk_alt_${n + 1}`, displayName: `Bulk ${n + 1}`, alias: "", sortOrder: id, main: false, favourite: false, fpsCap: null, groupIds: n % 3 ? [3] : [] });
 }
 // ?gate=rejoin: a rejoin waits for resources (its toast, as instances::rejoin sends it).
-if (preview.get("gate") === "rejoin") setTimeout(() => void emit("app://notice", { error: false, message: `Alt 02's rejoin waits for resources: ${GATE_WHY}` }), 2500);
+if (preview.get("gate") === "rejoin") setTimeout(() => void emit("app://notice", { error: false, message: `Deck 2's rejoin waits for resources: ${GATE_WHY}` }), 2500);
 
 if (preview.get("awake") && preview.get("awake") !== "off") settings.keepAwake = true;
 // Use AFK on for the first two fictional accounts; ?afk=running / ?afk=issues (see the AFK block above).

@@ -7,6 +7,8 @@
 A fast, local-only account manager and multi-client launcher for Windows.<br>
 Your cookies stay encrypted on your PC. Nothing is sent anywhere except Roblox.
 
+<sub><b>AltHarbor</b> is a fork of RoALT by inspectsoftware (MIT); see <a href="ALTHARBOR.md">ALTHARBOR.md</a>. The banner, badges, links and most text in this README are upstream RoALT's, kept for reference. The screenshots show AltHarbor with invented preview data.</sub>
+
 [![Latest release](https://img.shields.io/github/v/release/inspectsoftware/RoALT?style=for-the-badge&color=b4f000&labelColor=1a1a1a&label=release)](https://github.com/inspectsoftware/RoALT/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/inspectsoftware/RoALT/total?style=for-the-badge&color=2b2b2b&labelColor=1a1a1a)](https://github.com/inspectsoftware/RoALT/releases)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&labelColor=1a1a1a)](#-install)
@@ -29,7 +31,9 @@ Your cookies stay encrypted on your PC. Nothing is sent anywhere except Roblox.
 
 <br>
 
-<img src="docs/images/home.webp" alt="RoALT's Home page: the island in the title bar, a batch launching, and four running clients with live previews" width="900">
+<img src="docs/images/sessions.webp" alt="AltHarbor's Sessions page: launches paused for low memory, with the reason, Open Performance and Cancel batch, beside four running clients" width="900">
+
+<sub>Screenshots use fictional demo data: every account, game and number is invented.</sub>
 
 </div>
 
@@ -76,7 +80,7 @@ It runs entirely on your PC. There is no RoALT account and no tracking: the only
 </tr>
 <tr>
 <td><img src="docs/images/settings.webp" alt="Settings: launching and recovery options, with a search for any setting"><br><sub><b>Settings:</b> launching, recovery, and a search for any setting</sub></td>
-<td><img src="docs/images/home-light.webp" alt="Home in the light theme"><br><sub><b>Light theme:</b> or dark, or follow Windows, with any accent</sub></td>
+<td><img src="docs/images/home-light.webp" alt="Overview in the light theme: four running clients"><br><sub><b>Light theme:</b> or dark, or follow Windows, with any accent</sub></td>
 </tr>
 </table>
 
