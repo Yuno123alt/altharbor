@@ -1853,5 +1853,7 @@
   "update.token.save": "Save token",
   "update.token.forget": "Forget token",
   "update.token.saved": "Token saved. It's stored encrypted on this PC, apart from your accounts.",
-  "update.token.forgotten": "Token removed from this PC."
+  "update.token.forgotten": "Token removed from this PC.",
+  "accounts.add.stillAdding": "Still adding the previous one. What you pasted stays here: submit it once that's done.",
+  "accounts.add.keptNext": "{name} was added. What you pasted since is still here."
 }

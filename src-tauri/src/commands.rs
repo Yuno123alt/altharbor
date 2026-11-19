@@ -3273,8 +3273,8 @@ pub async fn backup_export(
         if account_ids.as_ref().is_some_and(|ids| !ids.contains(&a.id)) {
             continue;
         }
-        let cookie = stored_cookie(&s, a.id)?;
-        let stored_pw = stored_password(&s, a.id)?;
+        let cookie = stored_cookie(&s, a.id).map_err(|e| unreadable_for_export(e, &a.username))?;
+        let stored_pw = stored_password(&s, a.id).map_err(|e| unreadable_for_export(e, &a.username))?;
         accounts.push(BackupAccount {
             password: stored_pw.map(|p| p.expose().to_owned().into()),
             user_id: a.user_id,
@@ -3313,6 +3313,18 @@ pub async fn backup_export(
     };
     backup::write(Path::new(&path), &password, &payload)?;
     Ok(count)
+}
+
+/// One account whose stored cookie or password won't decrypt stops the whole export before any file
+/// is written; say so and name it, instead of a bare "Encryption failed.".
+fn unreadable_for_export(e: AppError, username: &str) -> AppError {
+    match e {
+        AppError::Crypto => AppError::Invalid(tr!(
+            "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.",
+            name = username
+        )),
+        e => e,
+    }
 }
 
 /// What a backup entry must be before any of the file is applied: within what storage accepts,
@@ -3765,6 +3777,15 @@ pub fn network_status(s: State<'_, App>) -> NetworkStatus {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_unreadable_account_stops_the_export_and_is_named() {
+        use crate::error::AppError;
+        let e = super::unreadable_for_export(AppError::Crypto, "fixture_alt");
+        assert!(matches!(&e, AppError::Invalid(m) if m.starts_with("Nothing was exported") && m.contains("@fixture_alt")));
+        // A locked vault is not an unreadable account.
+        assert!(matches!(super::unreadable_for_export(AppError::Locked, "fixture_alt"), AppError::Locked));
+    }
+
     /// A synthetic backup: one fake account in `group`, and one favourite named `favourite`.
     fn backup(group: &str, favourite: &str) -> crate::vault::backup::BackupPayload {
         serde_json::from_value(serde_json::json!({

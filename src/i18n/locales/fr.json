@@ -1853,5 +1853,7 @@
   "update.token.saved": "Jeton enregistré. Il est stocké chiffré sur ce PC, à part de vos comptes.",
   "update.token.forgotten": "Jeton supprimé de ce PC.",
   "update.waiting.text_one": "{count} client Roblox est encore ouvert. AltHarbor ne le fermera pas.",
-  "update.waiting.text_other": "{count} clients Roblox sont encore ouverts. AltHarbor ne les fermera pas."
+  "update.waiting.text_other": "{count} clients Roblox sont encore ouverts. AltHarbor ne les fermera pas.",
+  "accounts.add.stillAdding": "L'ajout précédent est encore en cours. Ce que vous avez collé reste ici : envoyez-le une fois terminé.",
+  "accounts.add.keptNext": "{name} a été ajouté. Ce que vous avez collé depuis est toujours là."
 }

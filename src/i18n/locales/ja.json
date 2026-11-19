@@ -1785,5 +1785,7 @@
   "update.token.forget": "トークンを削除",
   "update.token.saved": "トークンを保存しました。アカウントとは別に、この PC に暗号化して保存されます。",
   "update.token.forgotten": "この PC からトークンを削除しました。",
-  "update.waiting.text_other": "{count} 個の Roblox クライアントがまだ実行中です。AltHarbor は閉じません。"
+  "update.waiting.text_other": "{count} 個の Roblox クライアントがまだ実行中です。AltHarbor は閉じません。",
+  "accounts.add.stillAdding": "前のアカウントを追加中です。貼り付けた内容はここに残ります。完了してから送信してください。",
+  "accounts.add.keptNext": "{name} を追加しました。その後に貼り付けた内容はここに残っています。"
 }

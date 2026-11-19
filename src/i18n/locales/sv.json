@@ -1853,5 +1853,7 @@
   "update.token.saved": "Token sparad. Den lagras krypterad på den här datorn, skild från dina konton.",
   "update.token.forgotten": "Token borttagen från den här datorn.",
   "update.waiting.text_other": "{count} Roblox-klienter körs fortfarande. AltHarbor stänger dem inte.",
-  "update.waiting.text_one": "{count} Roblox-klient körs fortfarande. AltHarbor stänger den inte."
+  "update.waiting.text_one": "{count} Roblox-klient körs fortfarande. AltHarbor stänger den inte.",
+  "accounts.add.stillAdding": "Den förra läggs fortfarande till. Det du klistrade in stannar här: skicka det när det är klart.",
+  "accounts.add.keptNext": "{name} lades till. Det du klistrade in sedan finns kvar här."
 }

@@ -1785,5 +1785,7 @@
   "update.token.forget": "ลืมโทเค็น",
   "update.token.saved": "บันทึกโทเค็นแล้ว เก็บแบบเข้ารหัสบนพีซีนี้ แยกจากบัญชีของคุณ",
   "update.token.forgotten": "ลบโทเค็นออกจากพีซีนี้แล้ว",
-  "update.waiting.text_other": "ไคลเอนต์ Roblox {count} ตัวยังทำงานอยู่ AltHarbor จะไม่ปิดให้"
+  "update.waiting.text_other": "ไคลเอนต์ Roblox {count} ตัวยังทำงานอยู่ AltHarbor จะไม่ปิดให้",
+  "accounts.add.stillAdding": "ยังเพิ่มรายการก่อนหน้าอยู่ สิ่งที่คุณวางยังอยู่ที่นี่: ส่งเมื่อรายการนั้นเสร็จ",
+  "accounts.add.keptNext": "เพิ่ม {name} แล้ว สิ่งที่คุณวางหลังจากนั้นยังอยู่ที่นี่"
 }

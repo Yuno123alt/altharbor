@@ -456,5 +456,6 @@
     "one": "Schließe zuerst den Roblox-Client: AltHarbor schließt ihn nie für dich.",
     "other": "Schließe zuerst die {n} Roblox-Clients: AltHarbor schließt sie nie für dich."
   },
-  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor schließt noch ein Update ab. Starte es in einer Minute erneut."
+  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor schließt noch ein Update ab. Starte es in einer Minute erneut.",
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Nichts wurde exportiert: Die gespeicherte Anmeldung von @{name} kann auf diesem PC nicht gelesen werden. Entferne dieses Konto oder füge es erneut hinzu und exportiere dann."
 }

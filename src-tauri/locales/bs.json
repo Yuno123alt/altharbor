@@ -468,5 +468,6 @@
     "one": "Prvo zatvorite Roblox klijent ({n}): AltHarbor ga nikad ne zatvara umjesto vas.",
     "other": "Prvo zatvorite Roblox klijente ({n}): AltHarbor ih nikad ne zatvara umjesto vas."
   },
-  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor još završava ažuriranje. Pokrenite ga ponovo za minutu."
+  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor još završava ažuriranje. Pokrenite ga ponovo za minutu.",
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Ništa nije izvezeno: sačuvana prijava za @{name} ne može se pročitati na ovom računaru. Uklonite taj račun ili ga ponovo dodajte, pa izvezite."
 }

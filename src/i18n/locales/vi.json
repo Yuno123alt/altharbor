@@ -1785,5 +1785,7 @@
   "update.token.forget": "Quên token",
   "update.token.saved": "Đã lưu token. Token được mã hóa trên máy này, tách biệt với tài khoản của bạn.",
   "update.token.forgotten": "Đã xóa token khỏi máy này.",
-  "update.waiting.text_other": "{count} client Roblox vẫn đang chạy. AltHarbor sẽ không đóng chúng."
+  "update.waiting.text_other": "{count} client Roblox vẫn đang chạy. AltHarbor sẽ không đóng chúng.",
+  "accounts.add.stillAdding": "Vẫn đang thêm mục trước. Nội dung bạn dán vẫn ở đây: hãy gửi khi việc đó xong.",
+  "accounts.add.keptNext": "Đã thêm {name}. Nội dung bạn dán sau đó vẫn ở đây."
 }

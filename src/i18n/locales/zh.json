@@ -1785,5 +1785,7 @@
   "update.token.forget": "忘记令牌",
   "update.token.saved": "令牌已保存。它加密存储在这台电脑上，与你的账号分开。",
   "update.token.forgotten": "已从这台电脑移除令牌。",
-  "update.waiting.text_other": "仍有 {count} 个 Roblox 客户端在运行。AltHarbor 不会关闭它们。"
+  "update.waiting.text_other": "仍有 {count} 个 Roblox 客户端在运行。AltHarbor 不会关闭它们。",
+  "accounts.add.stillAdding": "仍在添加上一个。你粘贴的内容会保留在这里：等它完成后再提交。",
+  "accounts.add.keptNext": "已添加 {name}。之后粘贴的内容仍在这里。"
 }

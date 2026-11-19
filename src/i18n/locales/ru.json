@@ -1921,5 +1921,7 @@
   "update.token.forgotten": "Токен удалён с этого ПК.",
   "update.waiting.text_many": "Ещё работает клиентов Roblox: {count}. AltHarbor не закроет их.",
   "update.waiting.text_one": "Ещё работает клиентов Roblox: {count}. AltHarbor не закроет его.",
-  "update.waiting.text_few": "Ещё работает клиентов Roblox: {count}. AltHarbor не закроет их."
+  "update.waiting.text_few": "Ещё работает клиентов Roblox: {count}. AltHarbor не закроет их.",
+  "accounts.add.stillAdding": "Предыдущий ещё добавляется. Вставленное остаётся здесь: отправьте его, когда это закончится.",
+  "accounts.add.keptNext": "{name} добавлен. То, что вы вставили после, всё ещё здесь."
 }

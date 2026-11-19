@@ -1853,5 +1853,7 @@
   "update.token.saved": "Token salvo. Ele fica criptografado neste PC, separado das suas contas.",
   "update.token.forgotten": "Token removido deste PC.",
   "update.waiting.text_one": "{count} cliente do Roblox ainda está aberto. O AltHarbor não vai fechá-lo.",
-  "update.waiting.text_other": "{count} clientes do Roblox ainda estão abertos. O AltHarbor não vai fechá-los."
+  "update.waiting.text_other": "{count} clientes do Roblox ainda estão abertos. O AltHarbor não vai fechá-los.",
+  "accounts.add.stillAdding": "Ainda adicionando o anterior. O que você colou fica aqui: envie quando terminar.",
+  "accounts.add.keptNext": "{name} foi adicionado. O que você colou depois continua aqui."
 }

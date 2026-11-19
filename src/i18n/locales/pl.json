@@ -1921,5 +1921,7 @@
   "update.token.forgotten": "Token usunięty z tego komputera.",
   "update.waiting.text_many": "Nadal działają klienty Roblox: {count}. AltHarbor ich nie zamknie.",
   "update.waiting.text_one": "Nadal działa {count} klient Roblox. AltHarbor go nie zamknie.",
-  "update.waiting.text_few": "Nadal działają klienty Roblox: {count}. AltHarbor ich nie zamknie."
+  "update.waiting.text_few": "Nadal działają klienty Roblox: {count}. AltHarbor ich nie zamknie.",
+  "accounts.add.stillAdding": "Poprzednie jest jeszcze dodawane. To, co wklejono, zostaje tutaj: wyślij to, gdy tamto się skończy.",
+  "accounts.add.keptNext": "Dodano {name}. To, co wklejono w międzyczasie, nadal tu jest."
 }

@@ -81,10 +81,17 @@ pub struct BackupGroup {
 const HEADER_LEN: usize = MAGIC.len() + 3 * 4 + 16;
 /// Nonce and tag around the sealed JSON.
 const SEAL_OVERHEAD: usize = 12 + 16;
-/// Caps on the file's own KDF cost, so a crafted file cannot eat the machine.
-const MAX_M_KIB: u32 = 1024 * 1024;
-const MAX_T: u32 = 20;
+/// Caps on the file's own KDF cost, so a crafted file cannot eat the machine. Backups are written at
+/// the default cost (64 MiB, 3 passes, 4 lanes); the caps leave 4x that memory and work for a future
+/// writer and refuse anything more before any key derivation starts.
+const MAX_M_KIB: u32 = 4 * master::DEFAULT_M_KIB;
+const MAX_T: u32 = 12;
 const MAX_P: u32 = 16;
+const MAX_WORK: u64 = 4 * master::DEFAULT_M_KIB as u64 * master::DEFAULT_T as u64;
+
+fn cost_ok(kdf: &Kdf) -> bool {
+    kdf.m_kib <= MAX_M_KIB && kdf.t <= MAX_T && kdf.p <= MAX_P && kdf.m_kib as u64 * kdf.t as u64 <= MAX_WORK
+}
 
 /// Writes atomically (temp file in the same folder, then rename).
 pub fn write(path: &Path, password: &str, payload: &BackupPayload) -> Result<()> {
@@ -122,7 +129,7 @@ pub fn read(path: &Path, password: &str) -> Result<BackupPayload> {
     let (header, sealed) = bytes.split_at(HEADER_LEN);
     let word = |i: usize| u32::from_le_bytes([header[i], header[i + 1], header[i + 2], header[i + 3]]);
     let kdf = Kdf { m_kib: word(8), t: word(12), p: word(16), salt: header[20..].to_vec() };
-    if kdf.m_kib > MAX_M_KIB || kdf.t > MAX_T || kdf.p > MAX_P {
+    if !cost_ok(&kdf) {
         log::debug!("not a backup: absurd KDF cost (m {} KiB, t {}, p {})", kdf.m_kib, kdf.t, kdf.p);
         return Err(not_backup());
     }
@@ -248,5 +255,20 @@ mod tests {
             assert!(matches!(r, Err(AppError::Invalid(m)) if m == "This isn't a AltHarbor backup."));
         }
         assert!(matches!(cut_body, Err(AppError::WrongPassword)));
+    }
+
+    #[test]
+    fn kdf_cost_stays_near_what_backups_are_written_with() {
+        let k = |m_kib, t, p| Kdf { m_kib, t, p, salt: vec![0; 16] };
+        let d = master::DEFAULT_M_KIB;
+        // Every AltHarbor and RoALT backup is written at the default cost, and the test cost is cheaper still.
+        assert!(cost_ok(&k(d, master::DEFAULT_T, master::DEFAULT_P)));
+        let test = master::new_kdf();
+        assert!(cost_ok(&test));
+        // Headroom for a future writer, but not the 1 GiB x 20 passes a crafted file could ask for before.
+        assert!(cost_ok(&k(4 * d, 3, 4)) && cost_ok(&k(d, 12, 4)));
+        for (m, t, p) in [(1024 * 1024, 20, 16), (8 * d, 3, 4), (4 * d, 4, 4), (d, 13, 4), (d, 3, 17), (u32::MAX, 1, 1)] {
+            assert!(!cost_ok(&k(m, t, p)), "m {m} KiB, t {t}, p {p} should be refused");
+        }
     }
 }

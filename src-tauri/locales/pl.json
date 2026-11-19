@@ -468,5 +468,6 @@
     "many": "Najpierw zamknij klienty Roblox ({n}): AltHarbor nigdy nie zamyka ich za ciebie.",
     "one": "Najpierw zamknij klienta Roblox: AltHarbor nigdy nie zamyka go za ciebie."
   },
-  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor wciąż kończy aktualizację. Uruchom go ponownie za minutę."
+  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor wciąż kończy aktualizację. Uruchom go ponownie za minutę.",
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Nic nie zostało wyeksportowane: zapisanego logowania @{name} nie da się odczytać na tym komputerze. Usuń to konto lub dodaj je ponownie, a potem wyeksportuj."
 }

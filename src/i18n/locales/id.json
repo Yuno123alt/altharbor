@@ -1785,5 +1785,7 @@
   "update.token.forget": "Lupakan token",
   "update.token.saved": "Token tersimpan. Token disimpan terenkripsi di PC ini, terpisah dari akunmu.",
   "update.token.forgotten": "Token dihapus dari PC ini.",
-  "update.waiting.text_other": "{count} klien Roblox masih berjalan. AltHarbor tidak akan menutupnya."
+  "update.waiting.text_other": "{count} klien Roblox masih berjalan. AltHarbor tidak akan menutupnya.",
+  "accounts.add.stillAdding": "Yang sebelumnya masih ditambahkan. Yang Anda tempel tetap di sini: kirim setelah itu selesai.",
+  "accounts.add.keptNext": "{name} telah ditambahkan. Yang Anda tempel setelahnya masih di sini."
 }

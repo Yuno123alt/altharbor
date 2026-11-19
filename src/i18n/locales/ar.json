@@ -2125,5 +2125,7 @@
   "update.waiting.text_two": "لا يزال عدد عملاء Roblox العاملين {count}. لن يغلقهم AltHarbor.",
   "update.waiting.text_few": "لا يزال عدد عملاء Roblox العاملين {count}. لن يغلقهم AltHarbor.",
   "update.waiting.text_many": "لا يزال عدد عملاء Roblox العاملين {count}. لن يغلقهم AltHarbor.",
-  "update.waiting.text_other": "لا يزال عدد عملاء Roblox العاملين {count}. لن يغلقهم AltHarbor."
+  "update.waiting.text_other": "لا يزال عدد عملاء Roblox العاملين {count}. لن يغلقهم AltHarbor.",
+  "accounts.add.stillAdding": "لا تزال إضافة السابق جارية. ما لصقته يبقى هنا: أرسله عند انتهائها.",
+  "accounts.add.keptNext": "تمت إضافة {name}. ما لصقته بعد ذلك لا يزال هنا."
 }

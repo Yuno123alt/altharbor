@@ -82,6 +82,9 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
   const [busy, setBusy] = useState(false);
   const [cookie, setCookie] = useState("");
   const [many, setMany] = useState("");
+  // Text pasted since the add under way began: a success then keeps the dialog open for it.
+  const typed = useRef("");
+  typed.current = cookie || many;
   // The sign-in under way of a `user:pass` import; `stop` is true unless one runs (or once it should end).
   const [queue, setQueue] = useState<{ n: number; total: number; name: string } | null>(null);
   const stop = useRef(true);
@@ -108,10 +111,10 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
     qc.invalidateQueries({ queryKey: qk.accounts });
     qc.invalidateQueries({ queryKey: qk.vault });
     toast(t("accounts.add.added", { name: a.username }));
-    if (stillOpen.current) {
-      onAdded(a);
-      onClose();
-    }
+    if (!stillOpen.current) return;
+    onAdded(a);
+    if (typed.current.trim()) setError(t("accounts.add.keptNext", { name: a.username }));
+    else onClose();
   };
 
   async function signIn() {
@@ -129,9 +132,11 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
 
   async function paste(e: FormEvent) {
     e.preventDefault();
+    // Submitted while another add runs: nothing is sent, and what was pasted stays, said so.
+    if (busy) return void (cookie.trim() && setError(t("accounts.add.stillAdding")));
     const value = cookie;
     setCookie(""); // the field never keeps a submitted cookie
-    if (!value.trim() || busy) return;
+    if (!value.trim()) return;
     setError(null);
     setBusy(true);
     try {
@@ -153,7 +158,7 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
       r.failed && t("accounts.add.importFailed", { count: r.failed }),
     ].filter((p): p is string => !!p);
     const text = t("accounts.add.importResult", { list: fmtList(parts) });
-    if (r.added + r.updated > 0) {
+    if (r.added + r.updated > 0 && !typed.current.trim()) {
       toast(text);
       onClose();
     } else {
@@ -177,9 +182,10 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
 
   function pasteMany(e: FormEvent) {
     e.preventDefault();
+    if (busy) return void (many.trim() && setError(t("accounts.add.stillAdding")));
     const value = many;
     setMany(""); // as with one cookie, the field never keeps what was submitted
-    if (!value.trim() || busy) return;
+    if (!value.trim()) return;
     const logins = parseLogins(value);
     runImport(async () => {
       // Cookies first (also what says "nothing found" when there is neither), then the sign-ins.

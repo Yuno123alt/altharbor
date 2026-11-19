@@ -1853,5 +1853,7 @@
   "update.token.saved": "Belirteç kaydedildi. Bu bilgisayarda hesaplarınızdan ayrı ve şifreli olarak saklanır.",
   "update.token.forgotten": "Belirteç bu bilgisayardan kaldırıldı.",
   "update.waiting.text_other": "{count} Roblox istemcisi hâlâ çalışıyor. AltHarbor onları kapatmaz.",
-  "update.waiting.text_one": "{count} Roblox istemcisi hâlâ çalışıyor. AltHarbor onu kapatmaz."
+  "update.waiting.text_one": "{count} Roblox istemcisi hâlâ çalışıyor. AltHarbor onu kapatmaz.",
+  "accounts.add.stillAdding": "Önceki hâlâ ekleniyor. Yapıştırdığınız burada kalıyor: o bitince gönderin.",
+  "accounts.add.keptNext": "{name} eklendi. Sonradan yapıştırdığınız hâlâ burada."
 }

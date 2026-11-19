@@ -1921,5 +1921,7 @@
   "update.token.forgotten": "Token je uklonjen s ovog računara.",
   "update.waiting.text_other": "Još radi Roblox klijenata: {count}. AltHarbor ih neće zatvoriti.",
   "update.waiting.text_one": "Još radi Roblox klijenata: {count}. AltHarbor ga neće zatvoriti.",
-  "update.waiting.text_few": "Još radi Roblox klijenata: {count}. AltHarbor ih neće zatvoriti."
+  "update.waiting.text_few": "Još radi Roblox klijenata: {count}. AltHarbor ih neće zatvoriti.",
+  "accounts.add.stillAdding": "Prethodni se još dodaje. Ono što ste zalijepili ostaje ovdje: pošaljite kad to završi.",
+  "accounts.add.keptNext": "{name} je dodan. Ono što ste zalijepili u međuvremenu je još ovdje."
 }

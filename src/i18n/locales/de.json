@@ -1853,5 +1853,7 @@
   "update.token.saved": "Token gespeichert. Es liegt verschlüsselt auf diesem PC, getrennt von deinen Konten.",
   "update.token.forgotten": "Token von diesem PC entfernt.",
   "update.waiting.text_other": "{count} Roblox-Clients laufen noch. AltHarbor schließt sie nicht.",
-  "update.waiting.text_one": "{count} Roblox-Client läuft noch. AltHarbor schließt ihn nicht."
+  "update.waiting.text_one": "{count} Roblox-Client läuft noch. AltHarbor schließt ihn nicht.",
+  "accounts.add.stillAdding": "Das vorige wird noch hinzugefügt. Was du eingefügt hast, bleibt hier: Sende es, sobald das fertig ist.",
+  "accounts.add.keptNext": "{name} wurde hinzugefügt. Was du seitdem eingefügt hast, ist noch hier."
 }

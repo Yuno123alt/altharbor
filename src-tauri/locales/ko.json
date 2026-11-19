@@ -444,5 +444,6 @@
   "Close the {n} Roblox clients first: AltHarbor never closes them for you.": {
     "other": "먼저 Roblox 클라이언트 {n}개를 닫으세요: AltHarbor는 대신 닫지 않아요."
   },
-  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor가 아직 업데이트를 마무리하는 중이에요. 1분 후에 다시 시작하세요."
+  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor가 아직 업데이트를 마무리하는 중이에요. 1분 후에 다시 시작하세요.",
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "아무것도 내보내지 않았습니다: 이 PC에서 @{name}의 저장된 로그인을 읽을 수 없습니다. 해당 계정을 제거하거나 다시 추가한 다음 내보내세요."
 }

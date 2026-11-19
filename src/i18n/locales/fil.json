@@ -1853,5 +1853,7 @@
   "update.token.saved": "Na-save ang token. Naka-encrypt itong nakatabi sa PC na ito, hiwalay sa mga account mo.",
   "update.token.forgotten": "Inalis ang token sa PC na ito.",
   "update.waiting.text_one": "{count} Roblox client ang tumatakbo pa. Hindi ito isasara ng AltHarbor.",
-  "update.waiting.text_other": "{count} Roblox client ang tumatakbo pa. Hindi isasara ng AltHarbor ang mga ito."
+  "update.waiting.text_other": "{count} Roblox client ang tumatakbo pa. Hindi isasara ng AltHarbor ang mga ito.",
+  "accounts.add.stillAdding": "Idinadagdag pa ang nauna. Nananatili rito ang na-paste mo: i-submit ito kapag tapos na iyon.",
+  "accounts.add.keptNext": "Naidagdag ang {name}. Narito pa rin ang na-paste mo pagkatapos."
 }

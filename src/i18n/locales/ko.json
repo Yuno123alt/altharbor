@@ -1785,5 +1785,7 @@
   "update.token.forget": "토큰 지우기",
   "update.token.saved": "토큰을 저장했어요. 계정과 따로 이 PC에 암호화되어 저장돼요.",
   "update.token.forgotten": "이 PC에서 토큰을 지웠어요.",
-  "update.waiting.text_other": "Roblox 클라이언트 {count}개가 아직 실행 중이에요. AltHarbor는 닫지 않아요."
+  "update.waiting.text_other": "Roblox 클라이언트 {count}개가 아직 실행 중이에요. AltHarbor는 닫지 않아요.",
+  "accounts.add.stillAdding": "이전 항목을 아직 추가하는 중입니다. 붙여넣은 내용은 여기 남아 있으니 완료된 뒤 제출하세요.",
+  "accounts.add.keptNext": "{name}을(를) 추가했습니다. 그 뒤에 붙여넣은 내용은 여기 그대로 있습니다."
 }

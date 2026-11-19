@@ -456,5 +456,6 @@
     "one": "Stäng Roblox-klienten först: AltHarbor stänger den aldrig åt dig.",
     "other": "Stäng de {n} Roblox-klienterna först: AltHarbor stänger dem aldrig åt dig."
   },
-  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor slutför fortfarande en uppdatering. Starta den igen om en minut."
+  "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor slutför fortfarande en uppdatering. Starta den igen om en minut.",
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Inget exporterades: den sparade inloggningen för @{name} kan inte läsas på den här datorn. Ta bort kontot eller lägg till det igen och exportera sedan."
 }

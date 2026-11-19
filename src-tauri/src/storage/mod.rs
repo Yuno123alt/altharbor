@@ -1418,6 +1418,19 @@ mod tests {
     }
 
     #[test]
+    fn restored_accounts_start_not_checked() {
+        let db = Db::open_in_memory().unwrap();
+        let one = add(&db, 1);
+        db.set_status(one, AccountStatus::Valid, 5, None, None).unwrap();
+        db.import_backup(&[], &[import_account(1, true, &[]), import_account(2, false, &[])], &[]).unwrap();
+        // A new PC has never checked these: "Not checked" with Check sign-in, never "Ready".
+        for id in [one, db.account_id_for_user(2).unwrap().unwrap()] {
+            let a = db.account(id).unwrap();
+            assert_eq!((a.status, a.status_checked_at), (AccountStatus::Unknown, None), "account {id}");
+        }
+    }
+
+    #[test]
     fn import_adds_updates_and_skips_without_overwriting() {
         let db = Db::open_in_memory().unwrap();
         let (one, three) = (add(&db, 1), add(&db, 3));
