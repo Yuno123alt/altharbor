@@ -1,13 +1,13 @@
 {
-    "userPresences": [
-        {
-            "userPresenceType": 0,
-            "lastLocation": "Website",
-            "placeId": null,
-            "rootPlaceId": null,
-            "gameId": null,
-            "universeId": null,
-            "userId": 1
-        }
-    ]
+  "userPresences": [
+    {
+      "userPresenceType": 0,
+      "lastLocation": "Website",
+      "placeId": null,
+      "rootPlaceId": null,
+      "gameId": null,
+      "universeId": null,
+      "userId": 8126263736116
+    }
+  ]
 }

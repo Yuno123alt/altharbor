@@ -1,7 +1,7 @@
 {
   "_request": {
     "method": "GET",
-    "url": "https://friends.roblox.com/v1/users/1/friends/statuses?userIds=156",
+    "url": "https://friends.roblox.com/v1/users/8126263736116/friends/statuses?userIds=8110466617149",
     "body": null,
     "auth": "none"
   },

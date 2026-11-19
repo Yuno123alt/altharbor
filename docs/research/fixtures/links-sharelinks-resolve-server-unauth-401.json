@@ -5,7 +5,7 @@
     "url": "https://apis.roblox.com/sharelinks/v1/resolve-link",
     "headers": {
       "Content-Type": "application/json",
-      "x-csrf-token": "<from 403>"
+      "x-csrf-token": "<synthetic-csrf>"
     },
     "body": {
       "linkId": "abc",

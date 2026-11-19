@@ -148,9 +148,9 @@ mod tests {
             ("RequestGameJob", Join::Job { place_id: 1818, job_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into() }),
             (
                 "RequestPrivateGame_linkCode",
-                Join::Private { place_id: 1818, link_code: Some("12345678901234567890123456789012".into()), access_code: None },
+                Join::Private { place_id: 1818, link_code: Some("99009910209611992412409056730188".into()), access_code: None },
             ),
-            ("RequestFollowUser", Join::Follow { user_id: 1 }),
+            ("RequestFollowUser", Join::Follow { user_id: 8126263736116 }),
         ];
         assert_eq!(spec["examples"].as_object().unwrap().len(), joins.len());
         let ticket = Secret::new("<TICKET>");

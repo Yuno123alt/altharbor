@@ -5,7 +5,7 @@
     "url": "https://apis.roblox.com/deeplinks/v2/resolve",
     "headers": {
       "Content-Type": "application/json",
-      "x-csrf-token": "<token>"
+      "x-csrf-token": "<synthetic-csrf>"
     },
     "body": {
       "linkId": "abc"

@@ -1,7 +1,7 @@
 {
   "_request": {
     "method": "GET",
-    "url": "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=1&size=999x999&format=Png",
+    "url": "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=8126263736116&size=999x999&format=Png",
     "body": null,
     "auth": "none"
   },

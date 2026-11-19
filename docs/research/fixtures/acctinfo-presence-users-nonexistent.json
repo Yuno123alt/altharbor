@@ -4,7 +4,7 @@
     "url": "https://presence.roblox.com/v1/presence/users",
     "body": {
       "userIds": [
-        999999999999
+        8152527240385
       ]
     },
     "auth": "none"
@@ -19,7 +19,7 @@
         "rootPlaceId": null,
         "gameId": null,
         "universeId": null,
-        "userId": 999999999999
+        "userId": 8152527240385
       }
     ]
   }

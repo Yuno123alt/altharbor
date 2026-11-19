@@ -1,0 +1,12 @@
+{
+  "_request": {
+    "method": "GET",
+    "url": "https://friends.roblox.com/v1/users/8173606005138/friends/count",
+    "body": null,
+    "auth": "none"
+  },
+  "_status": "HTTP/1.1 200 OK",
+  "body": {
+    "count": 98
+  }
+}

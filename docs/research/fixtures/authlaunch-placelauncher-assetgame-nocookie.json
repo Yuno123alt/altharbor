@@ -15,7 +15,7 @@
       "public-gateway"
     ],
     "location": [
-      "https://www.roblox.com/request-error?code=404"
+      "https://www.roblox.com/request-error?code=fac"
     ],
     "set-cookie": [
       "rbx-ip2=<redacted>;  domain=roblox.com; expires=Sat, 24-Oct-2026 11:47:34 GMT; path=/"
@@ -25,7 +25,7 @@
       "max-age=3600"
     ],
     "roblox-machine-id": [
-      "ee092b23-389e-3ef9-e955-3162ad6d450b"
+      "facefeed-0000-4000-8000-1885bff390f7"
     ],
     "x-envoy-attempt-count": [
       "1"

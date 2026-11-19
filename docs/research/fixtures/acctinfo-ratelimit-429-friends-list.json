@@ -1,7 +1,7 @@
 {
   "_request": {
     "method": "GET",
-    "url": "https://friends.roblox.com/v1/users/1/friends",
+    "url": "https://friends.roblox.com/v1/users/8126263736116/friends",
     "auth": "none",
     "note": "22nd request in ~24s from one IP; limit header was 20, 20;w=60"
   },

@@ -1,0 +1,46 @@
+{
+  "_request": {
+    "method": "POST",
+    "url": "https://presence.roblox.com/v1/presence/users",
+    "body": {
+      "userIds": [
+        8126263736116,
+        8110466617149,
+        8173606005138
+      ]
+    },
+    "auth": "none"
+  },
+  "_status": "HTTP/1.1 200 OK",
+  "body": {
+    "userPresences": [
+      {
+        "userPresenceType": 0,
+        "lastLocation": "Website",
+        "placeId": null,
+        "rootPlaceId": null,
+        "gameId": null,
+        "universeId": null,
+        "userId": 8126263736116
+      },
+      {
+        "userPresenceType": 0,
+        "lastLocation": "Website",
+        "placeId": null,
+        "rootPlaceId": null,
+        "gameId": null,
+        "universeId": null,
+        "userId": 8110466617149
+      },
+      {
+        "userPresenceType": 0,
+        "lastLocation": "Website",
+        "placeId": null,
+        "rootPlaceId": null,
+        "gameId": null,
+        "universeId": null,
+        "userId": 8173606005138
+      }
+    ]
+  }
+}

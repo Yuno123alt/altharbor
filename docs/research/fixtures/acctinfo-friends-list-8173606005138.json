@@ -1,0 +1,503 @@
+{
+  "_request": {
+    "method": "GET",
+    "url": "https://friends.roblox.com/v1/users/8173606005138/friends",
+    "body": null,
+    "auth": "none"
+  },
+  "_status": "HTTP/1.1 200 OK",
+  "body": {
+    "data": [
+      {
+        "id": 8162476219074,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8170942942510,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8115726055911,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8185657852079,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8119526906390,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8148272064191,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8150289196331,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8102371477900,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8157949249097,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8129551889444,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8177392877098,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8107479018321,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8180821486520,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8166792099943,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8131447003154,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8171381710231,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8175919935723,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8112219042163,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8122534650457,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8157663767496,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8134231645644,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8192947669783,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8197132619841,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8123845740838,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8107907988739,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8141260790908,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8110168779516,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8101677315747,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8140698895174,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8158172720613,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8190879887312,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8185917314901,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8128101784007,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8101957093838,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8193189703315,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8150594069330,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8185126710223,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8144968655763,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8118405179614,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8141604994269,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8164604553532,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8149107790652,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8162351056309,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8132864709623,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8172357127297,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8192965622792,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8115894395926,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8113437174338,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8162694272255,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8107326679039,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8199796511809,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8182970328075,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8161487206057,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8161929574109,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8181966229323,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8155615772359,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8178820196141,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8109960271860,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8115935655424,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8156723780244,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8103425469160,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8196957068868,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8184467353308,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8153566768201,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8191426344504,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8191410387166,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8152936613360,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8199793206854,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8147222533928,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8165728541116,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8119205301002,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8112139197853,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8161221586016,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8172152443087,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8144460870622,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8137741141005,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8168247937729,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8107785773891,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8166808412072,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8130672929646,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8103213985248,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8118339941493,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8140190654497,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8123890889916,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8155397518828,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8118385761816,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8166616191571,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8152672029923,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8155358848734,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8110138785531,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8168109883781,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8193420930813,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8158864927866,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": 8190688879581,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": -1,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": -1,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": -1,
+        "name": "",
+        "displayName": ""
+      },
+      {
+        "id": -1,
+        "name": "",
+        "displayName": ""
+      }
+    ]
+  }
+}

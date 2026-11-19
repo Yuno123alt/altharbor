@@ -345,8 +345,8 @@ fn is_http(e: AppError, code: &str) -> bool {
 
 #[test]
 fn user_details_fixture() {
-    let d: UserDetails = json(&fixture_body("acctinfo-users-user-1.json")).unwrap();
-    assert_eq!((d.id, d.name.as_str(), d.display_name.as_str()), (1, "Roblox", "Roblox"));
+    let d: UserDetails = json(&fixture_body("acctinfo-users-user-8126263736116.json")).unwrap();
+    assert_eq!((d.id, d.name.as_str(), d.display_name.as_str()), (8126263736116, "Fixture_d36e5a1a7a", "Fixture_d36e5a1a7a"));
     assert_eq!(d.created.as_deref(), Some("2006-02-27T21:06:40.3Z"));
     assert!(!d.is_banned && d.has_verified_badge && d.description.starts_with("Welcome"));
     let invalid = "acctinfo-users-user-invalid.json";
@@ -362,20 +362,20 @@ fn headshot_fixtures() {
         ids.sort_unstable();
         (ids, pending, out)
     };
-    let (ids, pending, out) = sort("acctinfo-thumbnails-headshot-1-150-png.json");
-    assert_eq!((ids, pending), (vec![1, 156], vec![]));
-    assert!(out[&156].starts_with("https://tr.rbxcdn.com/30DAY-AvatarHeadshot-635A2AA0"));
+    let (ids, pending, out) = sort("acctinfo-thumbnails-headshot-8126263736116-150-png.json");
+    assert_eq!((ids, pending), (vec![8110466617149, 8126263736116], vec![]));
+    assert!(out[&8110466617149].starts_with("https://tr.rbxcdn.com/30DAY-AvatarHeadshot-635A2AA0"));
     // Unknown ids are simply left out; /v1/batch rows carry extra fields.
-    assert_eq!(sort("acctinfo-thumbnails-headshot-invalid-and-nonexistent.json").0, [1]);
-    assert_eq!(sort("acctinfo-thumbnails-headshot-1-420-webp-circular.json").0, [1]);
-    assert_eq!(sort("acctinfo-thumbnails-batch-headshot.json").0, [1, 156]);
+    assert_eq!(sort("acctinfo-thumbnails-headshot-invalid-and-nonexistent.json").0, [8126263736116]);
+    assert_eq!(sort("acctinfo-thumbnails-headshot-8126263736116-420-webp-circular.json").0, [8126263736116]);
+    assert_eq!(sort("acctinfo-thumbnails-batch-headshot.json").0, [8110466617149, 8126263736116]);
 
     // Pending rows have "" URLs; Blocked rows (empty or a placeholder URL) are never kept.
     let (ids, pending, _) = sort("acctinfo-thumbnails-headshot-pending-first-request.json");
-    assert_eq!((ids, pending), (vec![], vec![4123400, 4123401, 4123402]));
+    assert_eq!((ids, pending), (vec![], vec![8198496116235, 8187467462286, 8197765402368]));
     let (ids, pending, _) = sort("acctinfo-thumbnails-headshot-pending-after-retry.json");
-    assert_eq!((ids, pending), (vec![4123400, 4123401, 4123402], vec![]));
-    assert_eq!(sort("acctinfo-thumbnails-headshot-blocked-states.json").0, [3000000]);
+    assert_eq!((ids, pending), (vec![8187467462286, 8197765402368, 8198496116235], vec![]));
+    assert_eq!(sort("acctinfo-thumbnails-headshot-blocked-states.json").0, [8153538445245]);
 
     for name in ["acctinfo-thumbnails-headshot-101ids.json", "acctinfo-thumbnails-headshot-badsize.json"] {
         assert!(is_http(classify(fixture_status(name), &HeaderMap::new(), &fixture_body(name)), "400"), "{name}");
@@ -385,9 +385,9 @@ fn headshot_fixtures() {
 #[test]
 fn social_count_fixtures() {
     let count = |name: &str| field::<i64>(json(&fixture_body(name)).unwrap(), "count").unwrap();
-    assert_eq!(count("acctinfo-friends-count-1.json"), 0);
-    assert_eq!(count("acctinfo-friends-followers-count-1.json"), 16821485);
-    assert_eq!(count("acctinfo-friends-followings-count-1.json"), 0);
+    assert_eq!(count("acctinfo-friends-count-8126263736116.json"), 0);
+    assert_eq!(count("acctinfo-friends-followers-count-8126263736116.json"), 16821485);
+    assert_eq!(count("acctinfo-friends-followings-count-8126263736116.json"), 0);
     // A missing field or a non-object answer is unreadable, never a default 0.
     assert!(field::<i64>(serde_json::json!({ "total": 3 }), "count").is_err());
     assert!(field::<i64>(Value::Bool(true), "count").is_err());
@@ -396,10 +396,10 @@ fn social_count_fixtures() {
 #[test]
 fn presence_fixtures() {
     let rows = |name: &str| json::<Presences>(&fixture_body(name)).unwrap().user_presences;
-    let three = rows("acctinfo-presence-users-1-156-nocookie.json");
-    assert_eq!(three.iter().map(|p| p.user_id).collect::<Vec<_>>(), [1, 156, 261]);
+    let three = rows("acctinfo-presence-users-8126263736116-8110466617149-nocookie.json");
+    assert_eq!(three.iter().map(|p| p.user_id).collect::<Vec<_>>(), [8126263736116, 8110466617149, 8173606005138]);
     let offline = UserPresence {
-        user_id: 1,
+        user_id: 8126263736116,
         user_presence_type: 0,
         last_location: Some("Website".into()),
         place_id: None,
@@ -410,7 +410,7 @@ fn presence_fixtures() {
     assert_eq!(three[0], offline);
     assert!(rows("acctinfo-presence-users-empty.json").is_empty());
     // Unknown ids still get an offline row.
-    assert_eq!(rows("acctinfo-presence-users-nonexistent.json")[0].user_id, 999999999999);
+    assert_eq!(rows("acctinfo-presence-users-nonexistent.json")[0].user_id, 8152527240385);
 
     let too_many = "acctinfo-presence-users-51ids-error.json";
     assert_eq!(fixture_status(too_many), StatusCode::BAD_REQUEST);
@@ -424,7 +424,7 @@ fn plus_fixtures() {
         .into_iter()
         .map(|p| (p.user_id, p.has_roblox_subscription))
         .collect();
-    assert_eq!(two, [(1, Some(true)), (156, Some(true))]);
+    assert_eq!(two, [(8126263736116, Some(true)), (8110466617149, Some(true))]);
     // Over 200 ids (or only unknown fields): an empty 200, not an error.
     assert!(rows("acctinfo-userprofile-get-profiles-201ids-silent-empty.json").is_empty());
 }
@@ -439,11 +439,11 @@ fn two_step_and_cookie_only_fixtures() {
     assert!(enabled_methods(json(b"{}").unwrap()).is_empty());
 
     // Without a cookie 2SV answers 400, the others 401.
-    let tsv = "acctinfo-twostepverification-configuration-1-nocookie.json";
+    let tsv = "acctinfo-twostepverification-configuration-8126263736116-nocookie.json";
     assert!(is_http(classify(fixture_status(tsv), &HeaderMap::new(), &fixture_body(tsv)), "400"));
     for name in [
         "acctinfo-economy-user-currency-nocookie.json",
-        "acctinfo-premiumfeatures-validate-membership-1-nocookie.json",
+        "acctinfo-premiumfeatures-validate-membership-8126263736116-nocookie.json",
         "acctinfo-accountsettings-email-nocookie.json",
     ] {
         let e = classify(fixture_status(name), &HeaderMap::new(), &fixture_body(name));
@@ -837,7 +837,7 @@ async fn users_by_name_excludes_banned_and_sends_no_cookie() {
     let (base, reqs) = serve(vec![ok(&found)]);
     let (c, _) = client(&base);
     let users = c.users_by_name(&["Roblox".to_string()]).await.unwrap();
-    assert_eq!(users, [AuthenticatedUser { id: 1, name: "Roblox".into(), display_name: "Roblox".into() }]);
+    assert_eq!(users, [AuthenticatedUser { id: 8126263736116, name: "Fixture_d36e5a1a7a".into(), display_name: "Fixture_d36e5a1a7a".into() }]);
 
     let req = reqs.recv().unwrap();
     assert_eq!(first_line(&req), "POST /v1/usernames/users HTTP/1.1");
@@ -892,7 +892,7 @@ async fn friends_online_reads_pascal_case_presence() {
         {{"id":261,"name":"shedletsky","displayName":"Shedletsky","userPresence":{{"UserPresenceType":"Online"}}}},
         {{"id":7,"name":"x","displayName":"X"}}]}}"#
     );
-    let missing = String::from_utf8(fixture_body("acctinfo-friends-online-1-nocookie.json")).unwrap();
+    let missing = String::from_utf8(fixture_body("acctinfo-friends-online-8126263736116-nocookie.json")).unwrap();
     let (base, reqs) = serve(vec![ok(&body), reply("401 Unauthorized", &[], &missing)]);
     let (c, _) = client(&base);
     let cookie = Secret::new("OLD");

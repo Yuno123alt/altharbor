@@ -15,7 +15,7 @@
   },
   "status": 403,
   "notable_headers": {
-    "x-csrf-token": "<token issued, e.g. 9BPntHEa3vgM>",
+    "x-csrf-token": "<synthetic-csrf>",
     "access-control-expose-headers": "x-csrf-token",
     "server": "public-gateway"
   },

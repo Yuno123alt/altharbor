@@ -4,8 +4,8 @@
     "url": "https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles",
     "body": {
       "userIds": [
-        1,
-        156
+        8126263736116,
+        8110466617149
       ],
       "fields": [
         "names.combinedName",
@@ -21,21 +21,21 @@
   "body": {
     "profileDetails": [
       {
-        "userId": 1,
+        "userId": 8126263736116,
         "names": {
-          "username": "Roblox",
-          "displayName": "Roblox",
-          "combinedName": "Roblox"
+          "username": "Fixture_d36e5a1a7a",
+          "displayName": "Fixture_d36e5a1a7a",
+          "combinedName": "Fixture_d36e5a1a7a"
         },
         "isVerified": true,
         "hasRobloxSubscription": true
       },
       {
-        "userId": 156,
+        "userId": 8110466617149,
         "names": {
-          "username": "builderman",
-          "displayName": "builderman",
-          "combinedName": "builderman"
+          "username": "Fixture_5f02420da9",
+          "displayName": "Fixture_5f02420da9",
+          "combinedName": "Fixture_5f02420da9"
         },
         "isVerified": true,
         "hasRobloxSubscription": true
