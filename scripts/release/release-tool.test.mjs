@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createPublicKey, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import * as R from "./release-tool.mjs";
 import { syntheticExe, readVersionInfo, identityCases, identityProblems } from "./pe-version.mjs";
@@ -222,9 +222,32 @@ test("a release key's passphrase is only ever typed at a masked prompt in a real
   assert.ok(!existsSync(out));
 });
 
+// A fixed off-curve key in the tool's 128-hex X‖Y form: P-256's base point G with y + 1. For G's x only
+// y and p − y are on the curve, so this never is. (Changing a random key's first digit to "6" left the
+// key valid whenever that digit was already 6, about one run in 16.)
+const P256_G_X = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296";
+const P256_G_PUBLIC_HEX = P256_G_X + "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5";
+const OFF_CURVE_PUBLIC_HEX = P256_G_X + "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f6";
+
+test("the off-curve fixture has the public-key form but is not a point on P-256", () => {
+  assert.match(OFF_CURVE_PUBLIC_HEX, /^[0-9a-f]{128}$/);
+  // The curve equation, independently of node and of release-tool: y² = x³ − 3x + b (mod p).
+  const p = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+  const b = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+  const onCurve = (h) => {
+    const [x, y] = [BigInt("0x" + h.slice(0, 64)), BigInt("0x" + h.slice(64))];
+    return (y * y - (x * x * x - 3n * x + b)) % p === 0n;
+  };
+  assert.ok(onCurve(P256_G_PUBLIC_HEX), "control: G is on the curve");
+  assert.ok(!onCurve(OFF_CURVE_PUBLIC_HEX), "the fixture is off the curve");
+  // And node's own point validation agrees (G accepted, the fixture refused).
+  const asJwk = (h) => ({ key: { kty: "EC", crv: "P-256", x: Buffer.from(h.slice(0, 64), "hex").toString("base64url"), y: Buffer.from(h.slice(64), "hex").toString("base64url") }, format: "jwk" });
+  assert.doesNotThrow(() => createPublicKey(asJwk(P256_G_PUBLIC_HEX)));
+  assert.throws(() => createPublicKey(asJwk(OFF_CURVE_PUBLIC_HEX)));
+});
+
 test("a public key that isn't a point on P-256 is refused cleanly", () => {
-  const offCurve = "6" + K.public.slice(1);
-  assert.throws(() => R.verifyRelease({ dir: signed(K).out, publicHex: offCurve }), (e) => e instanceof R.ReleaseError && /not a valid P-256 public key/.test(e.message));
+  assert.throws(() => R.verifyRelease({ dir: signed(K).out, publicHex: OFF_CURVE_PUBLIC_HEX }), (e) => e instanceof R.ReleaseError && /not a valid P-256 public key/.test(e.message));
 });
 
 test("the masked prompt shows one * per character and never the characters", () => {
