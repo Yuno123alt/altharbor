@@ -10,6 +10,18 @@ export type ReleaseNote = { version: string; date: string; changes: { kind: Chan
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.1.6",
+    date: "2026-11-19",
+    changes: [
+      { kind: "added", text: "Before a launch, Play shows which of the selected accounts will launch, which are already there, and why any others are skipped, with the fix for each. Sessions shows the launch's progress and its queue, and keeps failed accounts there with the reason." },
+      { kind: "improved", text: "Safer backups: AltHarbor refuses a backup file that asks for far more decryption work than it ever writes, and stops an export, naming the account, if a saved sign-in can't be read on this PC, instead of writing an incomplete file." },
+      { kind: "improved", text: "The Sessions activity log separates timestamps from messages in the text exposed to screen readers." },
+      { kind: "fixed", text: "Add account keeps a new sign-in you paste while the previous account is still being added." },
+      { kind: "fixed", text: "Sessions no longer repeats the same launch pause on every memory reading: one entry when launches pause, another only if the reason changes, and one when they resume." },
+      { kind: "fixed", text: "After a display scaling change, AltHarbor's window opens fully on the screen, with its title bar in reach." },
+    ],
+  },
+  {
     version: "0.1.5",
     date: "2026-11-18",
     changes: [
