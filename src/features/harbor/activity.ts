@@ -43,6 +43,16 @@ export const useActivity = () =>
     () => entries,
   );
 
+/** What a new launch-gate reading adds to the log: "paused" once per pause and again only when the reason
+ * itself changes, then "resumed". The backend re-words the reason with fresh figures on every reading, so
+ * figures don't make a new reason. */
+export function gateActivity(was: string | null, gate: string | null): Omit<Activity, "n" | "at"> | null {
+  const reason = (s: string) => s.replace(/\d+/g, "#");
+  if (!gate) return was ? { kind: "resumed" } : null;
+  if (was && reason(was) === reason(gate)) return null;
+  return { kind: "paused", detail: gate };
+}
+
 /** Logs what changed between readings. The first reading is the baseline: clients already running when
  * AltHarbor (or the skin) started are not reported as new. */
 export function useActivityCollector(instances: Instance[] | undefined, gate: string | null | undefined, batch: BulkProgress | null | undefined) {
@@ -74,9 +84,9 @@ export function useActivityCollector(instances: Instance[] | undefined, gate: st
     if (gate === undefined) return;
     const was = lastGate.current;
     lastGate.current = gate;
-    if (was === undefined || was === gate) return;
-    if (gate) logActivity({ kind: "paused", detail: gate });
-    else logActivity({ kind: "resumed" });
+    if (was === undefined) return;
+    const e = gateActivity(was, gate);
+    if (e) logActivity(e);
   }, [gate]);
 
   const lastBatch = useRef<{ id: string; done: boolean } | null | undefined>(undefined);

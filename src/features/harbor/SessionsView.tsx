@@ -310,6 +310,8 @@ function Log({ accounts }: { accounts: AccountSummary[] }) {
           {log.map((e) => (
             <li key={e.n}>
               <time dateTime={new Date(e.at).toISOString()}>{fmtDate(e.at, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
+              {/* Non-breaking: plain spaces at the edges of an sr-only span are trimmed from the accessible name. */}
+              <span className="sr-only">{"\u00a0·\u00a0"}</span>
               <span>
                 {t(ACTIVITY[e.kind], { name: nameOf(accounts, e.accountId), count: e.count ?? 0 })}
                 {e.detail && <span className="text-fg-2"> · {e.detail}</span>}
