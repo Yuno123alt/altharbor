@@ -48,19 +48,9 @@ pub fn start(app: &AppHandle, w: &WebviewWindow, skip: bool) -> tauri::Result<()
     }
     let scale = w.scale_factor()?;
     let (pos, size) = (w.outer_position()?, w.outer_size()?);
-    let mut rect = Rect { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 };
+    let restored = Rect { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 };
     let monitor = w.current_monitor()?.or(w.primary_monitor()?);
-    // A state saved while the splash was up (closed during it) is no size to grow to.
-    if f64::from(rect.w) < MIN.0 * scale || f64::from(rect.h) < MIN.1 * scale {
-        let (w, h) = ((DEFAULT.0 * scale) as i32, (DEFAULT.1 * scale) as i32);
-        rect = match &monitor {
-            Some(m) => centered(area(m), w, h),
-            None => Rect { w, h, ..rect },
-        };
-    }
-    if maximized && let Some(m) = &monitor {
-        rect = area(m);
-    }
+    let rect = target_rect(restored, scale, monitor.as_ref().map(area), maximized);
     if skip {
         w.set_size(PhysicalSize::new(rect.w as u32, rect.h as u32))?;
         w.set_position(PhysicalPosition::new(rect.x, rect.y))?;
@@ -81,6 +71,35 @@ pub fn start(app: &AppHandle, w: &WebviewWindow, skip: bool) -> tauri::Result<()
         grow(&handle, true);
     });
     Ok(())
+}
+
+/// Where the window ends up (pure): the restored rect, or the default size when it is smaller than
+/// the minimum, kept inside the work area so its title bar stays reachable (window-state saves
+/// physical px, so a size saved at one display scale can be too large at another); the whole work
+/// area when maximized.
+fn target_rect(restored: Rect, scale: f64, area: Option<Rect>, maximized: bool) -> Rect {
+    if maximized && let Some(a) = area {
+        return a;
+    }
+    let mut rect = restored;
+    // A state saved while the splash was up (closed during it) is no size to grow to.
+    if f64::from(rect.w) < MIN.0 * scale || f64::from(rect.h) < MIN.1 * scale {
+        let (w, h) = ((DEFAULT.0 * scale) as i32, (DEFAULT.1 * scale) as i32);
+        rect = match area {
+            Some(a) => centered(a, w, h),
+            None => Rect { w, h, ..rect },
+        };
+    }
+    match area {
+        Some(a) => fit(rect, a),
+        None => rect,
+    }
+}
+
+/// `r` moved, and shrunk only if larger, to lie inside `a`.
+fn fit(r: Rect, a: Rect) -> Rect {
+    let (w, h) = (r.w.min(a.w), r.h.min(a.h));
+    Rect { x: r.x.clamp(a.x, a.x + a.w - w), y: r.y.clamp(a.y, a.y + a.h - h), w, h }
 }
 
 /// A `w` × `h` rect centered on `on`.
@@ -179,5 +198,42 @@ mod tests {
         assert_eq!(lerp(a, b, 0.5), Rect { x: 530, y: 265, w: 860, h: 550 });
         // Centered on the target, as the grow starts.
         assert_eq!(centered(b, 440, 300), a);
+    }
+
+    /// A 1920 × 1200 screen with a hidden taskbar, the work area of the failed run.
+    const SCREEN: Rect = Rect { x: 0, y: 0, w: 1920, h: 1200 };
+
+    fn inside(r: Rect, a: Rect) -> bool {
+        r.x >= a.x && r.y >= a.y && r.x + r.w <= a.x + a.w && r.y + r.h <= a.y + a.h
+    }
+
+    #[test]
+    fn a_state_saved_at_125_percent_fits_the_screen_at_200_percent() {
+        // The failed run: 1472 × 923 at (23, 14), saved at 125 %, restored at 200 %, where it is
+        // under the minimum, so the default size is used: 2560 × 1600 at (-320, -200) before the fix.
+        let saved = Rect { x: 23, y: 14, w: 1472, h: 923 };
+        let r = target_rect(saved, 2.0, Some(SCREEN), false);
+        assert!(inside(r, SCREEN), "the title bar and footer stay on the screen: {r:?}");
+        assert_eq!(r, SCREEN, "the default size is larger than this screen, so it fills it");
+    }
+
+    #[test]
+    fn a_valid_saved_position_is_kept() {
+        // The same state at the scale it was saved at: on the screen, at least the minimum size.
+        let saved = Rect { x: 23, y: 14, w: 1472, h: 923 };
+        assert_eq!(target_rect(saved, 1.25, Some(SCREEN), false), saved);
+        // A window that fits but hangs off an edge is moved back on, keeping its size.
+        let off = Rect { x: -300, y: -40, w: 1472, h: 923 };
+        assert_eq!(target_rect(off, 1.25, Some(SCREEN), false), Rect { x: 0, y: 0, w: 1472, h: 923 });
+        // A second monitor to the right: a position there is kept.
+        let right = Rect { x: 1920, y: 0, w: 2560, h: 1440 };
+        let there = Rect { x: 2100, y: 100, w: 1600, h: 1000 };
+        assert_eq!(target_rect(there, 1.0, Some(right), false), there);
+    }
+
+    #[test]
+    fn maximized_fills_the_work_area() {
+        let saved = Rect { x: -9, y: -9, w: 1928, h: 1216 };
+        assert_eq!(target_rect(saved, 2.0, Some(SCREEN), true), SCREEN);
     }
 }
