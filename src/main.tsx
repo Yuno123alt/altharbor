@@ -5,8 +5,9 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./theme.css";
 import App from "./App";
-import { accentTokens, ACCENT_KEY, applyAccent, applyStyle, DECOR_KEY, STYLE_KEY, THEME_KEY } from "./app/theme";
+import { accentTokens, ACCENT_KEY, applyAccent, applyStyle, DECOR_KEY, MATERIAL_KEY, STYLE_KEY, THEME_KEY } from "./app/theme";
 import { api, debugLog } from "./api";
+import { watchPanels } from "./app/glassLens";
 import { loadLastLang, t } from "./i18n";
 import { LayoutPreview, type PreviewData } from "./features/launch/LayoutPreview";
 import { assertMotionTokens, installReactive, installReducedMotion } from "./ui/motion";
@@ -73,6 +74,7 @@ try {
   const theme = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
   const root = document.documentElement;
   if (theme === "light") root.dataset.theme = theme;
+  if (localStorage.getItem(MATERIAL_KEY) === "glass") root.dataset.material = "glass";
   // The Christmas look (never chosen by date): only what the user picked last time.
   applyStyle(localStorage.getItem(STYLE_KEY), localStorage.getItem(DECOR_KEY) !== "off");
   const accent = localStorage.getItem(ACCENT_KEY);
@@ -106,6 +108,7 @@ if (!preview && (import.meta.env.DEV || import.meta.env.MODE === "demo") && !("_
 if (import.meta.env.DEV) assertMotionTokens();
 
 if (!preview) installSounds();
+if (!preview) watchPanels();
 
 // Dev only (?gallery): every primitive in its states. Dead code in production builds.
 const gallery = import.meta.env.DEV && new URLSearchParams(location.search).has("gallery") ? await import("./dev/GalleryRoot") : null;

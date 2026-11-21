@@ -16,6 +16,7 @@
 @import "./styles/motion.css";
 @import "./styles/harbor.css";
 @import "./styles/christmas.css";
+@import "./styles/clear-glass.css";
 
 /* Utilities: bg-surface, text-fg-2, border-edge, text-ok ... Only the colours in use are mapped;
    Tailwind's own palette is off: colour comes from tokens. */

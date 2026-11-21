@@ -1,0 +1,186 @@
+// Clear Glass edge refraction: an SVG displacement map per glass surface, neutral in the centre and bending the
+// backdrop inward across the rounded rim (ported from the approved design-preview example). Only used while
+// <html data-material="glass">; the CSS reads it through --glass-lens and falls back to blur alone without it.
+export type LensKind = "pill" | "menu" | "panel";
+
+const KINDS: Record<LensKind, { bevel: number; scale: number; bottom?: number }> = {
+  pill: { bevel: 12, scale: 20 },
+  // A narrow bottom bevel so text under the open Menu is not smeared upward.
+  menu: { bevel: 24, scale: 60, bottom: 11 },
+  panel: { bevel: 22, scale: 38 },
+};
+
+const supported = typeof CSS !== "undefined" && CSS.supports("backdrop-filter", "url(#x) blur(1px)");
+let defs: SVGDefsElement | null = null;
+let next = 0;
+
+function filterFor(id: string, scale: number) {
+  if (!defs) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+    defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    svg.append(defs);
+    document.body.append(svg);
+  }
+  const f = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+  for (const [a, v] of Object.entries({ id, x: "0", y: "0", width: "100%", height: "100%", "color-interpolation-filters": "sRGB" })) f.setAttribute(a, v);
+  f.innerHTML = `<feImage width="100%" height="100%" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>`;
+  defs.append(f);
+  return f;
+}
+
+/** The displacement map: R/G = 128 is no bend; across the bevel the backdrop is sampled from further inside. */
+export function bevelMap(width: number, height: number, radius: number, bevelWidth: number, bottomBevel = bevelWidth) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  const px = ctx.createImageData(width, height);
+  const halfX = width / 2 - radius, halfY = height / 2 - radius;
+  const bevel = Math.min(bevelWidth, height / 2);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const dx = x + 0.5 - width / 2, dy = y + 0.5 - height / 2;
+    const ex = Math.abs(dx) - halfX, ey = Math.abs(dy) - halfY;
+    const nx = Math.max(ex, 0), ny = Math.max(ey, 0), corner = Math.hypot(nx, ny);
+    const d = corner + Math.min(Math.max(ex, ey), 0) - radius;
+    const nX = corner ? nx / corner : Number(ex > ey), nY = corner ? ny / corner : Number(ex <= ey);
+    const bw = dy > 0 ? bevel + (Math.min(bottomBevel, bevel) - bevel) * nY : bevel;
+    const s = d >= 0 || d <= -bw ? 0 : Math.sin((Math.PI * -d) / bw) ** 1.5;
+    const i = (y * width + x) * 4;
+    px.data[i] = 128 - Math.sign(dx) * nX * s * 118;
+    px.data[i + 1] = 128 - Math.sign(dy) * nY * s * 118;
+    px.data[i + 2] = 128;
+    px.data[i + 3] = 255;
+  }
+  ctx.putImageData(px, 0, 0);
+  return canvas.toDataURL();
+}
+
+const off = () => document.documentElement.dataset.material !== "glass" || matchMedia("(prefers-reduced-transparency: reduce), (forced-colors: active)").matches;
+
+/** React ref callback factory (create once, at module level, so React keeps the same callback): gives the element its own lens while it is mounted. During a live resize the old
+ * map stretches and is rebuilt once the size has held for 140 ms. */
+export function lensRef(kind: LensKind) {
+  return (el: HTMLElement | null) => {
+    if (!el || !supported) return;
+    const id = `glass-lens-${next++}`;
+    const filter = filterFor(id, KINDS[kind].scale);
+    let size = "", timer = 0;
+    const build = () => {
+      if (off() || !el.offsetWidth || !el.offsetHeight) return;
+      const key = `${el.offsetWidth}x${el.offsetHeight}`;
+      if (key === size) return;
+      size = key;
+      // A long settings list (a 1000×1050 px panel) re-filtered on every glow move took Performance presets to
+      // 30 fps on integrated graphics; such panels keep blur and rim, and their controls carry the motion.
+      if (kind === "panel" && el.offsetWidth * el.offsetHeight > 700_000) return void el.style.removeProperty("--glass-lens");
+      const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, el.offsetWidth / 2, el.offsetHeight / 2);
+      filter.firstElementChild!.setAttribute("href", bevelMap(el.offsetWidth, el.offsetHeight, r, KINDS[kind].bevel, KINDS[kind].bottom));
+      el.style.setProperty("--glass-lens", `url(#${id})`);
+    };
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      if (!size) build();
+      else timer = window.setTimeout(build, 140);
+    });
+    observer.observe(el);
+    // The material can be switched while mounted: build on the switch, never before.
+    const material = new MutationObserver(build);
+    material.observe(document.documentElement, { attributes: true, attributeFilter: ["data-material"] });
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      material.disconnect();
+      filter.remove();
+      el.style.removeProperty("--glass-lens");
+    };
+  };
+}
+
+export const pillLens = lensRef("pill");
+export const menuLens = lensRef("menu");
+export const panelLens = lensRef("panel");
+
+const PANELS = ".hb-panel, .panel, .hb-note, .empty";
+// Lens only: large floating surfaces, and the preset cards (their glow and tilt come with the controls below).
+const FLOATS = ".dlg, .acc-sheet, .drawer, .preset";
+
+/** Gives every page panel its lens and the pointer glow, wherever a view renders one, so no view has to know.
+ * Maps are only built while Clear Glass is on (see `off`). */
+export function watchPanels() {
+  if (!supported) return;
+  const attached = new Map<Element, (() => void) | void>();
+  const scan = () => {
+    for (const el of document.querySelectorAll<HTMLElement>(`${PANELS}, ${FLOATS}`)) if (!attached.has(el)) attached.set(el, panelLens(el));
+    for (const [el, cleanup] of attached) if (!el.isConnected) { cleanup?.(); attached.delete(el); }
+  };
+  let queued = 0;
+  new MutationObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; scan(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  scan();
+
+  // The cobalt glow follows the pointer, and the panel and the control under it tilt, each on its own: panels up to
+  // 1.5°, cards and buttons 3°, icon keys 4°. The Menu tilts itself (Harbor.tsx) and Windows' caption keys never do.
+  let panelLit: Lit = null, controlLit: Lit = null, frame = 0, last: PointerEvent | null = null;
+  const update = () => {
+    frame = 0;
+    const e = last!;
+    const still = e.pointerType === "touch" || "rm" in document.documentElement.dataset ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches || off();
+    const target = still ? null : (e.target as Element | null);
+    const control = target?.closest?.<HTMLElement>(CONTROLS) ?? null;
+    const panel = target?.closest?.<HTMLElement>(TILT_PANELS) ?? null;
+    controlLit = follow(controlLit, control && !skip(control) ? control : null, e, (el) => (el.matches(".menu-item") ? 2 : el.offsetWidth < 64 ? 4 : 3));
+    // Someone typing in a panel reads it steady.
+    const typing = panel?.contains(document.activeElement) && document.activeElement?.matches("input, textarea, select, [contenteditable]");
+    // Under a tilting control its panel all but holds still, so the two never add up past a control's tilt.
+    panelLit = follow(panelLit, panel && !skip(panel) && !typing ? panel : null, e, (el) => (controlLit && el.contains(controlLit.el) ? 0.5 : 1.5));
+  };
+  document.addEventListener("pointermove", (e) => {
+    last = e;
+    if (!frame) frame = requestAnimationFrame(update);
+  }, { passive: true });
+  // Leaving the window or scrolling (the kept rectangles move) lets both settle.
+  const settleAll = () => { panelLit = follow(panelLit, null, null, () => 0); controlLit = follow(controlLit, null, null, () => 0); };
+  document.addEventListener("pointerleave", settleAll);
+  document.addEventListener("scroll", settleAll, { capture: true, passive: true });
+}
+
+type Lit = { el: HTMLElement; rect: DOMRect } | null;
+const CONTROLS = ".btn, .wc, .app-menu-btn, .switch, .preset, .chip, .seg-group, .menu-item";
+// Dialogs and sheets stay still: their open and close animation owns `transition`, and a modal is read, not played with.
+const TILT_PANELS = ".hb-panel, .panel, .hb-note, .empty";
+const settling = new WeakMap<HTMLElement, number>();
+// Overview's client cards are dragged to reorder and animate `transform` themselves; their buttons still tilt.
+// An empty state inside a panel is part of that panel (no glass on glass).
+const skip = (el: HTMLElement) => !!el.closest("#harbor-menu, .caption-btn") || el.matches(":disabled, [aria-disabled='true'], .home-grid > .tile") ||
+  (el.matches(".empty") && !!el.parentElement?.closest(".panel, .hb-panel"));
+
+/** Keeps the lit element while the pointer stays inside the rectangle it had when the pointer arrived (a tilted
+ * edge then can't flicker the hover off), tilts it toward the pointer, and lets the last one settle flat. */
+function follow(lit: Lit, found: HTMLElement | null, e: PointerEvent | null, degrees: (el: HTMLElement) => number): Lit {
+  const r = lit?.rect;
+  const keep = e && lit && lit.el.isConnected && !skip(lit.el) && e.clientX >= r!.left && e.clientX <= r!.right && e.clientY >= r!.top && e.clientY <= r!.bottom;
+  const next: Lit = keep ? lit : found ? (lit?.el === found ? lit : { el: found, rect: found.getBoundingClientRect() }) : null;
+  if (lit && lit.el !== next?.el) {
+    const el = lit.el;
+    delete el.dataset.tilting;
+    for (const v of ["--glass-x", "--glass-y", "--glass-rx", "--glass-ry"]) el.style.removeProperty(v);
+    // The tilt rule stays until the element is flat again (transition 200 ms), so it settles instead of snapping.
+    settling.set(el, window.setTimeout(() => delete el.dataset.glassTilt, 260));
+  }
+  if (!next || !e) return next;
+  const { el, rect } = next;
+  clearTimeout(settling.get(el));
+  const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+  const deg = degrees(el);
+  el.dataset.glassTilt = "";
+  el.dataset.tilting = "";
+  el.style.setProperty("--glass-x", `${e.clientX - rect.left}px`);
+  el.style.setProperty("--glass-y", `${e.clientY - rect.top}px`);
+  el.style.setProperty("--glass-rx", `${((0.5 - y) * deg * 2).toFixed(2)}deg`);
+  el.style.setProperty("--glass-ry", `${((x - 0.5) * deg * 2).toFixed(2)}deg`);
+  return next;
+}
