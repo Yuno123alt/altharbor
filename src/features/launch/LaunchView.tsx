@@ -16,6 +16,11 @@ import { toastError } from "../../ui/Toast";
 import { accountName, Avatar } from "../accounts/shared";
 import { AccountPicker } from "./AccountPicker";
 import { FavouriteDialog, FavouritesRow } from "./Favourites";
+import { ProfileReview } from "./ProfilesView";
+import type { FailedReview } from "../harbor/recovery";
+
+/** A launch reviewed in Play before anything launches: Sessions' failed accounts, or Home's last launch. */
+export type StagedReview = FailedReview & { kind: "failed" | "last" };
 import { JoinDialog } from "./JoinDialog";
 import { LaunchButton } from "./LaunchButton";
 import { launchBlocked, launchOne, launchSame, launchStep, sessionFps, useLaunchActivity, useSessionFps } from "./launchQueue";
@@ -91,7 +96,7 @@ function Option({ id, label, hint, more, children, below }: { id: string; label:
 type Chip = { key: string; text: string; edit?: string };
 
 /** Play: who plays (left), where and the launch (right). Two columns when there is room, else stacked. */
-export function LaunchView({ accounts, picked, setPicked, sameServer, setSameServer, draft, setDraft, onAdd, onServers, onPickFavourite, onHome, onAccounts, onSettings, onSessions }: {
+export function LaunchView({ accounts, picked, setPicked, sameServer, setSameServer, draft, setDraft, onAdd, onServers, onPickFavourite, onHome, onAccounts, onSettings, onSessions, staged = null }: {
   accounts: AccountSummary[];
   picked: number[];
   setPicked: Dispatch<SetStateAction<number[]>>;
@@ -107,6 +112,8 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
   onAccounts: () => void;
   onSettings: () => void;
   onSessions: () => void;
+  /** Sessions' failed accounts or Home's last launch, reviewed here before anything launches. */
+  staged?: StagedReview | null;
 }) {
   const favourites = useFavourites();
   const multi = useMultiStatus().data;
@@ -331,6 +338,22 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
                   </span>
                 </div>
                 <FavouritesRow accounts={accounts} active={draft.favId} onPick={onPickFavourite} />
+                {fav ? (
+                  <ProfileReview title={t("review.title", { name: fav.name })} saved={fav.accountIds} target={fav.target} accounts={accounts} instances={instances} onAccounts={onAccounts} />
+                ) : (
+                  staged && (
+                    <ProfileReview
+                      title={t(staged.kind === "last" ? "review.lastTitle" : "review.failedTitle")}
+                      note={t(staged.kind === "last" ? "review.lastNote" : "review.failedNote")}
+                      saved={staged.accountIds}
+                      target={staged.target}
+                      missing={staged.missing}
+                      accounts={accounts}
+                      instances={instances}
+                      onAccounts={onAccounts}
+                    />
+                  )
+                )}
                 <TargetField
                   draft={draft}
                   setDraft={setDraft}
@@ -533,7 +556,7 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
                   onLaunch={launch}
                 />
               </Collapse>
-              <LaunchProgress onPick={setPicked} onSessions={onSessions} />
+              <LaunchProgress onPick={setPicked} onSessions={onSessions} folded={!!staged} />
             </div>
           </div>
         </div>

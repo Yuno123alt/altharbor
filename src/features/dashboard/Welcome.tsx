@@ -88,7 +88,7 @@ function QuickPlay({ accounts, onPick }: { accounts: AccountSummary[]; onPick?: 
 /** Home with nothing running: three steps to a first game (no accounts), the way back in (all signed
  * out), or the way to a game and the favourites (idle). `toolbar` and `extra` go in the header,
  * `notice` under it. */
-export function Welcome({ accounts, toolbar, extra, notice, onAdd, onImport, onAccounts, onPickFavourite }: {
+export function Welcome({ accounts, toolbar, extra, notice, onAdd, onImport, onAccounts, onPickFavourite, shortcuts }: {
   accounts: AccountSummary[];
   toolbar: ReactNode;
   extra: ReactNode;
@@ -97,6 +97,8 @@ export function Welcome({ accounts, toolbar, extra, notice, onAdd, onImport, onA
   onImport: () => void;
   onAccounts: () => void;
   onPickFavourite?: (f: Favourite) => void;
+  /** Home's shortcuts, above the favourites (there are none with no accounts). */
+  shortcuts?: ReactNode;
 }) {
   const head = (title: string, lead: string, end?: ReactNode) => (
     <>
@@ -149,6 +151,7 @@ export function Welcome({ accounts, toolbar, extra, notice, onAdd, onImport, onA
             {t("app.nav.accounts")}
           </Button>
         </div>
+        {shortcuts}
       </>
     );
 
@@ -160,6 +163,7 @@ export function Welcome({ accounts, toolbar, extra, notice, onAdd, onImport, onA
           {t("home.chooseGame")}
         </Button>
       </div>
+      {shortcuts}
       <QuickPlay accounts={accounts} onPick={onPickFavourite} />
     </>
   );

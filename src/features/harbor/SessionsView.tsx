@@ -4,15 +4,17 @@
 import "./pages.css";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api, type AccountSummary, type Instance } from "../../api";
 import { qk, useInstances, useMetrics } from "../../data";
 import { fmtDate, t, type Key } from "../../i18n";
 import { requestNavigation } from "../../app/navigation";
 import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { StatusPill } from "../../ui/Status";
 import { useStored } from "../../ui/stored";
-import { toastError } from "../../ui/Toast";
+import { toast, toastError } from "../../ui/Toast";
 import { accountName, Avatar } from "../accounts/shared";
 import { LoadError } from "../dashboard/DashboardView";
 import { useThumbnail } from "../dashboard/useThumbnail";
@@ -20,6 +22,7 @@ import { useLaunchActivity, type LaunchRow } from "../launch/launchQueue";
 import { isRunning, STATE_TONE, STATES, useNow } from "../launch/Running";
 import { mb, NONE, pct } from "../monitor/format";
 import { clearActivity, logActivity, useActivity, type Activity } from "./activity";
+import { diagnosticReport, failedReview, nextAction, type FailedReview } from "./recovery";
 import { countShown, sessionsState } from "./sessionsState";
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -41,7 +44,15 @@ const QUEUE_NOTE: Record<"queued" | "ticket" | "starting" | "joining", Key> = {
 };
 const waiting = (r: LaunchRow): r is LaunchRow & { stage: { kind: keyof typeof QUEUE_NOTE } } => r.stage.kind in QUEUE_NOTE;
 
-export function SessionsView({ accounts }: { accounts: AccountSummary[] }) {
+export function SessionsView({ accounts, onReviewFailed, onAccount, onLimit }: {
+  accounts: AccountSummary[];
+  /** Play with the launch's destination and only its failed accounts, for review (never a launch). */
+  onReviewFailed: (r: FailedReview) => void;
+  /** Accounts, with this one open (to sign in again or verify). */
+  onAccount: (id: number) => void;
+  /** Resources, at the limits that hold launches. */
+  onLimit: () => void;
+}) {
   const status = useQuery({ queryKey: ["resources-status"], queryFn: api.resourcesStatus, refetchInterval: 2000 });
   const gate = status.data?.gate ?? null;
   const [previews, setPreviews] = useStored("altharbor.sessions.previews", (s) => s === "on", (on) => (on ? "on" : "off"));
@@ -71,7 +82,7 @@ export function SessionsView({ accounts }: { accounts: AccountSummary[] }) {
             <b>{t("harbor.status.paused", { reason: gate })}</b>
             <p className="hb-muted">
               {t("harbor.sessions.pausedHint")}{" "}
-              <button type="button" className="hb-link" onClick={() => requestNavigation("resources")}>
+              <button type="button" className="hb-link" onClick={onLimit}>
                 {t("harbor.sessions.openPerformance")}
               </button>
             </p>
@@ -109,7 +120,7 @@ export function SessionsView({ accounts }: { accounts: AccountSummary[] }) {
             </div>
           )}
         </section>
-        <Queue gate={gate} />
+        <Queue gate={gate} onReviewFailed={onReviewFailed} onAccount={onAccount} />
       </div>
 
       <Log accounts={accounts} />
@@ -230,12 +241,18 @@ function Preview({ id, name }: { id: string; name: string }) {
   return <canvas ref={canvas} className="hb-preview" role="img" aria-label={painted ? t("harbor.sessions.previewOf", { name }) : t("harbor.sessions.noPreview")} />;
 }
 
-function Queue({ gate }: { gate: string | null }) {
+function Queue({ gate, onReviewFailed, onAccount }: { gate: string | null; onReviewFailed: (r: FailedReview) => void; onAccount: (id: number) => void }) {
   const a = useLaunchActivity();
   const rows = a?.rows.filter(waiting) ?? [];
   // Failures stay in sight here after Play, with Roblox's reason, until the launch is dismissed.
   const failed = a?.rows.filter((r) => r.stage.kind === "failed") ?? [];
+  // Cancelled ones never started: said so, apart from the waiting and the failed.
+  const cancelled = a?.rows.filter((r) => r.stage.kind === "cancelled") ?? [];
   const live = !!a && !a.done && rows.length > 0;
+  // The report's text as the launch stood when asked for: what the preview shows is what is copied.
+  const [report, setReport] = useState<string | null>(null);
+  const openReport = () => a && setReport(diagnosticReport({ kind: a.kind, target: a.target, rows: a.rows, done: a.done, stopped: a.stopped, note: a.note, gate }));
+  const name = (r: LaunchRow) => (r.account ? accountName(r.account) : t("dashboard.account", { id: r.accountId }));
   return (
     <section aria-labelledby="hb-queue">
       <h2 id="hb-queue" className="hb-h2">
@@ -252,7 +269,7 @@ function Queue({ gate }: { gate: string | null }) {
         </div>
         {/* Why the batch waits (its note): the paused-for-resources reason among them. */}
         {a?.note && !a.done && <p className="hb-queue-note" role="status">{a.note}</p>}
-        {rows.length || failed.length ? (
+        {rows.length || failed.length || cancelled.length ? (
           <ol className="hb-queue-list">
             {rows.map((r) => (
               <li key={r.accountId}>
@@ -263,21 +280,85 @@ function Queue({ gate }: { gate: string | null }) {
                 </span>
               </li>
             ))}
-            {failed.map((r) => (
-              <li key={r.accountId} data-stage="failed">
+            {cancelled.map((r) => (
+              <li key={r.accountId} data-stage="cancelled">
                 {r.account && <Avatar account={r.account} size={28} />}
                 <span className="min-w-0">
-                  <b className="block truncate">{r.account ? accountName(r.account) : t("dashboard.account", { id: r.accountId })}</b>
-                  <span className="hb-failed">{r.stage.kind === "failed" && t("launch.batch.failedNote", { message: r.stage.message })}</span>
+                  <b className="block truncate">{name(r)}</b>
+                  <span className="hb-muted">{t("harbor.sessions.cancelledNote")}</span>
                 </span>
               </li>
             ))}
+            {failed.map((r) => {
+              // One next action per failure: the account to check, that it is gone, or the report.
+              const act = nextAction(r);
+              return (
+                <li key={r.accountId} data-stage="failed">
+                  {r.account && <Avatar account={r.account} size={28} />}
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate">{name(r)}</b>
+                    <span className="hb-failed">{r.stage.kind === "failed" && t("launch.batch.failedNote", { message: r.stage.message })}</span>
+                  </span>
+                  {act?.kind === "account" ? (
+                    <button type="button" className="hb-link flex-none" aria-label={`${t("harbor.sessions.checkAccount")}: ${name(r)}`} onClick={() => onAccount(act.accountId)}>
+                      {t("harbor.sessions.checkAccount")}
+                    </button>
+                  ) : act?.kind === "missing" ? (
+                    <span className="hb-muted flex-none">{t("harbor.sessions.notStored")}</span>
+                  ) : (
+                    act?.kind === "diagnostic" && (
+                      <button type="button" className="hb-link flex-none" aria-label={`${t("harbor.sessions.copyReport")}: ${name(r)}`} onClick={openReport}>
+                        {t("harbor.sessions.copyReport")}
+                      </button>
+                    )
+                  )}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="hb-empty">{t("harbor.sessions.queueEmpty")}</p>
         )}
+        {a && failed.length > 0 && (
+          <div className="hb-queue-actions">
+            <Button size="md" icon="play" onClick={() => onReviewFailed(failedReview(a.target, a.rows))}>{t("harbor.sessions.reviewFailed")}</Button>
+            <Button size="md" variant="ghost" icon="copy" onClick={openReport}>{t("harbor.sessions.copyReport")}</Button>
+          </div>
+        )}
       </div>
+      <ReportDialog text={report} onClose={() => setReport(null)} />
     </section>
+  );
+}
+
+/** The report as it will be copied: the launch text through the app's diagnostic masking (cookies,
+ * passwords, tokens, links' queries, access codes, the user folder, account names), shown first and
+ * copied only on Copy report, exactly as shown. */
+function ReportDialog({ text, onClose }: { text: string | null; onClose: () => void }) {
+  const safe = useQuery({ queryKey: ["sessions-report", text], queryFn: () => api.debugCopyText(text!), enabled: text !== null, gcTime: 0, staleTime: Infinity });
+  const shown = text !== null ? safe.data : undefined;
+  const copy = () => {
+    if (shown === undefined) return;
+    writeText(shown).then(() => {
+      toast(t("harbor.sessions.reportCopied"));
+      onClose();
+    }, toastError);
+  };
+  return (
+    <Dialog open={text !== null} onClose={onClose} title={t("harbor.sessions.reportTitle")} width={600} describedBy="hb-report-text">
+      <p id="hb-report-text" className="dlg-body text-fg-2">{t("harbor.sessions.reportText")}</p>
+      {safe.isError ? (
+        <p role="alert" className="alert">{t("harbor.sessions.reportFailed")}</p>
+      ) : (
+        <pre className="well mono hb-report selectable" tabIndex={0} aria-label={t("harbor.sessions.reportTitle")} aria-busy={shown === undefined}>
+          {shown ?? t("common.loading")}
+        </pre>
+      )}
+      <div className="dlg-foot">
+        <button type="button" className="btn" onClick={onClose} data-autofocus>{t("common.cancel")}</button>
+        <button type="button" className="btn btn-primary" onClick={copy} aria-disabled={shown === undefined || undefined}>{t("harbor.sessions.reportCopy")}</button>
+      </div>
+    </Dialog>
   );
 }
 

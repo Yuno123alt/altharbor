@@ -15,6 +15,7 @@ import { friendly, toast, toastError } from "../../ui/Toast";
 import { reordered } from "../dashboard/homeLayout";
 import { useGridDrag } from "../dashboard/useGridDrag";
 import { AccountPicker } from "./AccountPicker";
+import { unpinDeleted } from "./ProfilesView";
 import "./launch.css";
 
 const MENU = "fav-menu";
@@ -42,6 +43,7 @@ export function FavouritesRow({ accounts, active, onPick }: {
     mutationFn: (f: Favourite) => api.favouriteRemove(f.id),
     onSuccess: (_, f) => {
       removed.current = true;
+      unpinDeleted(f.id);
       qc.setQueryData<Favourite[]>(qk.favourites, (l) => l?.filter((x) => x.id !== f.id));
       toast(t("launch.fav.deleted", { name: f.name }));
     },

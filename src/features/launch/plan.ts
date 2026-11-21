@@ -61,3 +61,35 @@ export function planLaunch(accounts: AccountSummary[], picked: readonly number[]
 /** The ids that decide what Launch does; two plans with the same key launch the same way. */
 export const planKey = (p: LaunchPlan) =>
   [p.eligible, p.already, p.running.map((r) => r.account), p.skipped.map((s) => s.account)].map((list) => list.map((a) => a.id).join(",")).join("|");
+
+export type ProfileReview = {
+  /** Signed in, no live client: what a launch would start. */
+  launch: AccountSummary[];
+  /** Live in the destination already. */
+  already: AccountSummary[];
+  /** Live somewhere else: a profile never moves them; Play asks first, as for any pick. */
+  elsewhere: AccountSummary[];
+  /** Saved but signed out, asked to verify, or never checked: shown, not picked. */
+  attention: LaunchPlan["skipped"];
+  /** Saved ids with no stored account (deleted since; an old backup can still carry them). */
+  missing: number;
+  /** A favourite with no saved accounts: the destination alone, nothing preselected. */
+  destinationOnly: boolean;
+  /** What Play picks: the signed-in saved accounts, as picking a favourite always has. */
+  preselect: number[];
+};
+
+/** A launch profile (a favourite) reviewed in Play before anything launches: read only, never a launch. */
+export function profileReview(accounts: AccountSummary[], saved: readonly number[], instances: Instance[], target: LaunchTarget | null): ProfileReview {
+  const plan = planLaunch(accounts, saved, instances, target);
+  const stored = new Set(plan.selected.map((a) => a.id));
+  return {
+    launch: plan.eligible,
+    already: plan.already,
+    elsewhere: plan.running.map((r) => r.account),
+    attention: plan.skipped,
+    missing: new Set(saved.filter((id) => !stored.has(id))).size,
+    destinationOnly: saved.length === 0,
+    preselect: plan.selected.filter((a) => a.status === "valid").map((a) => a.id),
+  };
+}

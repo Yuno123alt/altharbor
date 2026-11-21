@@ -124,7 +124,7 @@ function Safeguards({ data }: { data: PressureStatus }) {
   };
   return (
     <section className="hb-panel hb-panel-pad" aria-labelledby="hb-safe" aria-busy={saving}>
-      <h2 id="hb-safe" className="hb-h2">{t("harbor.perf.safeguards")}</h2>
+      <h2 id="hb-safe" className="hb-h2" tabIndex={-1}>{t("harbor.perf.safeguards")}</h2>
       <div className="hb-setting">
         <div>
           <b id="hb-reserve">{t("harbor.perf.reserve")}</b>

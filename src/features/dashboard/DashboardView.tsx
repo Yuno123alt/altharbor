@@ -22,6 +22,8 @@ import { usePreviewFps } from "./previewFps";
 import { Trouble } from "./Trouble";
 import { useGridDrag } from "./useGridDrag";
 import { Welcome } from "./Welcome";
+import { HomeShortcuts } from "./HomeShortcuts";
+import type { LastLaunch } from "./shortcuts";
 
 /** True once `on` has lasted `ms`: a quick load shows no placeholder at all. */
 function useLate(on: boolean, ms: number) {
@@ -237,7 +239,7 @@ function Clients({ accounts, home, list, running, detailed, setDetailed, extra }
 
 /** Home without a tab open: the running clients, or with none the way to a first game; how the
  * client list is loading or why it failed; then what recently closed. */
-function Overview({ accounts, home, extra, onAdd, onImport, onAccounts, onPickFavourite }: {
+function Overview({ accounts, home, extra, onAdd, onImport, onAccounts, onPickFavourite, shortcuts }: {
   accounts: AccountSummary[];
   home: HomeTabs;
   extra: ReactNode;
@@ -245,6 +247,7 @@ function Overview({ accounts, home, extra, onAdd, onImport, onAccounts, onPickFa
   onImport: () => void;
   onAccounts: () => void;
   onPickFavourite?: (f: Favourite) => void;
+  shortcuts?: ShortcutActions;
 }) {
   const instances = useInstances();
   const [detailed, setDetailed] = useHomeDetailed();
@@ -253,12 +256,17 @@ function Overview({ accounts, home, extra, onAdd, onImport, onAccounts, onPickFa
   if (!instances.data) return failed || (late ? <Loading detailed={detailed} /> : null);
   const list = instances.data;
   const running = list.filter(isRunning);
+  // None while there are no accounts: Add an account stays the one thing to do.
+  const sc = shortcuts && accounts.length > 0 && <HomeShortcuts accounts={accounts} {...shortcuts} />;
   return (
     <>
       {/* A refresh failed: what was there stays, with the way to ask again. */}
       {failed}
       {running.length > 0 ? (
-        <Clients accounts={accounts} home={home} list={list} running={running} detailed={detailed} setDetailed={setDetailed} extra={extra} />
+        <>
+          <Clients accounts={accounts} home={home} list={list} running={running} detailed={detailed} setDetailed={setDetailed} extra={extra} />
+          {sc}
+        </>
       ) : (
         <Welcome
           accounts={accounts}
@@ -270,6 +278,7 @@ function Overview({ accounts, home, extra, onAdd, onImport, onAccounts, onPickFa
           onImport={onImport}
           onAccounts={onAccounts}
           onPickFavourite={onPickFavourite}
+          shortcuts={sc}
         />
       )}
       <EndedPanel accounts={accounts} />
@@ -280,7 +289,10 @@ function Overview({ accounts, home, extra, onAdd, onImport, onAccounts, onPickFa
 
 /** Every running client at a glance, with a picture of its window, and the window tools; with
  * nothing running, the way to the first game. Home's tabs (News, Overview, accounts) sit above it. */
-export function DashboardView({ accounts, home, onAdd, onImport, onAccounts, onPickFavourite }: {
+/** Home's shortcuts open Play's review (a profile, the last launch) or Sessions (the active batch). */
+type ShortcutActions = { onReviewProfile: (f: Favourite) => void; onReviewLast: (r: LastLaunch) => void; onSessions: () => void };
+
+export function DashboardView({ accounts, home, onAdd, onImport, onAccounts, onPickFavourite, shortcuts }: {
   accounts: AccountSummary[];
   home: HomeTabs;
   onAdd: () => void;
@@ -288,11 +300,12 @@ export function DashboardView({ accounts, home, onAdd, onImport, onAccounts, onP
   onAccounts: () => void;
   /** Opens Play with this favourite's target and accounts. */
   onPickFavourite?: (f: Favourite) => void;
+  shortcuts?: ShortcutActions;
 }) {
   return (
     <main className="scroll flex-1 min-w-0 page flex flex-col gap-6">
       <AccountTabs accounts={accounts} home={home} onAdd={onAdd}>
-        {(extra) => <Overview accounts={accounts} home={home} extra={extra} onAdd={onAdd} onImport={onImport} onAccounts={onAccounts} onPickFavourite={onPickFavourite} />}
+        {(extra) => <Overview accounts={accounts} home={home} extra={extra} onAdd={onAdd} onImport={onImport} onAccounts={onAccounts} onPickFavourite={onPickFavourite} shortcuts={shortcuts} />}
       </AccountTabs>
     </main>
   );

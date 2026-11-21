@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { LoadFailed } from "../ui/Toast";
 import type { Favourite, SameServer, Settings, VaultStatus } from "../api";
-import { qk, useAccounts, useGroups, useInstances } from "../data";
+import { qk, useAccounts, useFavourites, useGroups, useInstances } from "../data";
 import { t } from "../i18n";
 import { AddAccountDialog, type Tab as AddTab } from "../features/accounts/AddAccountDialog";
 import { AccountRail } from "../features/dashboard/AccountRail";
@@ -12,6 +12,9 @@ import { useHomeTabs, useSectionOrder } from "../features/dashboard/homeLayout";
 import { LaunchFlight } from "../features/launch/LaunchButton";
 import { lastLaunchAccount } from "../features/launch/launchQueue";
 import { draftFor, EMPTY_DRAFT, type Draft } from "../features/launch/target";
+import { profileReview } from "../features/launch/plan";
+import type { FailedReview } from "../features/harbor/recovery";
+import type { StagedReview } from "../features/launch/LaunchView";
 import { AREAS, type SettingsArea } from "../features/settings/areas";
 import { jumpTo } from "../features/settings/jumpTo";
 import { useSplashPhase } from "../features/splash/phase";
@@ -43,6 +46,7 @@ const PerformanceView = lazyView(() => import("../features/performance/Performan
 const ServersView = lazyView(() => import("../features/servers/ServersView"), (m) => m.ServersView);
 const SettingsView = lazyView(() => import("../features/settings/SettingsView"), (m) => m.SettingsView);
 const SessionsView = lazyView(() => import("../features/harbor/SessionsView"), (m) => m.SessionsView);
+const ProfilesView = lazyView(() => import("../features/launch/ProfilesView"), (m) => m.ProfilesView);
 const ResourcesView = lazyView(() => import("../features/harbor/ResourcesView"), (m) => m.ResourcesView);
 const SignupView = lazyView(() => import("../features/harbor/SignupView"), (m) => m.SignupView);
 const AfkView = lazyView(() => import("../features/harbor/AfkView"), (m) => m.AfkView);
@@ -71,6 +75,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
   const accounts = useAccounts();
   const groups = useGroups();
   const instances = useInstances().data ?? [];
+  const favourites = useFavourites();
   // Dev preview only (dead code in production): `?view=accounts` opens on that view for renders.
   const [view, setView] = useState<View>(() => (import.meta.env.DEV && (new URLSearchParams(location.search).get("view") as View | null)) || "dashboard");
   // Dev preview only: `?area=appearance` with `?view=settings`.
@@ -84,6 +89,8 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
   });
   const [sameServer, setSameServer] = useState<SameServer>("off");
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  /** A review on show in Play (Sessions' failed accounts, Home's last launch); it goes when Play is left or a favourite is picked. */
+  const [staged, setStaged] = useState<StagedReview | null>(null);
   const homeTabs = useHomeTabs(accounts.data);
   const [sectionOrder, setSectionOrder] = useSectionOrder();
   // The game the Servers view shows.
@@ -137,6 +144,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
       return;
     }
     focusNext.current = opts.focus ? { view: next, to: opts.focus } : null;
+    if (next !== "launch") setStaged(null);
     if (next === wanted.current) return;
     wanted.current = next;
     markViewEntering();
@@ -236,11 +244,30 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
     setPicked(known);
     go("launch");
   };
-  const pickFavourite = (f: Favourite) => {
+  /** Fills Play from a favourite (a launch profile) and shows it there for review; never launches. Its
+   * signed-in saved accounts are picked; with saved accounts but none signed in, nothing is left picked
+   * (an earlier pick must not ride along unseen). A destination-only one keeps the current picks. */
+  const pickFavourite = (f: Favourite, review = false) => {
+    setStaged(null);
     setDraft(draftFor(f.target, f.id, f.name));
     const valid = f.accountIds.filter((id) => accounts.data?.some((a) => a.id === id && a.status === "valid"));
-    if (valid.length) setPicked(valid);
-    go("launch");
+    if (f.accountIds.length) setPicked(valid);
+    go("launch", review ? { focus: "#play-review" } : {});
+  };
+
+  /** Sessions' "Review failed accounts" and Home's "Review last launch": Play with that launch's
+   * destination (or empty, to enter again) and its accounts, the signed-in ones picked; never launches,
+   * moves or touches the queue. */
+  const review = (kind: StagedReview["kind"], r: FailedReview) => {
+    setDraft(r.target ? draftFor(r.target) : EMPTY_DRAFT);
+    setPicked(profileReview(accounts.data ?? [], r.accountIds, instances, r.target).preselect);
+    setStaged({ ...r, kind });
+    // No destination kept: the field to enter it again (the review's alert says why); else the review.
+    go("launch", { focus: r.target ? "#play-review" : "#launch-target" });
+  };
+  const openAccount = (id: number) => {
+    showAll();
+    setSelected(id);
   };
 
   const harbor = harborSkin();
@@ -252,7 +279,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
       label: s === "presets" ? t("harbor.nav.presets") : harbor && s === "home" ? t("harbor.nav.overview") : t(VIEW_NAME[v]),
       shortcut: shortcutFor(v),
       current: view === v,
-      count: s === "accounts" && accounts.data!.length > 0 ? accounts.data!.length : undefined,
+      count: s === "accounts" && accounts.data!.length > 0 ? accounts.data!.length : s === "profiles" && favourites.data?.length ? favourites.data.length : undefined,
       onSelect: () => (s === "servers" ? openServers() : s === "accounts" ? showAll() : go(v)),
     };
   };
@@ -318,6 +345,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
               onImport={() => openAdd("many")}
               onAccounts={showAll}
               onPickFavourite={pickFavourite}
+              shortcuts={{ onReviewProfile: (f) => pickFavourite(f, true), onReviewLast: (r) => review("last", r), onSessions: () => go("sessions") }}
             />
           ) : view === "accounts" ? (
             <AccountsView
@@ -349,6 +377,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
               onAccounts={showAll}
               onSettings={() => jumpTo("client")}
               onSessions={() => go("sessions")}
+              staged={staged}
             />
           ) : view === "browse" ? (
             <BrowseView accounts={accounts.data} ask={browseAsk} />
@@ -370,8 +399,10 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
             <PerformanceView />
           ) : view === "lab" ? (
             <LabView accounts={accounts.data} />
+          ) : view === "profiles" ? (
+            <ProfilesView accounts={accounts.data} instances={instances} onReview={(f) => pickFavourite(f, true)} onPlay={() => go("launch")} />
           ) : view === "sessions" ? (
-            <SessionsView accounts={accounts.data} />
+            <SessionsView accounts={accounts.data} onReviewFailed={(r) => review("failed", r)} onAccount={openAccount} onLimit={() => go("resources", { focus: "#hb-safe" })} />
           ) : view === "resources" ? (
             <ResourcesView instances={instances} onPresets={() => go("performance")} />
           ) : view === "afk" ? (

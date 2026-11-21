@@ -553,4 +553,73 @@
     outline: 2px solid var(--focus);
     outline-offset: 1px;
   }
+
+  /* Launch profiles: the saved favourites as cards (the preset card's look, so Clear Glass gives them glass
+     and tilt, and Harbor or reduced motion keep them still). A tag's tone colours its text and icon. */
+  .profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 8px;
+  }
+  .profile-card {
+    width: 100%;
+    min-height: 132px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 18px;
+    border-radius: var(--r-lg);
+    background: var(--surface-1);
+    text-align: start;
+    white-space: normal;
+  }
+  /* The card and its Show on Home switch, which sits in the card's corner but is its own button. */
+  .profile-cell {
+    position: relative;
+  }
+  .profile-cell .profile-card {
+    padding-inline-end: 48px;
+  }
+  .profile-pin {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+  }
+  .profile-card-name {
+    font-size: 17px;
+    font-weight: 650;
+  }
+  .profile-card-dest {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    color: var(--fg-2);
+  }
+  .profile-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+  }
+  .tag[data-tone="ok"] {
+    color: var(--ok);
+  }
+  .tag[data-tone="attention"] {
+    color: var(--attention);
+  }
+  .profile-review {
+    gap: 8px;
+  }
+  /* Focus is sent here on purpose (a profile, failed accounts or the last launch to review): it shows,
+     unlike base's ring-less fallback for [tabindex="-1"]. */
+  .profile-review:focus-visible,
+  /* Home's heading when an unpinned card took the focused switch with it. */
+  #home-shortcuts:focus-visible,
+  main h1.page-title:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
