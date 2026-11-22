@@ -17,7 +17,7 @@ const ROBLOX_LINES: usize = 300;
 /// How much of the end of a log is read.
 const TAIL_BYTES: u64 = 4 << 20;
 /// More words that mark a line not to share, on top of what the log watcher never reports.
-const ALSO_SENSITIVE: [&str; 5] = ["authorization", "bearer", "joinscript", "webhook", "password"];
+const ALSO_SENSITIVE: [&str; 6] = ["authorization", "bearer", "joinscript", "webhook", "password", "token"];
 
 static PRIVATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(
     r"(?ix)(?:github_pat_|gh[pousr]_)[a-z0-9_]+ | (?-i:\b[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}(?:[-\x20]?[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}){2}\b) | [\w.%+-]+@[\w.-]+\.[a-z]{2,}"
@@ -220,6 +220,9 @@ pub fn report(src: &Sources, max: usize) -> String {
 mod tests {
     use super::*;
 
+    /// Tests that set the global name list take this first: tests run in parallel.
+    static NAMES_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn preserves_update_messages_while_masking_private_values() {
         for line in ["e2e: release 0.2.0 verified and staged; installing", "update requested by user", "unchecked"] {
@@ -282,6 +285,7 @@ mod tests {
 
     #[test]
     fn disk_debug_copy_and_report_remove_the_same_private_fields() {
+        let _one = NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let names = vec!["PixelAlt".to_string()];
         *NAMES.write().unwrap() = Cleaner::new(&names);
         let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
@@ -303,6 +307,35 @@ mod tests {
         }
         *NAMES.write().unwrap() = Cleaner::new(&[]);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn sessions_launch_report_keeps_the_failure_and_masks_the_private_parts() {
+        // The shape of Sessions' "Copy diagnostic report" (recovery.ts), with planted fictional values in
+        // the free-text reasons, which come from the backend and may carry anything.
+        let _one = NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        *NAMES.write().unwrap() = Cleaner::new(&["lantern_deck1".to_string(), "Deck One Planted".to_string()]);
+        let report = [
+            "Launch report",
+            "Launch: batch, still running",
+            "Destination: private server in place 6201457734 (link withheld)",
+            "Account 1: failed, account status valid",
+            r"  Reason: Join refused for Deck One Planted (@lantern_deck1); log C:\Users\Mira Okafor\AppData\Local\Roblox\logs\0.log",
+            "  Reason: server 3f2a9c1e-7b4d-4e8a-9c21-5d6e7f8a9b0c via https://www.roblox.com/share?code=PLANTEDcode99&type=Server",
+            "  Reason: sign-in token PLANTEDtoken123 was refused",
+            "  Reason: .ROBLOSECURITY=_|WARNING:-DO-NOT-SHARE-THIS.--PLANTEDcookie",
+            "  Reason: password hunter2PLANTED rejected",
+            "  Reason: privateServerLinkCode=48213977405126993018241",
+        ]
+        .join("\n");
+        let out = crate::commands::debug_copy_text(report);
+        for secret in ["lantern_deck1", "Deck One Planted", "Mira Okafor", "3f2a9c1e", "PLANTEDcode99", "PLANTEDtoken123", "PLANTEDcookie", "hunter2PLANTED", "48213977405126993018241"] {
+            assert!(!out.contains(secret), "planted value survived: {secret}\n{out}");
+        }
+        for kept in ["Account 1: failed, account status valid", "Join refused for", "place 6201457734", "www.roblox.com/share?"] {
+            assert!(out.contains(kept), "the failure must still be explained: {kept}\n{out}");
+        }
+        *NAMES.write().unwrap() = Cleaner::new(&[]);
     }
 
     #[test]

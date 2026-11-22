@@ -200,6 +200,25 @@
     padding: 10px 14px;
     border-top: 1px solid var(--line);
   }
+  /* Review failed accounts and the report, under the failures. */
+  .hb-queue-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+  }
+  /* The report preview: exactly the text that will be copied. */
+  .hb-report {
+    margin: 0 20px;
+    max-height: 300px;
+    overflow: auto;
+    padding: 10px 12px;
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .hb-empty {
     padding: 18px 16px;
     color: var(--fg-2);

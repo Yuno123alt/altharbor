@@ -815,6 +815,22 @@ const rustTr = (key: string, args: Record<string, string | number>) => {
   return (typeof text === "string" ? text : key).replace(/\{(\w+)\}/g, (m, k: string) => (k in args ? String(args[k]) : m));
 };
 let gateClosed = new URLSearchParams(location.search).get("gate") === "1";
+// shortcut: a rough copy of diagnostics::safe_text for the fake-data app only (no Rust here); the real
+// masking is tested in diagnostics.rs and checked in the desktop build. Keep the word list in step.
+const MOCK_SENSITIVE = ["gameinfo", "ticket", "placelauncher", "roblosecurity", "cookie", "accesscode", "linkcode", "authorization", "bearer", "joinscript", "webhook", "password", "token", "_|warning:", "recovery_code", "recovery code"];
+function mockSafeText(text: string) {
+  const names = accounts.flatMap((a) => [a.username, a.displayName, a.alias]).filter(Boolean).sort((x, y) => y.length - x.length);
+  const named = names.length ? new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi") : null;
+  return text.split("\n").map((line) => {
+    const lower = line.toLowerCase();
+    if (MOCK_SENSITIVE.some((w) => lower.includes(w))) return "…";
+    const out = line
+      .replace(/([\\/]users[\\/]+)[^\\/"',]+/gi, "$1…")
+      .replace(/(https?:\/\/[^\s"']*?\?)[^\s"']*/g, "$1…")
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "…");
+    return named ? out.replace(named, "…") : out;
+  }).join("\n");
+}
 // Dev only: lets a check ease the pretend memory gate, as the real one eases when memory frees.
 (window as { __altharborMock?: object }).__altharborMock = { easeGate: () => void (gateClosed = false) };
 
@@ -1034,6 +1050,8 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       return null;
     case "accounts_remove":
       accounts = accounts.filter((a) => !args.ids.includes(a.id));
+      // As storage does (accounts_remove): a deleted account leaves every favourite's saved accounts.
+      favourites = favourites.map((f) => ({ ...f, accountIds: f.accountIds.filter((id) => !args.ids.includes(id)) }));
       changed();
       return null;
     case "accounts_validate": {
@@ -1516,6 +1534,8 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         : [];
     case "diagnostics_text":
       return "AltHarbor (preview) diagnostics";
+    case "debug_copy_text":
+      return mockSafeText(args.text);
     case "diagnostics_save":
       return null;
     case "crashes_list":
@@ -1829,6 +1849,8 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
 //   ?theme=light|dark|system  ?lang=ar  ?accent=c6f432  ?layout=side
 //   ?accounts=200  that many more accounts (long-list checks)
 //   ?scenario=busy  three clients start, then a batch of three ("Watch 1" fails in it)
+//   ?scenario=recovery  a paused batch on show in Sessions: one in game, two waiting, three failed (signed out,
+//     no longer stored, and two with planted fictional private values in their reasons); Cancel batch cancels the waiting
 //   ?bandwidth=lapsed  a limit Windows has dropped (it restarted)   ?bandwidth=error  its status can't be read
 //   ?instances=slow  Home's client list comes late   ?instances=fail  it can't be read
 //   (?splash=1 replays the splash: Splash.tsx; ?rm=1 reduces motion: ui/motion/reduced.ts)
@@ -1847,6 +1869,16 @@ const accentArg = preview.get("accent")?.replace(/^#/, "");
 if (accentArg && /^[0-9a-f]{6}$/i.test(accentArg)) settings.accent = `#${accentArg.toLowerCase()}`;
 if (preview.get("layout") === "side") settings.tabLayout = "side";
 if (preview.get("bandwidth") === "lapsed") settings.bandwidthKbps = 2500;
+// ?profiles=demo: launch profiles to review: a destination-only favourite, and one whose saved accounts
+// include a signed-out one (Watch 2) and one asked to verify (Purser).
+if (preview.get("profiles") === "demo") {
+  favourites.push(
+    { id: 11, name: "Gullwing Run, anyone", target: { kind: "place", placeId: 6388120915, launchData: null }, accountIds: [], inTray: false, sortOrder: 4, lastUsedAt: null },
+    { id: 12, name: "Night watch", target: { kind: "privateLink", placeId: 6201457734, linkCode: "48213977405126993018241" }, accountIds: [5, 6, 4], inTray: false, sortOrder: 5, lastUsedAt: null },
+  );
+}
+// ?accounts=none: an empty vault (the first-run Overview).
+if (preview.get("accounts") === "none") accounts.length = 0;
 const extra = Math.min(5000, Number(preview.get("accounts")) || 0);
 for (let n = 0; n < extra; n++) {
   const id = accounts.length + 1;
@@ -1886,6 +1918,37 @@ if (preview.get("scenario") === "busy") {
   [1, 2, 7].forEach((id, n) => setTimeout(() => track(id, 9000 + n, { kind: "place", placeId: 1818, launchData: null }, 1818, id === 7), 200 + n * 180));
   setTimeout(() => void startBatch({ accountIds: [3, 5, 8], target: { kind: "place", placeId: 1818, launchData: null }, delayMs: 6000, sameServer: "off", favouriteId: null, fpsCap: null }), 1600);
 }
+
+// After mockIPC below is installed: setting it up emits events.
+if (preview.get("scenario") === "recovery") setTimeout(() => {
+  strangerRunning = false;
+  lockHeld = true;
+  gateClosed = true;
+  const first = track(1, 9300, { kind: "privateLink", placeId: 6201457734, linkCode: "48213977405126993018241" }, 6201457734, false);
+  const item = (accountId: number, stage: BulkStage, instanceId: string | null = null) => ({ accountId, userId: find(accountId)?.userId ?? 7_700_000_099, stage, instanceId });
+  batch = {
+    batchId: crypto.randomUUID(), target: { kind: "privateLink", placeId: 6201457734, linkCode: "48213977405126993018241" }, sameServer: "pickFirst", delayMs: 6000, jobId: null,
+    items: [
+      item(1, { kind: "starting" }, first.id),
+      item(2, { kind: "queued" }),
+      item(3, { kind: "queued" }),
+      item(6, { kind: "failed", message: EXPIRED }),
+      item(99, { kind: "failed", message: "Couldn't start: the account was removed while the batch ran." }),
+      item(7, { kind: "failed", message: String.raw`Join refused for Shipwright (@keelsmith_ko); log C:\Users\Mira Okafor\AppData\Local\Roblox\logs\0.log; server 3f2a9c1e-7b4d-4e8a-9c21-5d6e7f8a9b0c via https://www.roblox.com/share?code=PLANTEDcode99&type=Server` }),
+      item(8, { kind: "failed", message: "Roblox refused sign-in token PLANTEDtoken123 (.ROBLOSECURITY=_|WARNING:-DO-NOT-SHARE-THIS.--PLANTEDcookie, password hunter2PLANTED)" }),
+    ],
+    stopped: null, done: false,
+    note: rustTr("Launches paused before {name}: {why} They go on by themselves once it eases, or press Cancel batch.", { name: "Deck 1", why: GATE_WHY }),
+  };
+  bulkChanged();
+  void (async () => {
+    while (!batchCancel) await sleep(250);
+    for (const it of batch!.items) if (it.stage.kind === "queued") it.stage = { kind: "cancelled" };
+    batch!.stopped = "Cancelled";
+    batch!.done = true;
+    bulkChanged();
+  })();
+}, 0);
 
 mockWindows("main");
 mockIPC((cmd, args) => handle(cmd, (args ?? {}) as Args), { shouldMockEvents: true });

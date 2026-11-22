@@ -10,6 +10,8 @@ export const THEME_KEY = "roalt.theme";
 export const ACCENT_KEY = "roalt.accent";
 /** "christmas" while the Christmas look is chosen (absent: Harbor), read before first paint. */
 export const STYLE_KEY = "altharbor.style";
+/** Harbor's optional Clear Glass material, independent of the theme and skin. */
+export const MATERIAL_KEY = "altharbor.material";
 /** "off" while Christmas decorations are off (absent: on), read before first paint. */
 export const DECOR_KEY = "altharbor.decor";
 

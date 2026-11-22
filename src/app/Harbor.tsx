@@ -1,6 +1,6 @@
 // The Harbor skin's frame (the default look; `altharbor.skin = "classic"` opts out): a Menu button in the title bar in place of the island, and a status bar
 // of live readings. Only rendered with <html data-skin="harbor">. Words come from the catalogs (harbor.*).
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Instance } from "../api";
 import { useBulk, useInstances } from "../data";
@@ -12,28 +12,64 @@ import { useAvailableUpdate } from "../features/settings/UpdateBanner";
 import { openUpdate } from "../features/update/UpdateDialog";
 import { Popover, useAnchor } from "../ui/Popover";
 import { Icon } from "../ui/Icon";
+import { Segmented } from "../ui/controls";
+import { prefersReducedMotion } from "../ui/motion";
+import { writeStored } from "../ui/stored";
+import { MATERIAL_KEY } from "./theme";
+import { menuLens, pillLens } from "./glassLens";
 import type { IslandLeaf, IslandModel } from "../ui/island/model";
 
 /** Whether the Harbor skin is on (set once at start-up from localStorage, see main.tsx). */
 export const harborSkin = () => document.documentElement.dataset.skin === "harbor";
 
+function tiltGlass(event: PointerEvent, target: HTMLElement | null, degrees: number) {
+  if (!target || event.pointerType === "touch" || document.documentElement.dataset.material !== "glass" ||
+      prefersReducedMotion() || matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)").matches) return;
+  const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (event.clientX - left) / width));
+  const y = Math.min(1, Math.max(0, (event.clientY - top) / height));
+  target.style.setProperty("--glass-x", `${x * 100}%`);
+  target.style.setProperty("--glass-y", `${y * 100}%`);
+  target.style.setProperty("--glass-rx", `${(0.5 - y) * degrees * 2}deg`);
+  target.style.setProperty("--glass-ry", `${(x - 0.5) * degrees * 2}deg`);
+  target.dataset.tilting = "";
+}
+
+function settleGlass(target: HTMLElement | null) {
+  if (!target) return;
+  delete target.dataset.tilting;
+  for (const variable of ["--glass-x", "--glass-y", "--glass-rx", "--glass-ry"]) target.style.removeProperty(variable);
+}
+
+function tiltMenuControl(event: PointerEvent) {
+  const control = event.currentTarget.firstElementChild;
+  if (control instanceof HTMLElement) tiltGlass(event, control, 2);
+}
+
+function settleMenuControl(event: PointerEvent) {
+  const control = event.currentTarget.firstElementChild;
+  if (control instanceof HTMLElement) settleGlass(control);
+}
+
 /** One place in the menu: a tile that goes there and closes the menu. */
 function Tile({ leaf, small }: { leaf: IslandLeaf; small?: boolean }) {
   return (
-    <button
-      type="button"
-      className={small ? "hb-tile hb-tile-sm" : "hb-tile"}
-      aria-current={leaf.current ? "page" : undefined}
-      title={leaf.shortcut ? `${leaf.label} (${leaf.shortcut})` : undefined}
-      onClick={(e) => {
-        e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-        leaf.onSelect();
-      }}
-    >
-      <Icon name={leaf.icon} size={small ? 16 : 18} />
-      <span className="truncate">{leaf.label}</span>
-      {leaf.count !== undefined && <span className="hb-tile-count">{leaf.count}</span>}
-    </button>
+    <div className="hb-tile-hit" onPointerMove={tiltMenuControl} onPointerLeave={settleMenuControl}>
+      <button
+        type="button"
+        className={small ? "hb-tile hb-tile-sm" : "hb-tile"}
+        aria-current={leaf.current ? "page" : undefined}
+        title={leaf.shortcut ? `${leaf.label} (${leaf.shortcut})` : undefined}
+        onClick={(e) => {
+          e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+          leaf.onSelect();
+        }}
+      >
+        <Icon name={leaf.icon} size={small ? 16 : 18} />
+        <span className="truncate">{leaf.label}</span>
+        {leaf.count !== undefined && <span className="hb-tile-count">{leaf.count}</span>}
+      </button>
+    </div>
   );
 }
 
@@ -42,6 +78,8 @@ function Tile({ leaf, small }: { leaf: IslandLeaf; small?: boolean }) {
 export function HarborMenu({ model }: { model: IslandModel }) {
   const anchor = useAnchor();
   const [open, setOpen] = useState(false);
+  const [material, setMaterial] = useState<"harbor" | "glass">(() =>
+    document.documentElement.dataset.material === "glass" ? "glass" : "harbor");
   const tools = model.groups.find((g) => g.id === "tools");
   const settings = model.groups.find((g) => g.id === "settings");
   const settingsLeaf: IslandLeaf | undefined = settings && {
@@ -56,25 +94,36 @@ export function HarborMenu({ model }: { model: IslandModel }) {
   const current = [...model.main, ...(tools?.children ?? []), ...(settingsLeaf ? [settingsLeaf] : [])].find((l) => l.current);
   return (
     <>
-      <button
-        type="button"
-        className="hb-menu-btn"
-        popoverTarget={id}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        style={anchor.style}
-        data-tauri-drag-region="false"
-      >
-        <Icon name="grid" size={16} />
-        <span>{t("harbor.menu.label")}</span>
-        {current && <span className="hb-menu-where">· {current.label}</span>}
-        <Icon name="chevron" size={14} className={open ? "rotate-180" : undefined} />
-      </button>
+      <div className="hb-menu-anchor" style={anchor.style}
+        onPointerMove={(e) => tiltGlass(e, e.currentTarget.firstElementChild as HTMLElement, 4)}
+        onPointerLeave={(e) => settleGlass(e.currentTarget.firstElementChild as HTMLElement)}>
+        <button
+          type="button"
+          ref={pillLens}
+          className="hb-menu-btn"
+          popoverTarget={id}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          data-tauri-drag-region="false"
+        >
+          <Icon name="grid" size={16} />
+          <span>{t("harbor.menu.label")}</span>
+          {current && <span className="hb-menu-where">· {current.label}</span>}
+          <Icon name="chevron" size={14} className={open ? "rotate-180" : undefined} />
+        </button>
+      </div>
       <Popover id={id} anchor={anchor.name} role="dialog" label={t("harbor.menu.label")} className="hb-menu" style={{ positionArea: "block-end center" }} onToggle={(o) => {
         setOpen(o);
+        if (!o) {
+          const menu = document.getElementById(id);
+          settleGlass(menu);
+          menu?.querySelectorAll<HTMLElement>("[data-tilting]").forEach(settleGlass);
+        }
         if (o) requestAnimationFrame(() => (document.querySelector<HTMLElement>(`#${id} .hb-tile[aria-current="page"]`) ?? document.querySelector<HTMLElement>(`#${id} .hb-tile`))?.focus());
       }}>
-        <div onKeyDown={(e) => rovingGrid(e)}>
+        <div ref={popoverLens} onKeyDown={(e) => rovingGrid(e)}
+          onPointerMove={(e) => tiltGlass(e, e.currentTarget.parentElement, 3)}
+          onPointerLeave={(e) => settleGlass(e.currentTarget.parentElement)}>
           <div className="hb-menu-head">
             <h2>{t("harbor.menu.navigate")}</h2>
             <kbd>Esc</kbd>
@@ -91,17 +140,35 @@ export function HarborMenu({ model }: { model: IslandModel }) {
               </div>
             </>
           )}
+          <div className="hb-menu-material">
+            <div className="hb-menu-control-hit" onPointerMove={tiltMenuControl} onPointerLeave={settleMenuControl}>
+              <Segmented
+                label={t("settings.section.appearance")}
+                value={material}
+                options={[{ value: "harbor", label: "Harbor" }, { value: "glass", label: "Clear Glass" }]}
+                onChange={(next) => {
+                  setMaterial(next);
+                  settleGlass(document.getElementById(id));
+                  if (next === "glass") document.documentElement.dataset.material = next;
+                  else delete document.documentElement.dataset.material;
+                  writeStored(MATERIAL_KEY, next === "glass" ? next : null);
+                }}
+              />
+            </div>
+          </div>
           <div className="hb-menu-foot">
-            <button
-              type="button"
-              className="hb-link"
-              onClick={(e) => {
-                e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-                showWhatsNew();
-              }}
-            >
-              {t("whatsNew.settingsLabel")}
-            </button>
+            <div className="hb-menu-control-hit" onPointerMove={tiltMenuControl} onPointerLeave={settleMenuControl}>
+              <button
+                type="button"
+                className="hb-link"
+                onClick={(e) => {
+                  e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+                  showWhatsNew();
+                }}
+              >
+                {t("whatsNew.settingsLabel")}
+              </button>
+            </div>
             <span className="hb-faint">{t("harbor.menu.close")}</span>
           </div>
         </div>
@@ -109,6 +176,9 @@ export function HarborMenu({ model }: { model: IslandModel }) {
     </>
   );
 }
+
+// The lens belongs on the popover itself (the surface with the backdrop filter); Popover takes no ref.
+const popoverLens = (el: HTMLElement | null) => menuLens(el?.parentElement ?? null);
 
 /** Arrow keys move between the menu's tiles in reading order (Tab still works as usual). */
 function rovingGrid(e: KeyboardEvent<HTMLElement>) {

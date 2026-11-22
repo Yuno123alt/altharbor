@@ -249,6 +249,8 @@ export type LaunchActivity = {
   title: string;
   /** "Game · same server · 6 s", or one account's target ("place 1818"). */
   summary: string;
+  /** Where it went: a batch's one target, or one account's; null when not kept (each its own, or it never resolved). */
+  target: LaunchTarget | null;
   rows: LaunchRow[];
   /** In game, or done (an account allowed to disconnect that did). */
   ok: number;
@@ -374,6 +376,7 @@ export function useLaunchActivity(): LaunchActivity | null {
     kind: batch ? "batch" : "local",
     title: several ? t("launch.batch.label") : (look?.kind ?? t("common.launch")),
     summary,
+    target,
     rows,
     ok: rows.filter((r) => isIn(r.stage)).length,
     failed: rows.filter((r) => r.stage.kind === "failed").length,

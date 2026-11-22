@@ -3,7 +3,7 @@ import type { Key } from "../i18n";
 import type { IconName } from "../ui/Icon";
 import type { SettingsArea } from "../features/settings/areas";
 
-export type View = "dashboard" | "accounts" | "launch" | "browse" | "performance" | "servers" | "monitor" | "discord" | "debug" | "settings" | "lab" | "sessions" | "resources" | "signup" | "afk";
+export type View = "dashboard" | "accounts" | "launch" | "browse" | "performance" | "servers" | "monitor" | "discord" | "debug" | "settings" | "lab" | "sessions" | "resources" | "signup" | "afk" | "profiles";
 
 export const VIEW_NAME: Record<View, Key> = {
   dashboard: "app.nav.dashboard",
@@ -18,6 +18,7 @@ export const VIEW_NAME: Record<View, Key> = {
   settings: "app.nav.settings",
   lab: "app.nav.lab",
   sessions: "harbor.nav.sessions",
+  profiles: "harbor.nav.profiles",
   resources: "app.nav.performance",
   signup: "harbor.nav.signup",
   afk: "harbor.nav.afk",
@@ -27,7 +28,7 @@ export const VIEW_NAME: Record<View, Key> = {
 export const MAIN_SECTIONS = ["home", "play", "browse", "accounts", "performance"] as const;
 export const TOOL_SECTIONS = ["servers", "monitor", "lab", "discord", "debug"] as const;
 /** The Harbor skin's places: its own screens in front, the classic Performance page kept as a tool ("presets"). */
-export const HARBOR_MAIN = ["home", "accounts", "sessions", "play", "resources", "signup"] as const;
+export const HARBOR_MAIN = ["home", "accounts", "sessions", "profiles", "play", "resources", "signup"] as const;
 export const HARBOR_TOOLS = ["browse", "servers", "monitor", "afk", "presets", "lab", "discord", "debug"] as const;
 export type Section = (typeof MAIN_SECTIONS)[number] | (typeof TOOL_SECTIONS)[number] | (typeof HARBOR_MAIN)[number] | (typeof HARBOR_TOOLS)[number];
 
@@ -43,6 +44,7 @@ export const SECTION_VIEW: Record<Section, View> = {
   debug: "debug",
   lab: "lab",
   sessions: "sessions",
+  profiles: "profiles",
   resources: "resources",
   signup: "signup",
   presets: "performance",
@@ -60,6 +62,7 @@ export const SECTION_ICON: Record<Section, IconName> = {
   debug: "terminal",
   lab: "gauge",
   sessions: "window",
+  profiles: "star",
   resources: "bars",
   signup: "userPlus",
   presets: "sliders",

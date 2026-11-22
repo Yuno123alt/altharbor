@@ -50,3 +50,27 @@ assert.notEqual(planKey(planLaunch(accounts, [1, 2], [inst(2, RUN, "x")], place)
 assert.notEqual(planKey(planLaunch(accounts.map((a) => (a.id === 2 ? { ...a, status: "invalid" } : a)), [1, 2], live, place)), before, "signed out meanwhile");
 
 console.log("Launch plan checks passed: eligible, already there (place, exact server, private), running elsewhere, skipped, counts, order, recheck key.");
+
+// A launch profile (a favourite: destination + saved accounts), reviewed in Play before anything launches.
+const { profileReview } = await import("../src/features/launch/plan.ts");
+// Saved: 1 (live there), 2 (free), 3 (live elsewhere), 4 (signed out), 5 (asked to verify), 99 (no longer stored).
+let rv = profileReview(accounts, [1, 2, 3, 4, 5, 99], live, place);
+assert.deepEqual(ids(rv.launch), [2], "only a signed-in account with no live client would launch");
+assert.deepEqual(ids(rv.already), [1]);
+assert.deepEqual(ids(rv.elsewhere), [3], "a client elsewhere is never moved by a profile");
+assert.deepEqual(rv.attention.map((s) => [s.account.id, s.status]), [[4, "invalid"], [5, "challenged"]]);
+assert.equal(rv.missing, 1, "a saved id with no stored account is counted, never launched");
+assert.deepEqual(rv.preselect, [1, 2, 3], "Play picks the signed-in saved accounts, as picking a favourite always has");
+assert.equal(rv.destinationOnly, false);
+// Every saved id lands in exactly one place.
+assert.equal(rv.launch.length + rv.already.length + rv.elsewhere.length + rv.attention.length + rv.missing, 6);
+// A destination-only favourite is a profile with nothing preselected.
+rv = profileReview(accounts, [], live, place);
+assert.equal(rv.destinationOnly, true);
+assert.deepEqual(rv.preselect, []);
+// Every saved account deleted since (storage strips ids on delete, but an old backup may not have): nothing to pick.
+rv = profileReview(accounts, [98, 99], live, place);
+assert.equal(rv.missing, 2);
+assert.deepEqual(rv.preselect, []);
+assert.equal(rv.destinationOnly, false, "it had accounts; the review says they are gone rather than calling it destination-only");
+console.log("Profile review checks passed: launch, already there, elsewhere, attention, no longer stored, destination-only, preselect.");

@@ -38,8 +38,9 @@ function pips(r: LaunchRow, done: boolean) {
  * away when gone.
  * "island": the island's sheet. "full": Play, where a finished launch folds into one line (a shape,
  * the count and how it went), which opens the rows again. `onPick`: picks the accounts that never
- * started, in Play. `onSessions`: Play's way to the queue's details in Sessions. */
-export function LaunchProgress({ onPick, onSessions, variant = "full" }: { onPick: (ids: number[]) => void; onSessions?: () => void; variant?: "full" | "island" }) {
+ * started, in Play. `onSessions`: Play's way to the queue's details in Sessions. `folded`: one line even
+ * while it runs (Play reviewing its failed accounts, which the open rows would cover). */
+export function LaunchProgress({ onPick, onSessions, variant = "full", folded = false }: { onPick: (ids: number[]) => void; onSessions?: () => void; variant?: "full" | "island"; folded?: boolean }) {
   const shown = useLaunchActivity();
   // The last one stays on screen while the block folds away.
   const last = useRef(shown);
@@ -56,7 +57,7 @@ export function LaunchProgress({ onPick, onSessions, variant = "full" }: { onPic
 
   const n = a.rows.length;
   const island = variant === "island";
-  const fold = !island && a.done;
+  const fold = !island && (a.done || folded);
   const open = openId === a.id;
   // Cancel stops what hasn't started: a batch, or the queued rest of launches from here (not one under way).
   const stoppable = a.kind === "batch" || a.rows.some((r) => r.stage.kind === "queued");
