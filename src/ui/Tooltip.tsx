@@ -98,7 +98,11 @@ export function TooltipHost() {
     };
     const focus = (e: FocusEvent) => {
       const el = target(e);
-      if (el?.matches(":focus-visible")) show(el);
+      if (!el?.matches(":focus-visible")) return;
+      // Focus also arrives in the middle of a popover or dialog opening or closing (a closing menu hands
+      // it back to its trigger), where showPopover() throws: show the tip just after, if still focused.
+      clearTimeout(timer);
+      timer = window.setTimeout(() => el === document.activeElement && show(el));
     };
     const blur = (e: FocusEvent) => target(e) === current && hide();
     const key = (e: KeyboardEvent) => e.key === "Escape" && hide();
