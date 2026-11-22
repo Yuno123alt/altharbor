@@ -10,6 +10,17 @@ export type ReleaseNote = { version: string; date: string; changes: { kind: Chan
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.0",
+    date: "2026-11-22",
+    changes: [
+      { kind: "added", text: "Clear Glass: an optional translucent look with clear, rimmed panels and controls that tilt gently under the pointer. Choose Harbor or Clear Glass under Appearance in the menu. With reduced motion, nothing tilts; with reduced transparency or a high-contrast theme, surfaces stay solid." },
+      { kind: "added", text: "Launch profiles: your favourites, each with its destination and the accounts it picks, in one list. Choosing a profile opens Play for review, showing which accounts will launch, which are already there and which need attention. Nothing launches until you press Play." },
+      { kind: "added", text: "Home shortcuts: pin launch profiles to Home, review your last launch, or go to a batch that is still running. Shortcuts open Play or Sessions for review and never start, move or cancel a launch." },
+      { kind: "improved", text: "Sessions recovery: after a launch, each failed account shows one next step. Review failed accounts opens Play with only those accounts, and Copy diagnostic report shows the masked text before anything is copied." },
+      { kind: "improved", text: "Diagnostic reports and copied Debug text also hide any line that mentions a token." },
+    ],
+  },
+  {
     version: "0.1.6",
     date: "2026-11-19",
     changes: [
