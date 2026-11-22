@@ -11,6 +11,7 @@ import { LaunchButton } from "../launch/LaunchButton";
 import { launchBlocked, launchOne, launchSame, sessionFps } from "../launch/launchQueue";
 import { isLive } from "../launch/Running";
 import { describeTarget, draftFor } from "../launch/target";
+import { allSignedOut } from "./shortcuts";
 
 const STEPS: [Key, Key][] = [
   ["home.step1", "home.step1Text"],
@@ -142,7 +143,7 @@ export function Welcome({ accounts, toolbar, extra, notice, onAdd, onImport, onA
       </>
     );
 
-  if (accounts.every((a) => a.status !== "valid"))
+  if (allSignedOut(accounts))
     return (
       <>
         {head(t("home.signedOutTitle"), t("home.signedOutLead"), <>{toolbar}{extra}</>)}

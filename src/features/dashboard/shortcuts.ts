@@ -3,6 +3,11 @@
 import type { AccountSummary, Favourite, LaunchTarget } from "../../api";
 import type { FailedReview } from "../harbor/recovery";
 
+/** Home's "sign in again": every account is confirmed signed out or needs a check. Not checked yet (as
+ * restored accounts are) isn't signed out; Play's review shows those as "Not checked". */
+export const allSignedOut = (accounts: Pick<AccountSummary, "status">[]) =>
+  accounts.length > 0 && accounts.every((a) => a.status === "invalid" || a.status === "challenged");
+
 /** Where the pins live on this PC (localStorage, via ui/stored): profile ids, in the order pinned. */
 export const PINS_KEY = "altharbor.home.pins";
 
