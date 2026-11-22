@@ -19,6 +19,7 @@
     "test:update-offer": "node --experimental-strip-types scripts/test-update-offer.mjs",
     "test:sessions": "node --experimental-strip-types scripts/test-sessions.mjs",
     "test:shortcuts": "node --experimental-strip-types scripts/test-home-shortcuts.mjs",
+    "test:importrefresh": "node --experimental-strip-types scripts/test-import-refresh.mjs",
     "test:presets": "node --experimental-strip-types scripts/test-presets.mjs",
     "test:signupfill": "node scripts/test-signup-fill.mjs",
     "test:privacy": "python -B scripts/test-privacy.py",

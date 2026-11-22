@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { api, events, type VaultStatus } from "./api";
 import { qk, queryClient, useSetSettings, useSettings, useVault } from "./data";
+import { refreshAfterAccountsChanged } from "./app/accountsChanged";
 import { AppMenu } from "./app/AppMenu";
 import { TitleTools } from "./app/TitleTools";
 import { useTheme } from "./app/theme";
@@ -73,10 +74,8 @@ function Root() {
 
   useEffect(() => {
     const subs = [
-      events.onAccountsChanged(() => {
-        // A restore fires it too.
-        for (const queryKey of [qk.accounts, qk.groups, qk.vault]) qc.invalidateQueries({ queryKey });
-      }),
+      // A restore fires it too.
+      events.onAccountsChanged(() => void refreshAfterAccountsChanged(qc, qk)),
       events.onInstancesChanged(() => {
         for (const queryKey of [qk.instances, qk.multi, qk.crashes, ["serverHistory"]]) qc.invalidateQueries({ queryKey });
       }),
