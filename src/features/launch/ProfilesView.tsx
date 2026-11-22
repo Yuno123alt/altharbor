@@ -1,7 +1,7 @@
 // Launch profiles: the saved favourites (a destination and the accounts it picks) as cards. Choosing one
 // opens Play with it filled in for review; nothing here launches, moves a client or skips Play's checks.
 import type { AccountSummary, Favourite, Instance, LaunchTarget } from "../../api";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useFavourites } from "../../data";
 import { t } from "../../i18n";
 import { Button, IconButton } from "../../ui/Button";
@@ -28,11 +28,11 @@ export function usePins(favs: Favourite[] | undefined): [number[], (id: number) 
 export const unpinDeleted = (id: number) => writeStored(PINS_KEY, JSON.stringify(parsePins(readStored(PINS_KEY)).filter((x) => x !== id)));
 
 /** Who a profile (or Home's last launch) would pick: ready, needing attention, no longer stored. */
-export function ProfileTags({ rv, missing = 0 }: { rv: ReturnType<typeof profileReview>; missing?: number }) {
+export function ProfileTags({ rv, missing = 0, id }: { rv: ReturnType<typeof profileReview>; missing?: number; id?: string }) {
   const ready = rv.launch.length + rv.already.length + rv.elsewhere.length;
   const gone = rv.missing + missing;
   return (
-    <span className="profile-card-tags">
+    <span className="profile-card-tags" id={id}>
       {rv.destinationOnly && !gone ? (
         <span className="tag">{t("profiles.destOnly")}</span>
       ) : (
@@ -59,15 +59,17 @@ export function ProfileCard({ f, accounts, instances, onReview, pinned, onPin }:
 }) {
   const look = describeTarget(f.target);
   const rv = profileReview(accounts, f.accountIds, instances, f.target);
+  // The short name says what the button does; the description reads the destination and who is ready.
+  const id = useId();
   return (
     <div className="profile-cell">
-      <button type="button" className="btn preset profile-card" aria-label={t("profiles.open", { name: f.name })} onClick={() => onReview(f)}>
+      <button type="button" className="btn preset profile-card" aria-label={t("profiles.open", { name: f.name })} aria-describedby={`${id}dest ${id}tags`} onClick={() => onReview(f)}>
         <span className="profile-card-name">{f.name}</span>
         <span className="profile-card-dest">
           <Icon name="globe" size={14} />
-          <span className="truncate">{look.kind} · {look.detail}</span>
+          <span className="truncate" id={`${id}dest`}>{look.kind} · {look.detail}</span>
         </span>
-        <ProfileTags rv={rv} />
+        <ProfileTags rv={rv} id={`${id}tags`} />
       </button>
       <IconButton icon="home" size="sm" className="profile-pin" data-pin={f.id} pressed={pinned} label={t(pinned ? "profiles.unpin" : "profiles.pin", { name: f.name })} onClick={() => onPin(f.id)} />
     </div>
