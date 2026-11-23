@@ -55,7 +55,8 @@
           linear-gradient(145deg, var(--glass-scene), var(--ground) 82%);
       }
 
-      & :is(.hb-menu-btn, .menu.hb-menu) {
+      /* The Menu pill's face, also worn by the title bar's AltHarbor dropdown (same size, logo, name and chevron). */
+      & :is(.hb-menu-btn, .menu.hb-menu, .app-menu-btn) {
         color: var(--glass-ink);
         background:
           radial-gradient(ellipse 240px 150px at var(--glass-x, 25%) var(--glass-y, 0%), var(--glass-light), transparent),
@@ -68,11 +69,14 @@
           var(--shadow-pop);
         backdrop-filter: var(--glass-lens,) blur(var(--glass-blur, 16px)) saturate(140%);
       }
-      & .hb-menu-btn {
+      & :is(.hb-menu-btn, .app-menu-btn) {
         --glass-blur: 2px;
       }
-      & .hb-menu-btn:not([aria-expanded="true"]) {
+      & :is(.hb-menu-btn, .app-menu-btn):not([aria-expanded="true"]) {
         --glass-fill: var(--glass-rim-fill);
+      }
+      & .app-menu-btn .app-menu-chevron {
+        color: var(--glass-muted);
       }
       /* As in the approved example: a clear rim where the lens bends the backdrop, a frosted centre for reading.
          The frost is painted (not a second backdrop filter, which would see nothing inside this one). */
@@ -249,7 +253,7 @@
          and a soft drop. Quiet controls (ghost buttons, icon keys, filter chips) take it on hover. Pressed, picked and
          disabled states keep their own look; the Menu styles its own controls. */
       & :where(:not(#harbor-menu *)):is(.btn:not(.btn-primary, .btn-ghost, [aria-pressed="true"], [aria-expanded="true"]), .preset, .seg-group),
-      & :where(:not(#harbor-menu *)):is(.btn-ghost, .wc, .app-menu-btn, .chip:not([aria-pressed="true"], [data-on]), .menu-item:not(:disabled)):is(:hover, [aria-expanded="true"], [data-glass-tilt]) {
+      & :where(:not(#harbor-menu *)):is(.btn-ghost, .wc, .chip:not([aria-pressed="true"], [data-on]), .menu-item:not(:disabled)):is(:hover, [aria-expanded="true"], [data-glass-tilt]) {
         background:
           radial-gradient(ellipse 120px 70px at var(--glass-x, 30%) var(--glass-y, -20%), var(--glass-light), transparent 70%),
           linear-gradient(155deg, color-mix(in srgb, var(--glass-tile-bright) 65%, transparent), var(--glass-tile) 75%);
@@ -356,7 +360,7 @@
         }
         /* Page panels and controls under the pointer (glassLens.ts sets data-glass-tilt until they are flat again).
            The list keeps the controls' own transitions. */
-        & [data-glass-tilt] {
+        & [data-glass-tilt]:where(:not(.dlg)) {
           transform: perspective(var(--glass-persp, 600px)) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
           transition:
             transform 200ms ease-out,
@@ -366,8 +370,23 @@
             scale var(--dur-fast) var(--ease-out),
             opacity var(--dur-fast) var(--ease-out);
         }
-        & [data-glass-tilt][data-tilting] {
+        & [data-glass-tilt][data-tilting]:where(:not(.dlg)) {
           transition-duration: 90ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
+        }
+        /* An open dialog tilts on `transform` while its open and close animation keeps opacity, translate and scale
+           (overlays.css); closing drops the tilt, so the exit runs on the dialog's own transitions. */
+        & .dlg[open][data-glass-tilt] {
+          transform: perspective(1600px) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
+          transition:
+            opacity var(--dur-base) var(--ease-out),
+            translate var(--dur-spring) var(--spring),
+            scale var(--dur-spring) var(--spring),
+            overlay var(--dur-base) allow-discrete,
+            display var(--dur-base) allow-discrete,
+            transform 200ms ease-out;
+        }
+        & .dlg[open][data-glass-tilt][data-tilting] {
+          transition-duration: var(--dur-base), var(--dur-spring), var(--dur-spring), var(--dur-base), var(--dur-base), 90ms;
         }
         & :is(.hb-panel, .panel)[data-glass-tilt] {
           --glass-persp: 1600px;
@@ -398,6 +417,17 @@
         }
         & .hb-menu :is(.hb-tile-hit, .hb-menu-control-hit) > [data-tilting] {
           transition-duration: 90ms;
+        }
+        /* The Harbor / Clear Glass switch: each option tilts on its own (Harbor.tsx), the pill stays put. */
+        & .hb-menu-material .seg {
+          transform: perspective(450px) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
+          transition:
+            transform 200ms ease-out,
+            color var(--dur-fast) var(--ease-out),
+            background-color var(--dur-fast) var(--ease-out);
+        }
+        & .hb-menu-material .seg[data-tilting] {
+          transition-duration: 90ms, var(--dur-fast), var(--dur-fast);
         }
       }
     }

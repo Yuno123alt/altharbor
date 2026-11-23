@@ -129,14 +129,27 @@ export function watchPanels() {
     const still = e.pointerType === "touch" || "rm" in document.documentElement.dataset ||
       matchMedia("(prefers-reduced-motion: reduce)").matches || off();
     const target = still ? null : (e.target as Element | null);
+    // A popover or dialog above a lit surface (the open Menu over Play) takes the pointer: what is under it settles.
+    const above = target?.closest?.(":popover-open, dialog[open]");
+    if (above && panelLit && !panelLit.el.contains(above)) panelLit = follow(panelLit, null, null, () => 0);
+    if (above && controlLit && !controlLit.el.contains(above)) controlLit = follow(controlLit, null, null, () => 0);
     const control = target?.closest?.<HTMLElement>(CONTROLS) ?? null;
-    const panel = target?.closest?.<HTMLElement>(TILT_PANELS) ?? null;
-    controlLit = follow(controlLit, control && !skip(control) ? control : null, e, (el) => (el.matches(".menu-item") ? 2 : el.offsetWidth < 64 ? 4 : 3));
-    // Someone typing in a panel reads it steady.
-    const typing = panel?.contains(document.activeElement) && document.activeElement?.matches("input, textarea, select, [contenteditable]");
-    // Under a tilting control its panel all but holds still, so the two never add up past a control's tilt.
-    panelLit = follow(panelLit, panel && !skip(panel) && !typing ? panel : null, e, (el) => (controlLit && el.contains(controlLit.el) ? 0.5 : 1.5));
+    const found = target?.closest?.<HTMLElement>(TILT_PANELS) ?? null;
+    // Over a modal's backdrop the event's target is the dialog itself: only its own box counts.
+    const panel = found?.matches("dialog") && !within(found.getBoundingClientRect(), e) ? null : found;
+    // The title bar's AltHarbor pill leans 2°, less than the Menu pill's 4° (Harbor.tsx).
+    controlLit = follow(controlLit, control && !skip(control) ? control : null, e, (el) => (el.matches(".menu-item, .app-menu-btn") ? 2 : el.offsetWidth < 64 ? 4 : 3));
+    // Someone typing in a panel reads it steady; a field that merely has focus (Play focuses its destination) doesn't.
+    const typing = panel?.contains(document.activeElement) && document.activeElement?.matches(EDITABLE) && performance.now() - typedAt < 1500;
+    // Under a tilting control its surface all but holds still, so the two never add up past a control's tilt; a
+    // dialog is the gentlest of all.
+    const big = (el: HTMLElement) => (el.matches(".dlg") ? 1 : 1.5);
+    panelLit = follow(panelLit, panel && !skip(panel) && !typing ? panel : null, e, (el) => (controlLit && el.contains(controlLit.el) ? big(el) / 3 : big(el)));
   };
+  let typedAt = -Infinity;
+  document.addEventListener("keydown", (e) => {
+    if ((e.target as Element | null)?.matches?.(EDITABLE)) typedAt = performance.now();
+  }, { capture: true, passive: true });
   document.addEventListener("pointermove", (e) => {
     last = e;
     if (!frame) frame = requestAnimationFrame(update);
@@ -148,20 +161,23 @@ export function watchPanels() {
 }
 
 type Lit = { el: HTMLElement; rect: DOMRect } | null;
-const CONTROLS = ".btn, .wc, .app-menu-btn, .switch, .preset, .chip, .seg-group, .menu-item";
-// Dialogs and sheets stay still: their open and close animation owns `transition`, and a modal is read, not played with.
-const TILT_PANELS = ".hb-panel, .panel, .hb-note, .empty";
+const CONTROLS = ".btn, .wc, .app-menu-btn, .switch, .preset, .chip, .seg-group, .menu-item, .disclosure-summary";
+// An open dialog tilts gently through its own rule (clear-glass.css), which keeps its open and close transitions;
+// sheets and drawers stay still.
+const TILT_PANELS = ".hb-panel, .panel, .hb-note, .empty, .dlg[open]";
+const EDITABLE = "input, textarea, select, [contenteditable]";
 const settling = new WeakMap<HTMLElement, number>();
 // Overview's client cards are dragged to reorder and animate `transform` themselves; their buttons still tilt.
 // An empty state inside a panel is part of that panel (no glass on glass).
-const skip = (el: HTMLElement) => !!el.closest("#harbor-menu, .caption-btn") || el.matches(":disabled, [aria-disabled='true'], .home-grid > .tile") ||
+const skip = (el: HTMLElement) => !!el.closest("#harbor-menu, .caption-btn") || el.matches(":disabled, [aria-disabled='true'], .home-grid > .tile, .dlg:not([open])") ||
   (el.matches(".empty") && !!el.parentElement?.closest(".panel, .hb-panel"));
 
 /** Keeps the lit element while the pointer stays inside the rectangle it had when the pointer arrived (a tilted
  * edge then can't flicker the hover off), tilts it toward the pointer, and lets the last one settle flat. */
+const within = (r: DOMRect, e: PointerEvent) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+
 function follow(lit: Lit, found: HTMLElement | null, e: PointerEvent | null, degrees: (el: HTMLElement) => number): Lit {
-  const r = lit?.rect;
-  const keep = e && lit && lit.el.isConnected && !skip(lit.el) && e.clientX >= r!.left && e.clientX <= r!.right && e.clientY >= r!.top && e.clientY <= r!.bottom;
+  const keep = e && lit && lit.el.isConnected && !skip(lit.el) && within(lit.rect, e);
   const next: Lit = keep ? lit : found ? (lit?.el === found ? lit : { el: found, rect: found.getBoundingClientRect() }) : null;
   if (lit && lit.el !== next?.el) {
     const el = lit.el;

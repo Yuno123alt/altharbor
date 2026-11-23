@@ -22,10 +22,11 @@ import type { IslandLeaf, IslandModel } from "../ui/island/model";
 /** Whether the Harbor skin is on (set once at start-up from localStorage, see main.tsx). */
 export const harborSkin = () => document.documentElement.dataset.skin === "harbor";
 
-function tiltGlass(event: PointerEvent, target: HTMLElement | null, degrees: number) {
+/** Tilts `target` toward the pointer, measured over `area` (by default the element handling the event). */
+function tiltGlass(event: PointerEvent, target: HTMLElement | null, degrees: number, area: Element = event.currentTarget) {
   if (!target || event.pointerType === "touch" || document.documentElement.dataset.material !== "glass" ||
       prefersReducedMotion() || matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)").matches) return;
-  const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+  const { left, top, width, height } = area.getBoundingClientRect();
   const x = Math.min(1, Math.max(0, (event.clientX - left) / width));
   const y = Math.min(1, Math.max(0, (event.clientY - top) / height));
   target.style.setProperty("--glass-x", `${x * 100}%`);
@@ -44,6 +45,17 @@ function settleGlass(target: HTMLElement | null) {
 function tiltMenuControl(event: PointerEvent) {
   const control = event.currentTarget.firstElementChild;
   if (control instanceof HTMLElement) tiltGlass(event, control, 2);
+}
+
+/** The Harbor / Clear Glass switch: the option under the pointer tilts on its own, and the other settles. */
+function tiltMenuOption(event: PointerEvent) {
+  const option = (event.target as Element).closest<HTMLElement>(".seg");
+  event.currentTarget.querySelectorAll<HTMLElement>(".seg[data-tilting]").forEach((el) => el !== option && settleGlass(el));
+  if (option) tiltGlass(event, option, 3, option);
+}
+
+function settleMenuOptions(event: PointerEvent) {
+  event.currentTarget.querySelectorAll<HTMLElement>(".seg[data-tilting]").forEach(settleGlass);
 }
 
 function settleMenuControl(event: PointerEvent) {
@@ -122,7 +134,8 @@ export function HarborMenu({ model }: { model: IslandModel }) {
         if (o) requestAnimationFrame(() => (document.querySelector<HTMLElement>(`#${id} .hb-tile[aria-current="page"]`) ?? document.querySelector<HTMLElement>(`#${id} .hb-tile`))?.focus());
       }}>
         <div ref={popoverLens} onKeyDown={(e) => rovingGrid(e)}
-          onPointerMove={(e) => tiltGlass(e, e.currentTarget.parentElement, 3)}
+          // Over one of its tiles or controls (which tilt themselves) the menu leans only a little, so the two don't add up.
+          onPointerMove={(e) => tiltGlass(e, e.currentTarget.parentElement, (e.target as Element).closest(".hb-tile-hit, .hb-menu-control-hit") ? 1 : 3)}
           onPointerLeave={(e) => settleGlass(e.currentTarget.parentElement)}>
           <div className="hb-menu-head">
             <h2>{t("harbor.menu.navigate")}</h2>
@@ -141,7 +154,7 @@ export function HarborMenu({ model }: { model: IslandModel }) {
             </>
           )}
           <div className="hb-menu-material">
-            <div className="hb-menu-control-hit" onPointerMove={tiltMenuControl} onPointerLeave={settleMenuControl}>
+            <div className="hb-menu-control-hit" onPointerMove={tiltMenuOption} onPointerLeave={settleMenuOptions}>
               <Segmented
                 label={t("settings.section.appearance")}
                 value={material}
@@ -149,6 +162,7 @@ export function HarborMenu({ model }: { model: IslandModel }) {
                 onChange={(next) => {
                   setMaterial(next);
                   settleGlass(document.getElementById(id));
+                  document.querySelectorAll<HTMLElement>(`#${id} .seg[data-tilting]`).forEach(settleGlass);
                   if (next === "glass") document.documentElement.dataset.material = next;
                   else delete document.documentElement.dataset.material;
                   writeStored(MATERIAL_KEY, next === "glass" ? next : null);
