@@ -121,7 +121,7 @@ export function watchPanels() {
   scan();
 
   // The cobalt glow follows the pointer, and the panel and the control under it tilt, each on its own: panels up to
-  // 1.5°, cards and buttons 3°, icon keys 4°. The Menu tilts itself (Harbor.tsx) and Windows' caption keys never do.
+  // 1.5°, cards and buttons 3°, icon keys 2.5°. The Menu tilts itself (Harbor.tsx) and Windows' caption keys never do.
   let panelLit: Lit = null, controlLit: Lit = null, frame = 0, last: PointerEvent | null = null;
   const update = () => {
     frame = 0;
@@ -137,14 +137,16 @@ export function watchPanels() {
     const found = target?.closest?.<HTMLElement>(TILT_PANELS) ?? null;
     // Over a modal's backdrop the event's target is the dialog itself: only its own box counts.
     const panel = found?.matches("dialog") && !within(found.getBoundingClientRect(), e) ? null : found;
-    // The title bar's AltHarbor pill leans 2°, less than the Menu pill's 4° (Harbor.tsx).
-    controlLit = follow(controlLit, control && !skip(control) ? control : null, e, (el) => (el.matches(".menu-item, .app-menu-btn") ? 2 : el.offsetWidth < 64 ? 4 : 3));
+    // The title bar's AltHarbor pill leans 3.5° at a near depth (320 px, clear-glass.css): its ends differ 2.6 % in size,
+    // the Menu pill's (4° at 420 px, Harbor.tsx) 3.1 %.
+    controlLit = follow(controlLit, control && !skip(control) ? control : null, e, (el) => (el.matches(".menu-item, #app-menu .hold-btn") ? 2 : el.matches(".app-menu-btn") ? 3.5 : el.offsetWidth < 64 ? 2.5 : 3));
     // Someone typing in a panel reads it steady; a field that merely has focus (Play focuses its destination) doesn't.
     const typing = panel?.contains(document.activeElement) && document.activeElement?.matches(EDITABLE) && performance.now() - typedAt < 1500;
     // Under a tilting control its surface all but holds still, so the two never add up past a control's tilt; a
     // dialog is the gentlest of all.
     const big = (el: HTMLElement) => (el.matches(".dlg") ? 1 : 1.5);
-    panelLit = follow(panelLit, panel && !skip(panel) && !typing ? panel : null, e, (el) => (controlLit && el.contains(controlLit.el) ? big(el) / 3 : big(el)));
+    // The AltHarbor menu tilts only its glass layer (clear-glass.css), never its items, so its 2° doesn't add to theirs.
+    panelLit = follow(panelLit, panel && !skip(panel) && !typing ? panel : null, e, (el) => (el.matches("#app-menu") ? 2 : controlLit && el.contains(controlLit.el) ? big(el) / 3 : big(el)));
   };
   let typedAt = -Infinity;
   document.addEventListener("keydown", (e) => {
@@ -164,7 +166,7 @@ type Lit = { el: HTMLElement; rect: DOMRect } | null;
 const CONTROLS = ".btn, .wc, .app-menu-btn, .switch, .preset, .chip, .seg-group, .menu-item, .disclosure-summary";
 // An open dialog tilts gently through its own rule (clear-glass.css), which keeps its open and close transitions;
 // sheets and drawers stay still.
-const TILT_PANELS = ".hb-panel, .panel, .hb-note, .empty, .dlg[open]";
+const TILT_PANELS = ".hb-panel, .panel, .hb-note, .empty, .dlg[open], #app-menu:popover-open";
 const EDITABLE = "input, textarea, select, [contenteditable]";
 const settling = new WeakMap<HTMLElement, number>();
 // Overview's client cards are dragged to reorder and animate `transform` themselves; their buttons still tilt.

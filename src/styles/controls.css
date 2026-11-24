@@ -130,6 +130,13 @@
   .wc:active:not(:disabled) {
     scale: var(--press-deep);
   }
+  /* The press shrinks the key, not where it can be released: this layer grows by the same amount, so a press near
+     the rim still lands on the key instead of the title bar behind it. */
+  .wc:active:not(:disabled)::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 50% / var(--press-deep));
+  }
   .wc:disabled {
     opacity: 0.45;
   }
