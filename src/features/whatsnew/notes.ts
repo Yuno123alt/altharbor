@@ -10,8 +10,15 @@ export type ReleaseNote = { version: string; date: string; changes: { kind: Chan
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.1",
+    date: "2026-11-24",
+    changes: [
+      { kind: "fixed", text: "What’s New now shows November 24, 2026 as the release date for AltHarbor 0.2.0." },
+    ],
+  },
+  {
     version: "0.2.0",
-    date: "2026-11-22",
+    date: "2026-11-24",
     changes: [
       { kind: "added", text: "Clear Glass: an optional translucent look with clear, rimmed panels and controls that tilt gently under the pointer. Choose Harbor or Clear Glass under Appearance in the menu. With reduced motion, nothing tilts; with reduced transparency or a high-contrast theme, surfaces stay solid." },
       { kind: "added", text: "Launch profiles: your favourites, each with its destination and the accounts it picks, in one list. Choosing a profile opens Play for review, showing which accounts will launch, which are already there and which need attention. Nothing launches until you press Play." },
