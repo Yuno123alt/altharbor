@@ -207,6 +207,8 @@ pub struct PressureStatus {
     pub latest: Option<PressureSample>,
     /// Why launches wait now; None: they don't.
     pub gate: Option<String>,
+    /// Which limit `gate` is about; None with `gate`.
+    pub gate_limit: Option<LaunchLimit>,
     pub policy: PressurePolicy,
     /// None until a client runs (nothing measured yet).
     pub advice: Option<CapacityAdvice>,
@@ -214,35 +216,46 @@ pub struct PressureStatus {
     pub history: Vec<PressureSample>,
 }
 
-/// The first limit `r` crosses (pure).
-pub fn over_limit(r: &SystemReading, p: &PressurePolicy) -> Option<String> {
+/// One of the policy's launch limits.
+#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum LaunchLimit {
+    Memory,
+    Commit,
+    Cpu,
+    PagesIn,
+}
+
+/// The first limit `r` crosses, and why (pure).
+pub fn over_limit(r: &SystemReading, p: &PressurePolicy) -> Option<(LaunchLimit, String)> {
     if r.total_mb > 0.0 && r.available_mb < p.min_available_mb as f64 {
-        return Some(tr!(
+        return Some((LaunchLimit::Memory, tr!(
             "Only {available} MB of memory available (launches wait below {floor} MB).",
             available = format!("{:.0}", r.available_mb),
             floor = p.min_available_mb
-        ));
+        )));
     }
     if r.commit_pct() > p.max_commit_pct {
-        return Some(tr!(
+        return Some((LaunchLimit::Commit, tr!(
             "Commit charge at {pct} % of the limit ({used} of {limit} MB; launches wait above {max} %).",
             pct = format!("{:.0}", r.commit_pct()),
             used = format!("{:.0}", r.commit_used_mb),
             limit = format!("{:.0}", r.commit_limit_mb),
             max = format!("{:.0}", p.max_commit_pct)
-        ));
+        )));
     }
     if let Some(cpu) = r.cpu_pct.filter(|&c| c > p.max_cpu_pct) {
-        return Some(tr!("CPU at {cpu} % (launches wait above {max} %).", cpu = format!("{cpu:.0}"), max = format!("{:.0}", p.max_cpu_pct)));
+        return Some((LaunchLimit::Cpu, tr!("CPU at {cpu} % (launches wait above {max} %).", cpu = format!("{cpu:.0}"), max = format!("{:.0}", p.max_cpu_pct))));
     }
     if p.max_pages_in_per_s > 0.0
         && let Some(pages) = r.pages_in_per_s.filter(|&x| x > p.max_pages_in_per_s)
     {
-        return Some(tr!(
+        return Some((LaunchLimit::PagesIn, tr!(
             "Windows is paging heavily: {pages} pages read from disk per second (launches wait above {max}).",
             pages = format!("{pages:.0}"),
             max = format!("{:.0}", p.max_pages_in_per_s)
-        ));
+        )));
     }
     None
 }
@@ -252,7 +265,7 @@ pub fn over_limit(r: &SystemReading, p: &PressurePolicy) -> Option<String> {
 pub struct Gate {
     over: u32,
     under: u32,
-    closed: Option<String>,
+    closed: Option<(LaunchLimit, String)>,
 }
 
 impl Gate {
@@ -276,11 +289,15 @@ impl Gate {
                 }
             }
         }
-        self.closed.as_deref()
+        self.reason()
     }
 
     pub fn reason(&self) -> Option<&str> {
-        self.closed.as_deref()
+        self.closed.as_ref().map(|(_, why)| why.as_str())
+    }
+
+    pub fn limit(&self) -> Option<LaunchLimit> {
+        self.closed.as_ref().map(|&(l, _)| l)
     }
 }
 
@@ -479,7 +496,7 @@ impl Monitor {
         let st = self.lock();
         let latest = st.history.back().copied();
         let advice = latest.and_then(|l| advise(&l.system, &l.clients, &policy));
-        PressureStatus { latest, gate: st.gate.reason().map(str::to_owned), policy, advice, history: st.history.iter().copied().collect() }
+        PressureStatus { latest, gate: st.gate.reason().map(str::to_owned), gate_limit: st.gate.limit(), policy, advice, history: st.history.iter().copied().collect() }
     }
 
     /// Readings of the manager's own process group.
@@ -689,20 +706,29 @@ mod tests {
             assert!(g.update(&bad, &p).is_none());
         }
         assert!(g.update(&bad, &p).is_some(), "three in a row gate");
+        assert_eq!(g.limit(), Some(LaunchLimit::Memory));
         assert!(g.update(&good, &p).is_some());
         assert!(g.update(&good, &p).is_some());
         assert!(g.update(&good, &p).is_none(), "three good readings clear");
+        assert_eq!(g.limit(), None, "the limit clears with the reason");
     }
 
     #[test]
     fn each_limit_is_named() {
         let p = PressurePolicy::default();
-        assert!(over_limit(&sys(1000.0, 0.0, None), &p).unwrap().contains("memory available"));
-        assert!(over_limit(&sys(20_000.0, 39_000.0, None), &p).unwrap().contains("Commit"));
-        assert!(over_limit(&sys(20_000.0, 0.0, Some(99.0)), &p).unwrap().contains("CPU"));
+        let named = |r: &SystemReading, limit: LaunchLimit, word: &str| {
+            let (l, why) = over_limit(r, &p).unwrap();
+            assert_eq!(l, limit);
+            assert!(why.contains(word), "{why}");
+        };
+        named(&sys(1000.0, 0.0, None), LaunchLimit::Memory, "memory available");
+        named(&sys(20_000.0, 39_000.0, None), LaunchLimit::Commit, "Commit");
+        named(&sys(20_000.0, 0.0, Some(99.0)), LaunchLimit::Cpu, "CPU");
+        // Several over at once: the first in order holds launches.
+        named(&sys(1000.0, 39_000.0, Some(99.0)), LaunchLimit::Memory, "memory available");
         let mut paging = sys(20_000.0, 0.0, Some(5.0));
         paging.pages_in_per_s = Some(9000.0);
-        assert!(over_limit(&paging, &p).unwrap().contains("paging"));
+        named(&paging, LaunchLimit::PagesIn, "paging");
         assert!(over_limit(&sys(20_000.0, 0.0, Some(5.0)), &p).is_none());
         // Unknown CPU (first reading) never gates.
         assert!(over_limit(&sys(20_000.0, 0.0, None), &p).is_none());

@@ -1753,10 +1753,13 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     // AltHarbor Lab (dev mock only: canned numbers, nothing measured).
     case "resources_status": {
       const g = (n: number, ws: number, cpu: number) => ({ processes: n, privateWorkingSetMb: ws * 0.6, workingSetMb: ws, privateBytesMb: ws * 0.9, cpuPct: cpu });
-      const sample = { atMs: Date.now(), system: { availableMb: 18_200, totalMb: 32_412, commitUsedMb: 17_900, commitLimitMb: 37_300, cpuPct: 23.4, pagesInPerS: 12 },
-        manager: { main: g(1, 64, 0.3), webview: g(6, 310, 0.8) }, clients: { clients: 2, privateWorkingSetMb: 1300, workingSetMb: 1900, privateBytesMb: 2400, cpuPct: 14.2 }, loopLagMs: 3, gated: false };
-      // ?gate=1: launches paused (Sessions' banner).
-      return { latest: sample, gate: gateClosed || preview.get("gate") === "rejoin" ? GATE_WHY : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
+      // ?gate=1 (or rejoin): held by the memory reserve; ?gate=commit: by commit charge (97 % over 90 %).
+      const commit = preview.get("gate") === "commit";
+      const memory = gateClosed || preview.get("gate") === "rejoin";
+      const sample = { atMs: Date.now(), system: { availableMb: memory ? 2900 : 18_200, totalMb: 32_412, commitUsedMb: commit ? 36_200 : 17_900, commitLimitMb: 37_300, cpuPct: 23.4, pagesInPerS: 12 },
+        manager: { main: g(1, 64, 0.3), webview: g(6, 310, 0.8) }, clients: { clients: 2, privateWorkingSetMb: 1300, workingSetMb: 1900, privateBytesMb: 2400, cpuPct: 14.2 }, loopLagMs: 3, gated: memory || commit };
+      return { latest: sample, gate: memory ? GATE_WHY : commit ? "Commit charge at 97 % of the limit (36200 of 37300 MB; launches wait above 90 %)." : null,
+        gateLimit: memory ? "memory" : commit ? "commit" : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
         advice: { running: 2, perClientWorkingSetMb: 950, perClientPrivateBytesMb: 1200, perClientCpuPct: 7.1, moreByMemory: 10, moreByCommit: 15, moreByCpu: 9, suggestedTotal: 11, limitedBy: "CPU" },
         history: [sample] };
     }

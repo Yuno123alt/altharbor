@@ -315,31 +315,6 @@
   .hb-actions-end {
     justify-content: flex-end;
   }
-  .hb-stages {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .hb-stages > li {
-    padding: 4px 12px;
-    border-radius: var(--r-control);
-    box-shadow: inset 0 0 0 1px var(--edge);
-    color: var(--fg-2);
-    font-size: var(--fs-small);
-    font-variant-numeric: tabular-nums;
-  }
-  .hb-stages > li[data-state="ok"] {
-    box-shadow: inset 0 0 0 1px var(--ok);
-    color: var(--fg);
-  }
-  .hb-stages > li[data-state="bad"] {
-    box-shadow: inset 0 0 0 1px var(--err);
-    color: var(--fg);
-  }
-
   /* ---- Signup ---- */
   .hb-steps {
     display: flex;
