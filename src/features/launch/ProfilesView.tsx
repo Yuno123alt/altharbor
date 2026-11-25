@@ -118,7 +118,7 @@ export function ProfilesView({ accounts, instances, onReview, onPlay }: {
 /** In Play, under the favourites: what the chosen profile (or a launch's failed accounts, from Sessions)
  * holds that Play's own launch summary doesn't show (accounts that can't be picked, ids no longer
  * stored, a destination-only profile, a destination that wasn't kept). */
-export function ProfileReview({ title, saved, target, note, missing = 0, accounts, instances, onAccounts }: {
+export function ProfileReview({ title, saved, target, note, missing = 0, accounts, instances, onAccounts, onAccount }: {
   title: string;
   saved: readonly number[];
   /** Null: the destination wasn't kept; the user enters it again. */
@@ -130,6 +130,8 @@ export function ProfileReview({ title, saved, target, note, missing = 0, account
   accounts: AccountSummary[];
   instances: Instance[];
   onAccounts: () => void;
+  /** Opens one account in Accounts, as Sessions' "Check account" does. Starts nothing. */
+  onAccount: (id: number) => void;
 }) {
   const rv = profileReview(accounts, saved, instances, target);
   const gone = rv.missing + missing;
@@ -146,6 +148,15 @@ export function ProfileReview({ title, saved, target, note, missing = 0, account
               <li key={account.id}>
                 <span className="font-medium">{accountName(account)}</span>
                 <span className="text-fg-2"> · {t(`accounts.status.${status}`)} · {t("review.notPicked")}</span>
+                {/* Confirmed signed out only: an unchecked or challenged account keeps its own status. */}
+                {status === "invalid" && (
+                  <>
+                    {" "}
+                    <Button size="sm" variant="ghost" aria-label={`${t("accounts.detail.signInAgain")}: ${accountName(account)}`} onClick={() => onAccount(account.id)}>
+                      {t("accounts.detail.signInAgain")}
+                    </Button>
+                  </>
+                )}
               </li>
             ))}
           </ul>

@@ -375,6 +375,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
               onPickFavourite={pickFavourite}
               onHome={() => go("dashboard")}
               onAccounts={showAll}
+              onAccount={openAccount}
               onSettings={() => jumpTo("client")}
               onSessions={() => go("sessions")}
               staged={staged}
