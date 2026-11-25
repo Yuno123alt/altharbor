@@ -611,6 +611,8 @@
   "accounts.removeTitle_other": "{count} hesap kaldırılsın mı?",
   "accounts.removeOneText": "{name} ve kayıtlı çerezi bu bilgisayardan silinir. Roblox hesaplarının kendisine dokunulmaz.",
   "accounts.thisAccount": "Bu hesap",
+  "accounts.removeProfiles": "Etkilenen başlatma profilleri:",
+  "accounts.removeProfileDestOnly": "yalnızca hedef kalacak",
   "accounts.removeManyText_one": "Bu hesaplar ve kayıtlı çerezleri bu bilgisayardan silinir. Roblox hesaplarının kendisine dokunulmaz.",
   "accounts.removeManyText_other": "Bu hesaplar ve kayıtlı çerezleri bu bilgisayardan silinir. Roblox hesaplarının kendisine dokunulmaz.",
   "accounts.emptyTitle": "Henüz hesap yok",

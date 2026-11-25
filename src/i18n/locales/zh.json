@@ -579,6 +579,8 @@
   "accounts.removeTitle_other": "移除 {count} 个账号？",
   "accounts.removeOneText": "{name} 及其保存的 Cookie 将从这台电脑删除。Roblox 账号本身不受影响。",
   "accounts.thisAccount": "此账号",
+  "accounts.removeProfiles": "受影响的启动配置：",
+  "accounts.removeProfileDestOnly": "将只保留目的地",
   "accounts.removeManyText_other": "这些账号及其保存的 Cookie 将从这台电脑删除。Roblox 账号本身不受影响。",
   "accounts.emptyTitle": "还没有账号",
   "accounts.emptyText": "通过 Roblox 官方页面登录，或粘贴 .ROBLOSECURITY Cookie。Cookie 会被加密并只保存在这台电脑上。",

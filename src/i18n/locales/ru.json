@@ -643,6 +643,8 @@
   "accounts.removeTitle_many": "Удалить {count} аккаунтов?",
   "accounts.removeOneText": "{name} и его сохранённый cookie будут удалены с этого ПК. Сами аккаунты Roblox не затрагиваются.",
   "accounts.thisAccount": "Этот аккаунт",
+  "accounts.removeProfiles": "Затронутые профили запуска:",
+  "accounts.removeProfileDestOnly": "останется только место назначения",
   "accounts.removeManyText_one": "Эти аккаунты и их сохранённые cookie будут удалены с этого ПК. Сами аккаунты Roblox не затрагиваются.",
   "accounts.removeManyText_few": "Эти аккаунты и их сохранённые cookie будут удалены с этого ПК. Сами аккаунты Roblox не затрагиваются.",
   "accounts.removeManyText_many": "Эти аккаунты и их сохранённые cookie будут удалены с этого ПК. Сами аккаунты Roblox не затрагиваются.",

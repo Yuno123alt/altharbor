@@ -611,6 +611,8 @@
   "accounts.removeTitle_other": "Alisin ang {count} account?",
   "accounts.removeOneText": "Mabubura sa PC na ito ang {name} at ang naka-save nitong cookie. Hindi gagalawin ang mismong Roblox account.",
   "accounts.thisAccount": "Ang account na ito",
+  "accounts.removeProfiles": "Mga apektadong launch profile:",
+  "accounts.removeProfileDestOnly": "destinasyon na lang ang matitira",
   "accounts.removeManyText_one": "Mabubura sa PC na ito ang mga account na ito at ang naka-save nilang cookies. Hindi gagalawin ang mismong Roblox accounts.",
   "accounts.removeManyText_other": "Mabubura sa PC na ito ang mga account na ito at ang naka-save nilang cookies. Hindi gagalawin ang mismong Roblox accounts.",
   "accounts.emptyTitle": "Wala pang account",

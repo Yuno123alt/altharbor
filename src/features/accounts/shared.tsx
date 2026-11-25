@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type AccountStatus, type AccountSummary, type Presence, type PresenceKind } from "../../api";
-import { qk, setAccounts, useHeadshot } from "../../data";
+import { qk, setAccounts, useFavourites, useHeadshot } from "../../data";
 import { fmtDate, t, tx, type Key } from "../../i18n";
 import { ConfirmDialog } from "../../ui/Dialog";
 import { TONE_COLOR, type Shape, type Tone } from "../../ui/Status";
@@ -40,6 +40,8 @@ export function useRemoveAccounts(accounts: AccountSummary[], onRemoved?: (ids: 
   });
   const main = accounts.find((a) => a.main && ids.includes(a.id));
   const one = ids.length === 1 ? accounts.find((a) => a.id === ids[0]) : undefined;
+  // Removal takes these accounts out of every launch profile (storage: remove_accounts); name them first.
+  const losing = (useFavourites().data ?? []).filter((f) => f.accountIds.some((id) => ids.includes(id)));
   const dialogs = (
     <>
       <ConfirmDialog
@@ -54,6 +56,19 @@ export function useRemoveAccounts(accounts: AccountSummary[], onRemoved?: (ids: 
             {ids.length === 1
               ? tx("accounts.removeOneText", { name: <span className="text-fg font-medium">{one ? accountName(one) : t("accounts.thisAccount")}</span> })
               : t("accounts.removeManyText", { count: ids.length })}
+            {losing.length > 0 && (
+              <div className="mt-2">
+                <p>{t("accounts.removeProfiles", { count: losing.length })}</p>
+                <ul className="list-disc pl-5">
+                  {losing.map((f) => (
+                    <li key={f.id}>
+                      <span className="text-fg font-medium">{f.name}</span>
+                      {f.accountIds.every((id) => ids.includes(id)) && <span className="text-fg-2"> · {t("accounts.removeProfileDestOnly")}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {main && <p className="alert mt-2">{t("accounts.removeMainWarning", { name: `@${main.username}` })}</p>}
           </>
         }

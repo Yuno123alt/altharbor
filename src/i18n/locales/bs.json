@@ -643,6 +643,8 @@
   "accounts.removeTitle_other": "Ukloniti {count} računa?",
   "accounts.removeOneText": "{name} i njegov sačuvani kolačić brišu se s ovog računara. Sami Roblox računi ostaju netaknuti.",
   "accounts.thisAccount": "Ovaj račun",
+  "accounts.removeProfiles": "Pogođeni profili pokretanja:",
+  "accounts.removeProfileDestOnly": "ostaje samo odredište",
   "accounts.removeManyText_one": "Ovi računi i njihovi sačuvani kolačići brišu se s ovog računara. Sami Roblox računi ostaju netaknuti.",
   "accounts.removeManyText_few": "Ovi računi i njihovi sačuvani kolačići brišu se s ovog računara. Sami Roblox računi ostaju netaknuti.",
   "accounts.removeManyText_other": "Ovi računi i njihovi sačuvani kolačići brišu se s ovog računara. Sami Roblox računi ostaju netaknuti.",

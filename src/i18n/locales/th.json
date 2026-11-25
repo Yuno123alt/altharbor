@@ -579,6 +579,8 @@
   "accounts.removeTitle_other": "ลบ {count} บัญชีไหม?",
   "accounts.removeOneText": "{name} และคุกกี้ที่บันทึกไว้จะถูกลบออกจากพีซีเครื่องนี้ ตัวบัญชี Roblox จะไม่ได้รับผลกระทบ",
   "accounts.thisAccount": "บัญชีนี้",
+  "accounts.removeProfiles": "โปรไฟล์การเปิดที่ได้รับผลกระทบ:",
+  "accounts.removeProfileDestOnly": "จะเหลือแค่ปลายทาง",
   "accounts.removeManyText_other": "บัญชีเหล่านี้และคุกกี้ที่บันทึกไว้จะถูกลบออกจากพีซีเครื่องนี้ ตัวบัญชี Roblox จะไม่ได้รับผลกระทบ",
   "accounts.emptyTitle": "ยังไม่มีบัญชี",
   "accounts.emptyText": "ลงชื่อเข้าใช้ผ่านหน้าของ Roblox เอง หรือวางคุกกี้ .ROBLOSECURITY คุกกี้จะถูกเข้ารหัสและอยู่ในพีซีเครื่องนี้เท่านั้น",

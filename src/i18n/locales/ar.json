@@ -739,6 +739,8 @@
   "accounts.removeTitle_other": "إزالة {count} حساب؟",
   "accounts.removeOneText": "يُحذف {name} وملف تعريف الارتباط المحفوظ له من هذا الجهاز. لا تُمس حسابات Roblox نفسها.",
   "accounts.thisAccount": "هذا الحساب",
+  "accounts.removeProfiles": "ملفات التشغيل المتأثرة:",
+  "accounts.removeProfileDestOnly": "ستصبح وجهة فقط",
   "accounts.removeManyText_zero": "لا حسابات لحذفها من هذا الجهاز. لا تُمس حسابات Roblox نفسها.",
   "accounts.removeManyText_one": "يُحذف هذا الحساب وملف تعريف الارتباط المحفوظ له من هذا الجهاز. لا يُمس حساب Roblox نفسه.",
   "accounts.removeManyText_two": "يُحذف هذان الحسابان وملفات تعريف الارتباط المحفوظة لهما من هذا الجهاز. لا تُمس حسابات Roblox نفسها.",

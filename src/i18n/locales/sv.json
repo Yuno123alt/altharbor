@@ -611,6 +611,8 @@
   "accounts.removeTitle_other": "Ta bort {count} konton?",
   "accounts.removeOneText": "{name} och dess sparade cookie raderas från den här datorn. Själva Roblox-kontona påverkas inte.",
   "accounts.thisAccount": "Det här kontot",
+  "accounts.removeProfiles": "Berörda startprofiler:",
+  "accounts.removeProfileDestOnly": "blir bara mål",
   "accounts.removeManyText_one": "Dessa konton och deras sparade cookies raderas från den här datorn. Själva Roblox-kontona påverkas inte.",
   "accounts.removeManyText_other": "Dessa konton och deras sparade cookies raderas från den här datorn. Själva Roblox-kontona påverkas inte.",
   "accounts.emptyTitle": "Inga konton än",

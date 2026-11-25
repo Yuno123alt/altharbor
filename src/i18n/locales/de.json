@@ -611,6 +611,8 @@
   "accounts.removeTitle_other": "{count} Konten entfernen?",
   "accounts.removeOneText": "{name} und das gespeicherte Cookie werden von diesem PC gelöscht. Die Roblox-Konten selbst bleiben unberührt.",
   "accounts.thisAccount": "Dieses Konto",
+  "accounts.removeProfiles": "Betroffene Startprofile:",
+  "accounts.removeProfileDestOnly": "danach nur noch Ziel",
   "accounts.removeManyText_one": "Diese Konten und ihre gespeicherten Cookies werden von diesem PC gelöscht. Die Roblox-Konten selbst bleiben unberührt.",
   "accounts.removeManyText_other": "Diese Konten und ihre gespeicherten Cookies werden von diesem PC gelöscht. Die Roblox-Konten selbst bleiben unberührt.",
   "accounts.emptyTitle": "Noch keine Konten",

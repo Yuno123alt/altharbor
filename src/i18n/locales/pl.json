@@ -643,6 +643,8 @@
   "accounts.removeTitle_many": "Usunąć {count} kont?",
   "accounts.removeOneText": "{name} i zapisane cookie zostaną usunięte z tego komputera. Same konta Roblox pozostaną nietknięte.",
   "accounts.thisAccount": "To konto",
+  "accounts.removeProfiles": "Profile uruchamiania, których to dotyczy:",
+  "accounts.removeProfileDestOnly": "zostanie tylko cel",
   "accounts.removeManyText_one": "Te konta i ich zapisane cookie zostaną usunięte z tego komputera. Same konta Roblox pozostaną nietknięte.",
   "accounts.removeManyText_few": "Te konta i ich zapisane cookie zostaną usunięte z tego komputera. Same konta Roblox pozostaną nietknięte.",
   "accounts.removeManyText_many": "Te konta i ich zapisane cookie zostaną usunięte z tego komputera. Same konta Roblox pozostaną nietknięte.",

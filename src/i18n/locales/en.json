@@ -611,6 +611,8 @@
   "accounts.removeTitle_other": "Remove {count} accounts?",
   "accounts.removeOneText": "{name} and its saved cookie are deleted from this PC. The Roblox accounts themselves are not touched.",
   "accounts.thisAccount": "This account",
+  "accounts.removeProfiles": "Affected launch profiles:",
+  "accounts.removeProfileDestOnly": "will be destination only",
   "accounts.removeManyText_one": "These accounts and their saved cookies are deleted from this PC. The Roblox accounts themselves are not touched.",
   "accounts.removeManyText_other": "These accounts and their saved cookies are deleted from this PC. The Roblox accounts themselves are not touched.",
   "accounts.emptyTitle": "No accounts yet",

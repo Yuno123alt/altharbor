@@ -611,6 +611,8 @@
   "accounts.removeTitle_other": "¿Quitar {count} cuentas?",
   "accounts.removeOneText": "{name} y su cookie guardada se borran de esta PC. Las cuentas de Roblox en sí no se tocan.",
   "accounts.thisAccount": "Esta cuenta",
+  "accounts.removeProfiles": "Perfiles de inicio afectados:",
+  "accounts.removeProfileDestOnly": "quedará solo con el destino",
   "accounts.removeManyText_one": "Esta cuenta y su cookie guardada se borran de esta PC. La cuenta de Roblox en sí no se toca.",
   "accounts.removeManyText_other": "Estas cuentas y sus cookies guardadas se borran de esta PC. Las cuentas de Roblox en sí no se tocan.",
   "accounts.emptyTitle": "Aún no hay cuentas",

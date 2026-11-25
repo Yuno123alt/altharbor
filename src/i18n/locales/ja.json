@@ -579,6 +579,8 @@
   "accounts.removeTitle_other": "{count} 件のアカウントを削除しますか？",
   "accounts.removeOneText": "{name} と保存された Cookie をこの PC から削除します。Roblox アカウント自体には影響しません。",
   "accounts.thisAccount": "このアカウント",
+  "accounts.removeProfiles": "影響を受ける起動プロファイル:",
+  "accounts.removeProfileDestOnly": "行き先のみになります",
   "accounts.removeManyText_other": "これらのアカウントと保存された Cookie をこの PC から削除します。Roblox アカウント自体には影響しません。",
   "accounts.emptyTitle": "アカウントはまだありません",
   "accounts.emptyText": "Roblox の公式ページからサインインするか、.ROBLOSECURITY Cookie を貼り付けてください。Cookie は暗号化され、この PC に保存されます。",

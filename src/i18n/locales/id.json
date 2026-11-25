@@ -579,6 +579,8 @@
   "accounts.removeTitle_other": "Hapus {count} akun?",
   "accounts.removeOneText": "{name} dan cookie tersimpannya dihapus dari PC ini. Akun Roblox itu sendiri tidak disentuh.",
   "accounts.thisAccount": "Akun ini",
+  "accounts.removeProfiles": "Profil peluncuran yang terdampak:",
+  "accounts.removeProfileDestOnly": "hanya tersisa tujuan",
   "accounts.removeManyText_other": "Akun-akun ini dan cookie tersimpannya dihapus dari PC ini. Akun Roblox itu sendiri tidak disentuh.",
   "accounts.emptyTitle": "Belum ada akun",
   "accounts.emptyText": "Masuk lewat halaman Roblox sendiri atau tempel cookie .ROBLOSECURITY. Cookie dienkripsi dan tetap di PC ini.",

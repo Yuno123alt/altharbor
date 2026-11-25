@@ -1129,6 +1129,10 @@ mod tests {
         let f = db.save_favourite(None, "f", b"t", &[a, b], false).unwrap();
         db.remove_accounts(&[b]).unwrap();
         assert_eq!(db.favourites().unwrap().iter().find(|x| x.id == f).unwrap().account_ids, [a]);
+        // Its last account gone, the profile stays: destination only, its destination kept.
+        db.remove_accounts(&[a]).unwrap();
+        let left = db.favourites().unwrap().into_iter().find(|x| x.id == f).unwrap();
+        assert_eq!((left.account_ids.len(), left.target.as_slice()), (0, &b"t"[..]));
         let c = add(3);
         assert!(c > b, "{c} after {b}");
         // The same user added again is new too, and an update keeps its id.
