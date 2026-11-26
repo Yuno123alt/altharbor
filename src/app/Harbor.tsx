@@ -47,12 +47,9 @@ function writeGlass(target: HTMLElement, tilt: Tilt) {
   target.style.setProperty("--glass-ry", `${tilt.ry.toFixed(3)}deg`);
 }
 
-/** The Menu pill: tilts at once; its CSS transition eases it (clear-glass.css). */
-function tiltGlass(event: PointerEvent, target: HTMLElement | null, degrees: number) {
-  const tilt = aimGlass(event, target, degrees);
-  if (!target || !tilt) return;
-  writeGlass(target, tilt);
-  target.dataset.tilting = "";
+function tiltMenuPill(event: PointerEvent) {
+  const face = event.currentTarget.querySelector<HTMLElement>(".hb-menu-btn");
+  followGlass(face, aimGlass(event, face, 4));
 }
 
 function settleGlass(target: HTMLElement | null) {
@@ -88,7 +85,7 @@ function followGlass(target: HTMLElement | null, tilt: Tilt | null) {
 }
 
 function followStep(time: number) {
-  const dt = Math.min(50, time - followTime);
+  const dt = Math.max(0, Math.min(50, time - followTime));
   followTime = time;
   for (const [el, aim] of following) {
     const now = shown.get(el) ?? { x: aim?.x ?? 50, y: aim?.y ?? 50, rx: 0, ry: 0 };
@@ -190,8 +187,8 @@ export function HarborMenu({ model }: { model: IslandModel }) {
   return (
     <>
       <div className="hb-menu-anchor" style={anchor.style}
-        onPointerMove={(e) => tiltGlass(e, e.currentTarget.firstElementChild as HTMLElement, 4)}
-        onPointerLeave={(e) => settleGlass(e.currentTarget.firstElementChild as HTMLElement)}>
+        onPointerMove={tiltMenuPill}
+        onPointerLeave={(e) => followGlass(e.currentTarget.querySelector<HTMLElement>(".hb-menu-btn"), null)}>
         <button
           type="button"
           ref={pillLens}

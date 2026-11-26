@@ -430,8 +430,6 @@
   @media (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
       :root[data-skin="harbor"][data-material="glass"]:not([data-rm]) {
-        /* The approved design's tilt curve: quick to follow, soft to settle. */
-        --glass-tilt-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
         /* The approved design's pill depth (420 px): at 900 px its corners moved about 1 px and the lean barely showed; at
            420 px about 2 px. */
         & .hb-menu-btn {
@@ -483,30 +481,22 @@
           /* Harbor.tsx eases the Menu's tilt once a frame; a transition here would hold still while the pointer moves. */
           transition: none;
         }
-        /* Page panels and controls under the pointer (glassLens.ts sets data-glass-tilt until they are flat again).
-           The list keeps the controls' own transitions. */
+        /* glassLens.ts eases the angle once a frame, following and settling alike, so `transform` never transitions
+           here: a transition restarted on every pointer move lagged and kept leaning the old way. Keep the other
+           control transitions. */
         & [data-glass-tilt]:where(:not(.dlg, #app-menu)) {
           transform: perspective(var(--glass-persp, 600px)) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
           transition:
-            transform 200ms ease-out,
+            transform 0s,
             background-color var(--dur-fast) var(--ease-out),
             color var(--dur-fast) var(--ease-out),
             box-shadow var(--dur-fast) var(--ease-out),
             scale var(--dur-fast) var(--ease-out),
             opacity var(--dur-fast) var(--ease-out);
         }
-        & [data-glass-tilt][data-tilting]:where(:not(.dlg, #app-menu)) {
-          transition-duration: 90ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
-        }
-        /* Icon keys are small: they follow the pointer at once, are flat again in 120 ms and press in 70 ms. */
-        & .wc[data-glass-tilt] {
-          transition-duration: 120ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
-        }
-        & .wc[data-glass-tilt][data-tilting] {
-          transition-duration: 50ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
-        }
+        /* Icon keys press in 70 ms. */
         & .wc[data-glass-tilt]:active {
-          transition-duration: 50ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), 70ms, var(--dur-fast);
+          transition-duration: 0s, var(--dur-fast), var(--dur-fast), var(--dur-fast), 70ms, var(--dur-fast);
         }
         /* An open dialog tilts on `transform` while its open and close animation keeps opacity, translate and scale
            (overlays.css); closing drops the tilt, so the exit runs on the dialog's own transitions. */
@@ -517,11 +507,7 @@
             translate var(--dur-spring) var(--spring),
             scale var(--dur-spring) var(--spring),
             overlay var(--dur-base) allow-discrete,
-            display var(--dur-base) allow-discrete,
-            transform 200ms ease-out;
-        }
-        & .dlg[open][data-glass-tilt][data-tilting] {
-          transition-duration: var(--dur-base), var(--dur-spring), var(--dur-spring), var(--dur-base), var(--dur-base), 90ms;
+            display var(--dur-base) allow-discrete;
         }
         /* The AltHarbor menu: its glass moves to a layer behind the items, and only that layer tilts (glassLens.ts), so
            the items and their hit areas stay flat. Same frost, rim and shadow as the other floating surfaces. */
@@ -548,10 +534,6 @@
             var(--shadow-dialog);
           backdrop-filter: blur(18px) saturate(140%);
           transform: perspective(600px) rotateX(var(--app-menu-rx)) rotateY(var(--app-menu-ry));
-          transition: transform 200ms ease-out;
-        }
-        & #app-menu[data-tilting]::before {
-          transition-duration: 90ms;
         }
         /* Hold to stop all is a framed face on that glass: flat, it read as apart from the tilting glass around it. It
            leans with the glass, on the same timing, and adds its own tilt under the pointer (glassLens.ts). */
@@ -560,34 +542,24 @@
             perspective(600px) rotateX(var(--app-menu-rx)) rotateY(var(--app-menu-ry))
             perspective(var(--glass-persp, 600px)) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
           transition:
-            transform 200ms ease-out,
             background-color var(--dur-fast) var(--ease-out),
             color var(--dur-fast) var(--ease-out),
             box-shadow var(--dur-fast) var(--ease-out),
             scale var(--dur-fast) var(--ease-out),
             opacity var(--dur-fast) var(--ease-out);
         }
-        & :is(#app-menu[data-tilting] .hold-btn, #app-menu .hold-btn[data-tilting]) {
-          transition-duration: 90ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
-        }
         & :is(.hb-panel, .panel)[data-glass-tilt] {
           --glass-persp: 1600px;
         }
         /* The AltHarbor pill is short: at the default depth its lean moved its ends under half a pixel (unseen), and at
            400 px it still read as flat. At 320 px and 3.5° its ends differ 2.6 % in size, gentler than the Menu pill's 3.1 %.
-           It follows and settles on the approved curve, like the Menu pill. */
+           glassLens.ts eases it once a frame. */
         & .app-menu-btn[data-glass-tilt] {
           --glass-persp: 320px;
-          transition: transform 240ms var(--glass-tilt-ease), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-        }
-        & .app-menu-btn[data-glass-tilt][data-tilting] {
-          transition-duration: 105ms, var(--dur-fast), var(--dur-fast);
+          transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
         }
         & .hb-menu-btn {
-          transition: transform 240ms var(--glass-tilt-ease);
-        }
-        & .hb-menu-btn[data-tilting] {
-          transition-duration: 105ms;
+          transition: none;
         }
         /* Shared Menu lean first, then local tilt. Harbor.tsx eases both once a frame, for the glass and its visible content
            alike, so nothing here transitions the transform. */

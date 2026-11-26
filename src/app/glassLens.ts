@@ -131,7 +131,12 @@ export function watchPanels() {
     const e = last!;
     const still = e.pointerType === "touch" || "rm" in document.documentElement.dataset ||
       matchMedia("(prefers-reduced-motion: reduce)").matches || off();
-    const target = still ? null : (e.target as Element | null);
+    if (still) {
+      settleAll();
+      flattenAll();
+      return;
+    }
+    const target = e.target as Element | null;
     // A popover or dialog above a lit surface (the open Menu over Play) takes the pointer: what is under it settles.
     const above = target?.closest?.(":popover-open, dialog[open]");
     if (above && panelLit && !panelLit.el.contains(above)) panelLit = follow(panelLit, null, null, () => 0);
@@ -149,7 +154,7 @@ export function watchPanels() {
     // dialog is the gentlest of all.
     const big = (el: HTMLElement) => (el.matches(".dlg") ? 1 : 1.5);
     // The AltHarbor menu tilts only its glass layer (clear-glass.css), never its items, so its 2° doesn't add to theirs.
-    panelLit = follow(panelLit, panel && !skip(panel) && !typing ? panel : null, e, (el) => (el.matches("#app-menu") ? 2 : controlLit && el.contains(controlLit.el) ? big(el) / 3 : big(el)));
+    panelLit = follow(panelLit, panel && !skip(panel) ? panel : null, typing ? null : e, (el) => (el.matches("#app-menu") ? 2 : controlLit && el.contains(controlLit.el) ? big(el) / 3 : big(el)));
   };
   let typedAt = -Infinity;
   document.addEventListener("keydown", (e) => {
@@ -160,9 +165,15 @@ export function watchPanels() {
     if (!frame) frame = requestAnimationFrame(update);
   }, { passive: true });
   // Leaving the window or scrolling (the kept rectangles move) lets both settle.
-  const settleAll = () => { panelLit = follow(panelLit, null, null, () => 0); controlLit = follow(controlLit, null, null, () => 0); };
+  const settleAll = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    panelLit = follow(panelLit, null, null, () => 0);
+    controlLit = follow(controlLit, null, null, () => 0);
+  };
   document.addEventListener("pointerleave", settleAll);
   document.addEventListener("scroll", settleAll, { capture: true, passive: true });
+  window.addEventListener("resize", settleAll, { passive: true });
 }
 
 type Lit = { el: HTMLElement; rect: DOMRect } | null;
@@ -171,7 +182,68 @@ const CONTROLS = ".btn, .wc, .app-menu-btn, .switch, .preset, .chip, .seg-group,
 // sheets and drawers stay still.
 const TILT_PANELS = ".hb-panel, .panel, .hb-note, .empty, .dlg[open], #app-menu:popover-open";
 const EDITABLE = "input, textarea, select, [contenteditable]";
-const settling = new WeakMap<HTMLElement, number>();
+
+/* The shown tilt eases toward its aim once a frame, here, as the Menu's does (Harbor.tsx followGlass), instead of by
+   CSS transition. A transform transition restarted on every pointer move lagged or kept leaning the old way, and the
+   surfaces whose own transition list dropped `transform` (page panels, primary buttons) jumped instead: a panel's aim
+   falls to a third under a control, so the whole panel jerked each time the pointer crossed a button. */
+type Angles = { rx: number; ry: number };
+const aims = new Map<HTMLElement, Angles | null>(); // null: settle flat
+const shownAngles = new Map<HTMLElement, Angles>();
+let easeFrame = 0, easeTime = 0;
+
+function aimTilt(el: HTMLElement, aim: Angles | null) {
+  if (!aim && !shownAngles.has(el)) return void flatten(el);
+  aims.set(el, aim);
+  if (!easeFrame) {
+    easeTime = performance.now();
+    easeFrame = requestAnimationFrame(easeStep);
+  }
+}
+
+function easeStep(time: number) {
+  const dt = Math.max(0, Math.min(50, time - easeTime));
+  easeTime = time;
+  for (const [el, aim] of aims) {
+    if (!el.isConnected) {
+      aims.delete(el);
+      shownAngles.delete(el);
+      continue;
+    }
+    const now = shownAngles.get(el) ?? { rx: 0, ry: 0 };
+    // About 30 ms behind the pointer while it moves; flat again in about 250 ms once it leaves.
+    const k = 1 - Math.exp(-dt / (aim ? 30 : 55));
+    const rx = aim?.rx ?? 0, ry = aim?.ry ?? 0;
+    now.rx += (rx - now.rx) * k;
+    now.ry += (ry - now.ry) * k;
+    if (Math.abs(rx - now.rx) < 0.005 && Math.abs(ry - now.ry) < 0.005) {
+      aims.delete(el);
+      if (!aim) {
+        flatten(el);
+        continue;
+      }
+      now.rx = rx;
+      now.ry = ry;
+    }
+    shownAngles.set(el, now);
+    el.style.setProperty("--glass-rx", `${now.rx.toFixed(3)}deg`);
+    el.style.setProperty("--glass-ry", `${now.ry.toFixed(3)}deg`);
+  }
+  easeFrame = aims.size ? requestAnimationFrame(easeStep) : 0;
+}
+
+function flatten(el: HTMLElement) {
+  aims.delete(el);
+  shownAngles.delete(el);
+  el.style.removeProperty("--glass-rx");
+  el.style.removeProperty("--glass-ry");
+  delete el.dataset.glassTilt;
+}
+
+/** Reduced motion switched on mid-tilt: everything flat at once, no settle. */
+function flattenAll() {
+  for (const el of [...aims.keys(), ...shownAngles.keys()]) flatten(el);
+}
 // Overview's client cards are dragged to reorder and animate `transform` themselves; their buttons still tilt.
 // An empty state inside a panel is part of that panel (no glass on glass).
 const skip = (el: HTMLElement) => !!el.closest("#harbor-menu, .caption-btn") || el.matches(":disabled, [aria-disabled='true'], .home-grid > .tile, .dlg:not([open])") ||
@@ -183,17 +255,18 @@ const within = (r: DOMRect, e: PointerEvent) => e.clientX >= r.left && e.clientX
 
 function follow(lit: Lit, found: HTMLElement | null, e: PointerEvent | null, degrees: (el: HTMLElement) => number): Lit {
   const keep = e && lit && lit.el.isConnected && !skip(lit.el) && within(lit.rect, e);
-  const next: Lit = keep ? lit : found ? (lit?.el === found ? lit : { el: found, rect: found.getBoundingClientRect() }) : null;
+  const next: Lit = keep ? lit : e && found ? (lit?.el === found ? lit : { el: found, rect: found.getBoundingClientRect() }) : null;
   if (lit && lit.el !== next?.el) {
     const el = lit.el;
     delete el.dataset.tilting;
-    for (const v of ["--glass-x", "--glass-y", "--glass-rx", "--glass-ry"]) el.style.removeProperty(v);
-    // The tilt rule stays until the element is flat again (transition 200 ms), so it settles instead of snapping.
-    settling.set(el, window.setTimeout(() => delete el.dataset.glassTilt, 260));
+    el.style.removeProperty("--glass-x");
+    el.style.removeProperty("--glass-y");
+    // The tilt rule stays until the element is flat again (aimTilt), so it settles instead of snapping.
+    aimTilt(el, null);
   }
   if (!next || !e) return next;
   const { el, rect } = next;
-  clearTimeout(settling.get(el));
+  if (!rect.width || !rect.height) return null;
   const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
   const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
   const deg = degrees(el);
@@ -201,7 +274,6 @@ function follow(lit: Lit, found: HTMLElement | null, e: PointerEvent | null, deg
   el.dataset.tilting = "";
   el.style.setProperty("--glass-x", `${e.clientX - rect.left}px`);
   el.style.setProperty("--glass-y", `${e.clientY - rect.top}px`);
-  el.style.setProperty("--glass-rx", `${((0.5 - y) * deg * 2).toFixed(2)}deg`);
-  el.style.setProperty("--glass-ry", `${((x - 0.5) * deg * 2).toFixed(2)}deg`);
+  aimTilt(el, { rx: (0.5 - y) * deg * 2, ry: (x - 0.5) * deg * 2 });
   return next;
 }
