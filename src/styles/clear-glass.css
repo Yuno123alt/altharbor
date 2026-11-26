@@ -321,6 +321,12 @@
         backdrop-filter: blur(6px) saturate(130%);
         transition-delay: 0s;
       }
+      /* The queue's header band sits on the panel's own glass: a second translucent fill drew a hard seam across the
+         panel, the backdrop showing through two layers above the line and one below. (Sticky table heads keep theirs:
+         rows scroll under them.) */
+      & .app .hb-queue-head {
+        background: none;
+      }
       & .app .hb-banner {
         background: color-mix(in srgb, var(--warn) 10%, var(--glass-solid));
       }
