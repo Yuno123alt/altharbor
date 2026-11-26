@@ -10,6 +10,18 @@ export type ReleaseNote = { version: string; date: string; changes: { kind: Chan
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.2",
+    date: "2026-11-26",
+    changes: [
+      { kind: "added", text: "In Play’s review, a signed-out account has Sign in again, which opens that account in Accounts. Accounts that are not checked yet or need a check keep their status. Nothing launches." },
+      { kind: "improved", text: "Performance names the limit that is holding launches, with its current reading and the limit you set, and a link to change it. When launches can go on, it says so." },
+      { kind: "improved", text: "Removing an account lists the launch profiles that lose it, and which of them keep only their destination." },
+      { kind: "improved", text: "Play now says launch profile when you save or edit one, matching the Launch profiles page." },
+      { kind: "fixed", text: "Clear Glass panels no longer flicker or jump as you move the pointer, and clicking near either edge of the Menu button opens the menu reliably." },
+      { kind: "removed", text: "The staged benchmark card on Performance. The benchmark is still in Lab." },
+    ],
+  },
+  {
     version: "0.2.1",
     date: "2026-11-24",
     changes: [
