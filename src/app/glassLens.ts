@@ -25,7 +25,10 @@ function filterFor(id: string, scale: number) {
   }
   const f = document.createElementNS("http://www.w3.org/2000/svg", "filter");
   for (const [a, v] of Object.entries({ id, x: "0", y: "0", width: "100%", height: "100%", "color-interpolation-filters": "sRGB" })) f.setAttribute(a, v);
-  f.innerHTML = `<feImage width="100%" height="100%" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>`;
+  // The map sits on neutral grey. In WebView2's backdrop-filter the image is missing on most frames, and a missing map
+  // reads as R = G = 0: the whole backdrop shifted by half the scale (19 px on a panel), snapping back on the frames
+  // where the map did draw. On grey, a missing map bends nothing.
+  f.innerHTML = `<feFlood flood-color="rgb(128,128,128)" result="flat"/><feImage width="100%" height="100%" preserveAspectRatio="none" result="bend"/><feComposite in="bend" in2="flat" operator="over" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>`;
   defs.append(f);
   return f;
 }
@@ -76,7 +79,7 @@ export function lensRef(kind: LensKind) {
       // 30 fps on integrated graphics; such panels keep blur and rim, and their controls carry the motion.
       if (kind === "panel" && el.offsetWidth * el.offsetHeight > 700_000) return void el.style.removeProperty("--glass-lens");
       const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, el.offsetWidth / 2, el.offsetHeight / 2);
-      filter.firstElementChild!.setAttribute("href", bevelMap(el.offsetWidth, el.offsetHeight, r, KINDS[kind].bevel, KINDS[kind].bottom));
+      filter.querySelector("feImage")!.setAttribute("href", bevelMap(el.offsetWidth, el.offsetHeight, r, KINDS[kind].bevel, KINDS[kind].bottom));
       el.style.setProperty("--glass-lens", `url(#${id})`);
     };
     const observer = new ResizeObserver(() => {
