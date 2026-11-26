@@ -186,9 +186,17 @@ export function HarborMenu({ model }: { model: IslandModel }) {
   const current = [...model.main, ...(tools?.children ?? []), ...(settingsLeaf ? [settingsLeaf] : [])].find((l) => l.current);
   return (
     <>
-      <div className="hb-menu-anchor" style={anchor.style}
+      {/* The leaning pill uncovers about a pixel of this flat box at the end under the pointer: a press there must
+          open the Menu, not start a window drag (the title bar is a drag region). */}
+      <div className="hb-menu-anchor" style={anchor.style} data-tauri-drag-region="false"
         onPointerMove={tiltMenuPill}
-        onPointerLeave={(e) => followGlass(e.currentTarget.querySelector<HTMLElement>(".hb-menu-btn"), null)}>
+        onPointerLeave={(e) => followGlass(e.currentTarget.querySelector<HTMLElement>(".hb-menu-btn"), null)}
+        onClick={(e) => {
+          const pill = e.target === e.currentTarget ? e.currentTarget.querySelector<HTMLElement>(".hb-menu-btn") : null;
+          // Focused first, as a press on it would be, so Escape hands focus back to the pill.
+          pill?.focus();
+          pill?.click();
+        }}>
         <button
           type="button"
           ref={pillLens}
