@@ -42,10 +42,14 @@ export function FavouritesRow({ accounts, active, onPick }: {
   const remove = useMutation({
     mutationFn: (f: Favourite) => api.favouriteRemove(f.id),
     onSuccess: (_, f) => {
+      const i = ids.indexOf(f.id);
+      const near = ids[i + 1] ?? ids[i - 1];
       removed.current = true;
       unpinDeleted(f.id);
       qc.setQueryData<Favourite[]>(qk.favourites, (l) => l?.filter((x) => x.id !== f.id));
       toast(t("launch.fav.deleted", { name: f.name }));
+      // Its menu button went with it, so the dialog had nowhere to hand focus back: the neighbour's chip takes it.
+      if (near !== undefined) requestAnimationFrame(() => requestAnimationFrame(() => drag.grid.current?.querySelector<HTMLElement>(`[data-fav="${near}"] .launch-fav-pick`)?.focus()));
     },
     onSettled: () => setDeleting(null),
   });
@@ -120,7 +124,7 @@ export function FavouritesRow({ accounts, active, onPick }: {
           >
             <button type="button" className="chip launch-fav-pick" aria-pressed={active === f.id} onClick={() => onPick(f)} {...drag.item(f.name)}>
               <Icon name="star" size={13} fill />
-              <span className="truncate max-w-[240px]">{f.name}</span>
+              <span className="truncate max-w-[240px]" title={f.name}>{f.name}</span>
             </button>
             <IconButton
               icon="dots"

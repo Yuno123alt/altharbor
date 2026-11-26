@@ -590,6 +590,8 @@
   .profile-card-name {
     font-size: 17px;
     font-weight: 650;
+    /* A long name without spaces wraps inside the card in a narrow window instead of running off it. */
+    overflow-wrap: anywhere;
   }
   .profile-card-dest {
     display: flex;
