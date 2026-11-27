@@ -28,7 +28,17 @@ struct Cleaner { names: Option<Regex> }
 
 impl Cleaner {
     fn new(names: &[String]) -> Self {
-        let mut escaped: Vec<_> = names.iter().filter(|s| !s.is_empty()).map(|s| regex::escape(s)).collect();
+        // Whole words only where a name starts or ends with a word character: an alias such as "a" or "Main"
+        // must not mask every word that contains it.
+        let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+        let mut escaped: Vec<_> = names
+            .iter()
+            .filter(|s| !s.is_empty())
+            .map(|s| {
+                let (b, e) = (if word(s.chars().next()) { r"\b" } else { "" }, if word(s.chars().last()) { r"\b" } else { "" });
+                format!("{b}{}{e}", regex::escape(s))
+            })
+            .collect();
         escaped.sort_by_key(|s| std::cmp::Reverse(s.len()));
         escaped.dedup();
         let names = (!escaped.is_empty()).then(|| Regex::new(&format!("(?i:{})", escaped.join("|"))));
@@ -259,6 +269,15 @@ mod tests {
             "! Joining game '…' place 7 at x.x.x.x"
         );
         assert_eq!(Cleaner::new(&["MyAlt".into()]).text("MyAlt is running"), "… is running");
+    }
+
+    #[test]
+    fn a_short_name_masks_only_itself_not_every_word_containing_it() {
+        let c = Cleaner::new(&["a".into(), "Main".into(), "Deck One".into(), "x.y".into(), "Ace!".into()]);
+        assert_eq!(c.text("Launching a: domain main account remained"), "Launching …: domain … account remained");
+        assert_eq!(c.text("(Main) and MAIN, Deck One's alt; x.y joined"), "(…) and …, …'s alt; … joined");
+        assert_eq!(c.text("Mainland Decker x.yz"), "Mainland Decker x.yz", "inside a longer word is not the name");
+        assert_eq!(c.text("Ace!x"), "…x", "a name with a non-word end matches by its text");
     }
 
     /// Over this PC's real Roblox logs: `cargo test -- --ignored redacts_real_logs --nocapture`.
