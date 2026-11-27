@@ -13,6 +13,19 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.3",
+    date: "2026-11-27",
+    changes: [
+      { kind: "fixed", text: "A background picture chosen under Appearance now shows behind the window, in Harbor and in Clear Glass. Before, the window stayed plain." },
+      { kind: "fixed", text: "Copy diagnostics stays readable when an account has a short name or alias. Before, the masking hid those letters inside every word." },
+      { kind: "fixed", text: "After an update, AltHarbor deletes update downloads it can no longer install, instead of keeping them on disk." },
+      { kind: "fixed", text: "Accounts restored from a backup are checked the next time you open Accounts, so they can launch again without restarting AltHarbor." },
+      { kind: "fixed", text: "Restoring a backup from another PC no longer moves MAIN away from this PC's MAIN account." },
+      { kind: "fixed", text: "A launch batch you cancel while it waits for resources no longer keeps saying that launches are paused, in Sessions or in the copied report." },
+      { kind: "fixed", text: "After you delete a launch profile, a Home account tab that used it no longer marks a newly saved profile as its own." },
+    ],
+  },
+  {
     version: "0.2.2",
     date: "2026-11-26",
     changes: [
