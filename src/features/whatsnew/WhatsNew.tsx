@@ -8,7 +8,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Step } from "../accounts/AddAccountDialog";
 import "./whatsnew.css";
 import { signal } from "../../ui/signal";
-import { acknowledge, CHANGE_KINDS, NOTES, notesUpTo, pendingNotes, readSeen, type ChangeKind, type ReleaseNote } from "./notes";
+import { acknowledge, CHANGE_KINDS, fixedCount, NOTES, notesUpTo, pendingNotes, readSeen, type ChangeKind, type ReleaseNote } from "./notes";
 
 const KIND_ICON: Record<ChangeKind, IconName> = { added: "plus", improved: "sparkle", fixed: "tools", removed: "minus" };
 
@@ -75,6 +75,8 @@ export function WhatsNew({ ready, onGetStarted }: { ready: boolean; onGetStarted
                 {t("whatsNew.version", { version: n.version })}
                 <time dateTime={n.date}>{fmtDate(new Date(`${n.date}T12:00:00`), { dateStyle: "medium" })}</time>
               </h3>
+              {/* This version's count: one Fixed entry per confirmed bug, so the number is the list's. */}
+              {n.version === VERSION && fixedCount(n) > 0 && <p className="whatsnew-summary">{t("whatsNew.fixedCount", { count: fixedCount(n) })}</p>}
               {CHANGE_KINDS.map((kind) => {
                 const items = n.changes.filter((c) => c.kind === kind);
                 return (

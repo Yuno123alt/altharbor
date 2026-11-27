@@ -1762,6 +1762,8 @@
   "whatsNew.kind.improved": "Förbättrat",
   "whatsNew.kind.fixed": "Åtgärdat",
   "whatsNew.kind.removed": "Borttaget",
+  "whatsNew.fixedCount_one": "{count} fel åtgärdat",
+  "whatsNew.fixedCount_other": "{count} fel åtgärdade",
   "whatsNew.reopenMenu": "Visas en gång efter en uppdatering. Öppna igen via Meny › Nyheter.",
   "whatsNew.reopenSettings": "Visas en gång efter en uppdatering. Öppna igen via Inställningar › Om › Nyheter.",
   "whatsNew.stays": "Dina konton och inställningar finns kvar.",

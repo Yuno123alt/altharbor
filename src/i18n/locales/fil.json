@@ -1762,6 +1762,8 @@
   "whatsNew.kind.improved": "Pinahusay",
   "whatsNew.kind.fixed": "Inayos",
   "whatsNew.kind.removed": "Inalis",
+  "whatsNew.fixedCount_one": "{count} bug ang naayos",
+  "whatsNew.fixedCount_other": "{count} bug ang naayos",
   "whatsNew.reopenMenu": "Ipinapakita minsan pagkatapos ng update. Buksan ulit sa Menu › Ano'ng bago.",
   "whatsNew.reopenSettings": "Ipinapakita minsan pagkatapos ng update. Buksan ulit sa Settings › Tungkol dito › Ano'ng bago.",
   "whatsNew.stays": "Mananatili ang iyong mga account at setting.",

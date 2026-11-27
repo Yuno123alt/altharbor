@@ -36,6 +36,11 @@
     color: var(--fg-2);
     font-weight: 400;
   }
+  .whatsnew-summary {
+    margin: 0 0 8px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+  }
   .whatsnew-group {
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr);

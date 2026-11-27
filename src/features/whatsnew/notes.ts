@@ -7,6 +7,9 @@ export const CHANGE_KINDS = ["added", "improved", "fixed", "removed"] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export type ReleaseNote = { version: string; date: string; changes: { kind: ChangeKind; text: string }[] };
 
+/** The bugs a release fixes: from 0.2.3 on, each Fixed entry is one confirmed bug (the panel's count). */
+export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind === "fixed").length;
+
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {

@@ -1762,6 +1762,8 @@
   "whatsNew.kind.improved": "Improved",
   "whatsNew.kind.fixed": "Fixed",
   "whatsNew.kind.removed": "Removed",
+  "whatsNew.fixedCount_one": "{count} bug fixed",
+  "whatsNew.fixedCount_other": "{count} bugs fixed",
   "whatsNew.reopenMenu": "Shown once after an update. Reopen it from Menu › What's new.",
   "whatsNew.reopenSettings": "Shown once after an update. Reopen it from Settings › About › What's new.",
   "whatsNew.stays": "Your accounts and settings stay in place.",

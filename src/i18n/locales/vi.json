@@ -1701,6 +1701,7 @@
   "whatsNew.kind.improved": "Đã cải thiện",
   "whatsNew.kind.fixed": "Đã sửa",
   "whatsNew.kind.removed": "Đã gỡ bỏ",
+  "whatsNew.fixedCount_other": "Đã sửa {count} lỗi",
   "whatsNew.reopenMenu": "Hiện một lần sau khi cập nhật. Mở lại từ Menu › Có gì mới.",
   "whatsNew.reopenSettings": "Hiện một lần sau khi cập nhật. Mở lại từ Cài đặt › Giới thiệu › Có gì mới.",
   "whatsNew.stays": "Tài khoản và cài đặt của bạn vẫn giữ nguyên.",

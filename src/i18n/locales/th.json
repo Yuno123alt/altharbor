@@ -1701,6 +1701,7 @@
   "whatsNew.kind.improved": "ปรับปรุง",
   "whatsNew.kind.fixed": "แก้ไข",
   "whatsNew.kind.removed": "นำออก",
+  "whatsNew.fixedCount_other": "แก้ไขข้อบกพร่อง {count} รายการ",
   "whatsNew.reopenMenu": "แสดงครั้งเดียวหลังอัปเดต เปิดอีกครั้งได้ที่ เมนู › มีอะไรใหม่",
   "whatsNew.reopenSettings": "แสดงครั้งเดียวหลังอัปเดต เปิดอีกครั้งได้ที่ การตั้งค่า › เกี่ยวกับ › มีอะไรใหม่",
   "whatsNew.stays": "บัญชีและการตั้งค่าของคุณยังอยู่ครบ",

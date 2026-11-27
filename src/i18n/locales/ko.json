@@ -1701,6 +1701,7 @@
   "whatsNew.kind.improved": "개선됨",
   "whatsNew.kind.fixed": "수정됨",
   "whatsNew.kind.removed": "제거됨",
+  "whatsNew.fixedCount_other": "버그 {count}개 수정",
   "whatsNew.reopenMenu": "업데이트 후 한 번 표시됩니다. 메뉴 › 새로운 기능에서 다시 열 수 있습니다.",
   "whatsNew.reopenSettings": "업데이트 후 한 번 표시됩니다. 설정 › 정보 › 새로운 기능에서 다시 열 수 있습니다.",
   "whatsNew.stays": "계정과 설정은 그대로 유지됩니다.",

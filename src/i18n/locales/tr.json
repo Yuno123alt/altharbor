@@ -1762,6 +1762,8 @@
   "whatsNew.kind.improved": "İyileştirildi",
   "whatsNew.kind.fixed": "Düzeltildi",
   "whatsNew.kind.removed": "Kaldırıldı",
+  "whatsNew.fixedCount_one": "{count} hata düzeltildi",
+  "whatsNew.fixedCount_other": "{count} hata düzeltildi",
   "whatsNew.reopenMenu": "Bir güncellemeden sonra bir kez gösterilir. Menü › Yenilikler'den yeniden açın.",
   "whatsNew.reopenSettings": "Bir güncellemeden sonra bir kez gösterilir. Ayarlar › Hakkında › Yenilikler'den yeniden açın.",
   "whatsNew.stays": "Hesaplarınız ve ayarlarınız yerinde kalır.",

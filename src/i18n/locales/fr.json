@@ -1762,6 +1762,8 @@
   "whatsNew.kind.improved": "Amélioré",
   "whatsNew.kind.fixed": "Corrigé",
   "whatsNew.kind.removed": "Retiré",
+  "whatsNew.fixedCount_one": "{count} bogue corrigé",
+  "whatsNew.fixedCount_other": "{count} bogues corrigés",
   "whatsNew.reopenMenu": "Affiché une fois après une mise à jour. Rouvrez-le depuis Menu › Nouveautés.",
   "whatsNew.reopenSettings": "Affiché une fois après une mise à jour. Rouvrez-le depuis Paramètres › À propos › Nouveautés.",
   "whatsNew.stays": "Vos comptes et réglages restent en place.",

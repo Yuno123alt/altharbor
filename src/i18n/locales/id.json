@@ -1701,6 +1701,7 @@
   "whatsNew.kind.improved": "Ditingkatkan",
   "whatsNew.kind.fixed": "Diperbaiki",
   "whatsNew.kind.removed": "Dihapus",
+  "whatsNew.fixedCount_other": "{count} bug diperbaiki",
   "whatsNew.reopenMenu": "Ditampilkan sekali setelah pembaruan. Buka lagi dari Menu › Yang baru.",
   "whatsNew.reopenSettings": "Ditampilkan sekali setelah pembaruan. Buka lagi dari Pengaturan › Tentang › Yang baru.",
   "whatsNew.stays": "Akun dan pengaturan Anda tetap di tempatnya.",

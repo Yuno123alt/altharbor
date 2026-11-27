@@ -1701,6 +1701,7 @@
   "whatsNew.kind.improved": "改进",
   "whatsNew.kind.fixed": "修复",
   "whatsNew.kind.removed": "移除",
+  "whatsNew.fixedCount_other": "修复了 {count} 个问题",
   "whatsNew.reopenMenu": "更新后显示一次。可从 菜单 › 新功能 再次打开。",
   "whatsNew.reopenSettings": "更新后显示一次。可从 设置 › 关于 › 新功能 再次打开。",
   "whatsNew.stays": "你的账号和设置保持不变。",

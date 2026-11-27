@@ -1762,6 +1762,8 @@
   "whatsNew.kind.improved": "Mejorado",
   "whatsNew.kind.fixed": "Corregido",
   "whatsNew.kind.removed": "Eliminado",
+  "whatsNew.fixedCount_one": "{count} error corregido",
+  "whatsNew.fixedCount_other": "{count} errores corregidos",
   "whatsNew.reopenMenu": "Se muestra una vez tras una actualización. Vuelve a abrirlo en Menú › Novedades.",
   "whatsNew.reopenSettings": "Se muestra una vez tras una actualización. Vuelve a abrirlo en Ajustes › Acerca de › Novedades.",
   "whatsNew.stays": "Tus cuentas y ajustes se mantienen.",
