@@ -543,6 +543,16 @@ fn pause_note(note: &mut Option<String>, before: &mut Option<Option<String>>, wh
     }
 }
 
+/// The batch's last progress (pure): a pause note goes (the batch isn't waiting any more), `stop`
+/// halts what hasn't launched, then it is done.
+fn end(p: &mut BulkProgress, before: &mut Option<Option<String>>, stop: Option<String>) {
+    pause_note(&mut p.note, before, None);
+    if let Some(why) = stop {
+        halt(p, why);
+    }
+    p.done = true;
+}
+
 impl Run {
     async fn run(self, req: BulkRequest) {
         let stop = match self.launch_all(&req).await {
@@ -555,12 +565,9 @@ impl Run {
         // Accounts that never started give their layout slots up; a Fit grid closes up. Before `done`:
         // a batch started after that must not have its own up-front slots cleared by this one.
         crate::instances::layout_batch_done(&self.app);
-        self.update(|p| {
-            if let Some(why) = stop {
-                halt(p, why);
-            }
-            p.done = true;
-        });
+        let mut before = self.before_pause.lock().unwrap_or_else(|e| e.into_inner());
+        self.update(|p| end(p, &mut before, stop));
+        drop(before);
         if let Some(p) = self.progress().filter(|p| p.batch_id == self.batch_id) {
             crate::discord::batch_done(&self.app, &p);
         }
@@ -1535,6 +1542,29 @@ mod tests {
         settled.items.iter_mut().for_each(|i| i.stage = BulkStage::InGame);
         halt(&mut settled, "The vault locked. Unlock it.".into());
         assert_eq!(settled.stopped.as_deref(), Some("The vault locked. Unlock it."));
+    }
+
+    #[test]
+    fn a_batch_cancelled_while_paused_drops_the_pause_note() {
+        let req = BulkRequest {
+            account_ids: vec![1, 2],
+            target: LaunchTarget::Place { place_id: 1818, launch_data: None },
+            delay_ms: 6_000,
+            same_server: SameServer::Off,
+            favourite_id: None,
+            fps_cap: None,
+        };
+        let mut p = new_progress("b".into(), &req, &accounts(&req.account_ids));
+        p.note = Some("Launch delay raised to 8 s.".into());
+        let mut before = None;
+        // Paused for resources, then Cancel batch: the report must not still say it is paused.
+        pause_note(&mut p.note, &mut before, Some("Launches paused before Alt: memory low. … press Cancel batch.".into()));
+        end(&mut p, &mut before, Some(cancelled()));
+        assert_eq!((p.note.as_deref(), p.done, p.stopped.as_deref()), (Some("Launch delay raised to 8 s."), true, Some("Cancelled")));
+        // Without a pause, ending changes no note.
+        let mut q = new_progress("c".into(), &req, &accounts(&req.account_ids));
+        end(&mut q, &mut None, None);
+        assert_eq!((q.note, q.done), (None, true));
     }
 
     #[test]
