@@ -1071,8 +1071,22 @@ pub async fn launch(
     let fps_cap = launch_fps(fps_cap)?;
     // Launches go strictly one at a time.
     let _single = s.bulk.begin_single_launch()?;
-    let gate = Gate::plain(crate::instances::pressure::Entry::Manual);
-    Ok(launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await?.0)
+    // Cancel (`launch_cancel`) ends this launch's wait for its launch delay, before its client starts.
+    let asked = s.bulk.single_cancels();
+    let cancelled = || s.bulk.single_cancels() != asked;
+    let gate = Gate { entry: crate::instances::pressure::Entry::Manual, cancelled: &cancelled, paused: &quiet };
+    match launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await {
+        Ok((info, _)) => Ok(info),
+        Err(AppError::Invalid(_)) if cancelled() => Err(AppError::Cancelled),
+        Err(e) => Err(e),
+    }
+}
+
+/// Cancel on the launch queue of Play or Home: the launch waiting out its launch delay stops (a
+/// client already starting is not closed; Stop all does that).
+#[tauri::command]
+pub fn launch_cancel(s: State<'_, App>) {
+    s.bulk.cancel_single();
 }
 
 /// Why launches are refused while `roblox_install` runs.

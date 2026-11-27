@@ -307,6 +307,7 @@ export const api = {
   /** Starts a batch in the background; progress comes as bulk://progress. Returns its id. */
   bulkLaunch: (request: BulkRequest) => invoke<string>("bulk_launch", { request }),
   bulkCancel: (batchId: string) => invoke<void>("bulk_cancel", { batchId }),
+  launchCancel: () => invoke<void>("launch_cancel"),
   bulkCurrent: () => invoke<BulkProgress | null>("bulk_current"),
   serversList: (placeId: number, order: ServerOrder, excludeFull: boolean, limit: 10 | 25 | 50 | 100, cursor?: string, accountId?: number) =>
     invoke<ServerPage>("servers_list", { placeId, order, excludeFull, limit, cursor, accountId }),

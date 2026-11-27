@@ -387,7 +387,13 @@ export function useLaunchActivity(): LaunchActivity | null {
     current: rows.find((r) => UNDER_WAY.has(r.stage.kind)) ?? rows.find((r) => r.stage.kind === "queued") ?? null,
     cancelling: batch ? cancelling === batch.batchId : local!.cancel,
     cancel: () => {
-      if (!batch) return local && patchLocal(local.id, () => ({ cancel: true }));
+      if (!batch) {
+        if (!local) return;
+        patchLocal(local.id, () => ({ cancel: true }));
+        // The launch waiting out its launch delay stops too, not only the ones after it.
+        api.launchCancel().catch(toastError);
+        return;
+      }
       const id = batch.batchId;
       set({ cancelling: id });
       api.bulkCancel(id).catch((e) => {

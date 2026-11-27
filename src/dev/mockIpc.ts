@@ -613,6 +613,8 @@ const placeOfTarget = (t: LaunchTarget) => ("placeId" in t ? t.placeId : t.kind 
 const EXPIRED = "This cookie is not valid or has expired. Sign in again.";
 let batch: BulkProgress | null = null;
 let batchCancel = false;
+/** Bumped by launch_cancel, as Bulk::cancel_single. */
+let singleCancels = 0;
 function bulkChanged() {
   if (batch) void emit("bulk://progress", structuredClone(batch));
 }
@@ -1132,7 +1134,10 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (batch && !batch.done) return fail("invalid", "A batch is still running.");
       // As Bulk::rejoin_busy and pressure::refused_message under a closed gate.
       if (preview.get("gate") === "rejoin") return fail("invalid", `A rejoin is waiting for resources: ${GATE_WHY} Launch again once it has gone, or press Stop all.`);
-      await sleep(1200);
+      // As launch_tracked's cooldown: Cancel (launch_cancel) ends the wait.
+      const asked = singleCancels;
+      for (let waited = 0; waited < 1200 && singleCancels === asked; waited += 100) await sleep(100);
+      if (singleCancels !== asked) return fail("cancelled", "Cancelled.");
       if (gateClosed) return fail("invalid", `Not started: ${GATE_WHY} This launch won't retry by itself. Launch again once this eases.`);
       const a = find(args.accountId);
       if (!a) return fail("notFound", "Not found.");
@@ -1189,6 +1194,9 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (installing) return fail("invalid", INSTALLING);
       await sleep(300);
       return startBatch(args.request);
+    case "launch_cancel":
+      singleCancels++;
+      return null;
     case "bulk_cancel":
       if (!batch || batch.batchId !== args.batchId) return fail("notFound", "That batch isn't running.");
       if (!batch.done) batchCancel = true;

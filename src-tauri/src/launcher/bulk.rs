@@ -102,6 +102,9 @@ pub struct Bulk {
     last_launch: Mutex<Option<Instant>>,
     /// Bumped by Kill all (`kill`): a launch or rejoin that saw another value stops.
     kills: AtomicU64,
+    /// Bumped by Cancel on a launch from Play or Home (`cancel_single`): the one launch still waiting
+    /// out its launch delay stops.
+    single_cancels: AtomicU64,
     /// Roblox's 403s since a client last reached a game, and the last one's time.
     refusals: Mutex<(u32, Option<Instant>)>,
 }
@@ -171,6 +174,7 @@ impl Bulk {
             rejoin_wait: Mutex::new(None),
             last_launch: Mutex::new(None),
             kills: AtomicU64::new(0),
+            single_cancels: AtomicU64::new(0),
             refusals: Mutex::new((0, None)),
         }
     }
@@ -230,6 +234,15 @@ impl Bulk {
     /// How many times Kill all was pressed.
     pub fn kills(&self) -> u64 {
         self.kills.load(Ordering::SeqCst)
+    }
+
+    /// Cancel on a single launch's queue (Play, Home): a launch waiting out its delay stops.
+    pub fn cancel_single(&self) {
+        self.single_cancels.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn single_cancels(&self) -> u64 {
+        self.single_cancels.load(Ordering::SeqCst)
     }
 
     /// A copy of the running or last batch.
@@ -1915,6 +1928,28 @@ mod tests {
         assert!(!wait_cooldown(Duration::from_secs(4), || b.kills() != kills).await, "stopped");
         assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
         assert!(wait_cooldown(Duration::from_millis(20), || false).await, "positive control: an undisturbed wait runs out");
+    }
+
+    /// Cancel on a queue of single launches (Home "Play with N", Play all again): the launch waiting out its
+    /// launch delay stops at once, as `commands::launch` waits (its `cancelled` gate), and the gate then
+    /// reports it cancelled. A Cancel from before this launch began doesn't count.
+    #[tokio::test]
+    async fn cancel_ends_a_single_launchs_delay_at_once() {
+        use crate::instances::pressure::{admit, Entry, Room};
+        let b = Arc::new(Bulk::new());
+        b.cancel_single();
+        let asked = b.single_cancels();
+        let cancelled = || b.single_cancels() != asked;
+        assert!(!cancelled(), "an earlier Cancel is not this launch's");
+        let (b2, t) = (b.clone(), Instant::now());
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            b2.cancel_single();
+        });
+        assert!(!wait_cooldown(Duration::from_secs(4), cancelled).await, "stopped");
+        assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
+        assert_eq!(admit(Entry::Manual, || None, cancelled, |_| {}, Duration::from_millis(5)).await, Room::Cancelled);
+        assert_eq!(b.kills(), 0, "Cancel is not Stop all");
     }
 
 }

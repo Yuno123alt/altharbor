@@ -760,6 +760,7 @@ fn main() {
             commands::target_parse,
             commands::user_lookup,
             commands::launch,
+            commands::launch_cancel,
             commands::favourites_list,
             commands::favourite_save,
             commands::favourite_remove,
