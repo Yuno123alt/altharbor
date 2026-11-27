@@ -9,7 +9,9 @@
 //! - Removed: only regular files directly in `updates\` named exactly `roalt.db.pre-X.Y.Z` with a
 //!   version older than the last update's new version, or `watchdog-X.Y.Z.exe` older than its old
 //!   version, which belong to earlier, completed updates.
-//! - Everything else is kept: the journal, lock, log, token, staging (a downloaded update),
+//! - Also removed: downloads in `updates\staging` (`altharbor-X.Y.Z-windows-x64.exe` or its
+//!   `.partial`) for the last update's new version or older, which can never be installed now.
+//! - Everything else is kept: the journal, lock, log, token, a newer download in staging, other
 //!   `.partial` files, anything with another name or an unparseable version, folders, links, and
 //!   files newer than the last update.
 
@@ -38,6 +40,14 @@ fn obsolete_name(name: &str, j: &Journal) -> bool {
         return older(v, &j.old_version);
     }
     false
+}
+
+/// A download in `staging` (`altharbor-X.Y.Z-windows-x64.exe`, or its `.partial`) no newer than the
+/// last update's new version.
+fn superseded_download(name: &str, j: &Journal) -> bool {
+    let exe = name.strip_suffix(".partial").unwrap_or(name);
+    let Some(v) = exe.strip_prefix("altharbor-").and_then(|r| r.strip_suffix("-windows-x64.exe")) else { return false };
+    matches!((version_key(v), version_key(&j.new_version)), (Some(a), Some(b)) if a <= b)
 }
 
 /// Removes obsolete recovery files from `updates` (see the module policy). `j` is the journal read
@@ -71,6 +81,22 @@ pub fn obsolete(updates: &Path, j: &Journal) -> Result<Report> {
             Err(_) => r.kept.push(text.to_owned()),
         }
     }
+    // Downloads of the installed version or older (finished or `.partial`) can never be installed now.
+    if let Ok(entries) = std::fs::read_dir(updates.join("staging")) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(text) = name.to_str() else { continue };
+            let regular = std::fs::symlink_metadata(entry.path()).is_ok_and(|m| m.file_type().is_file());
+            if !regular || !superseded_download(text, j) {
+                continue;
+            }
+            let shown = format!("staging/{text}");
+            match std::fs::remove_file(entry.path()) {
+                Ok(()) => r.removed.push(shown),
+                Err(_) => r.kept.push(shown),
+            }
+        }
+    }
     r.removed.sort();
     r.kept.sort();
     Ok(r)
@@ -100,6 +126,11 @@ mod tests {
         "roalt.db.pre-v0.0.1",
     ];
 
+    /// In staging: a newer download (ready to install) and anything not named like a download stay.
+    const STAGED_KEPT: &[&str] = &["altharbor-0.3.0-windows-x64.exe", "altharbor-0.3.0-windows-x64.exe.partial", "notes.txt", "altharbor-0.1.0-windows-x64.exe.bak"];
+    /// Downloads of this version or older: superseded by the finished update.
+    const STAGED_OLD: &[&str] = &["altharbor-0.1.5-windows-x64.exe", "altharbor-0.2.0-windows-x64.exe", "altharbor-0.1.9-windows-x64.exe.partial"];
+
     /// An updates folder after 0.1.0 -> 0.2.0 (setup's journal), with earlier sets and other files.
     fn folder(tag: &str, phase: Phase) -> (std::path::PathBuf, Journal) {
         let dir = tempfile_dir(tag);
@@ -110,7 +141,9 @@ mod tests {
             write(u.join(n), b"x").unwrap();
         }
         create_dir_all(u.join("staging")).unwrap();
-        write(u.join("staging").join("altharbor-0.3.0-windows-x64.exe"), b"downloaded").unwrap();
+        for n in STAGED_KEPT.iter().chain(STAGED_OLD) {
+            write(u.join("staging").join(n), b"downloaded").unwrap();
+        }
         // A folder named like an obsolete file is never removed.
         create_dir_all(u.join("roalt.db.pre-0.0.5")).unwrap();
         (dir, j)
@@ -127,13 +160,26 @@ mod tests {
         let (dir, j) = folder("cleanup-done", Phase::Done);
         let u = dir.join("updates");
         let r = obsolete(&u, &j).unwrap();
-        assert_eq!(r.removed, vec!["roalt.db.pre-0.0.9", "roalt.db.pre-0.1.0", "watchdog-0.0.8.exe", "watchdog-0.0.9.exe"]);
+        assert_eq!(
+            r.removed,
+            vec![
+                "roalt.db.pre-0.0.9",
+                "roalt.db.pre-0.1.0",
+                "staging/altharbor-0.1.5-windows-x64.exe",
+                "staging/altharbor-0.1.9-windows-x64.exe.partial",
+                "staging/altharbor-0.2.0-windows-x64.exe",
+                "watchdog-0.0.8.exe",
+                "watchdog-0.0.9.exe",
+            ]
+        );
         assert!(r.kept.is_empty() && r.skipped.is_none());
         let left = names(&u);
         for keep in ["roalt.db.pre-0.2.0", "watchdog-0.1.0.exe", "staging", "roalt.db.pre-0.0.5"].iter().chain(OTHERS) {
             assert!(left.iter().any(|n| n == keep), "{keep} kept");
         }
-        assert!(u.join("staging").join("altharbor-0.3.0-windows-x64.exe").exists(), "a downloaded update stays");
+        let mut kept: Vec<_> = STAGED_KEPT.iter().map(|s| s.to_string()).collect();
+        kept.sort();
+        assert_eq!(names(&u.join("staging")), kept, "a newer download and other files in staging stay");
         // A second run changes nothing.
         assert_eq!(obsolete(&u, &j).unwrap(), Report::default());
         // The install folder and the database beside updates\ are never touched.
