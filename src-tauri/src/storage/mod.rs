@@ -549,8 +549,9 @@ impl Db {
             if let Some(p) = &a.patch {
                 update_on(&tx, id, p)?;
             }
-            // Only ever marks: a backup's non-MAIN row doesn't unmark this PC's MAIN.
-            if a.main {
+            // Only ever marks, and only on a PC without a MAIN: a backup never takes MAIN away from this PC's.
+            let has_main: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM accounts WHERE is_main = 1)", [], |r| r.get(0))?;
+            if a.main && !has_main {
                 update_on(&tx, id, &AccountPatch { main: Some(true), ..Default::default() })?;
             }
             if existing.is_some() { n.updated += 1 } else { n.added += 1 }
@@ -1419,6 +1420,30 @@ mod tests {
         // The same import without the bad entry goes through, so the rollback wasn't a broken database.
         assert!(db.import_backup(&groups, &accounts[..2], &favourites).is_ok());
         assert_ne!(snapshot(&db), before);
+    }
+
+    #[test]
+    fn a_backup_never_takes_main_from_this_pcs_main() {
+        let db = Db::open_in_memory().unwrap();
+        let main = add(&db, 9);
+        db.update_account(main, &AccountPatch { main: Some(true), ..Default::default() }).unwrap();
+        // Another PC's backup whose MAIN is an account this PC doesn't have, and one it does.
+        let mut theirs = import_account(2, false, &[]);
+        theirs.main = true;
+        let mut stored = import_account(3, false, &[]);
+        stored.main = true;
+        add(&db, 3);
+        stored.replaces = true;
+        db.import_backup(&[], &[theirs, stored], &[]).unwrap();
+        let mains: Vec<_> = db.accounts().unwrap().into_iter().filter(|a| a.main).map(|a| a.user_id).collect();
+        assert_eq!(mains, vec![9], "this PC's MAIN stays");
+        // A PC without a MAIN gets the backup's.
+        let fresh = Db::open_in_memory().unwrap();
+        let mut restored = import_account(2, false, &[]);
+        restored.main = true;
+        fresh.import_backup(&[], &[import_account(1, false, &[]), restored], &[]).unwrap();
+        let mains: Vec<_> = fresh.accounts().unwrap().into_iter().filter(|a| a.main).map(|a| a.user_id).collect();
+        assert_eq!(mains, vec![2], "restored onto a PC without a MAIN");
     }
 
     #[test]
