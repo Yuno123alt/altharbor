@@ -11,7 +11,7 @@ import { DashboardView } from "../features/dashboard/DashboardView";
 import { useHomeTabs, useSectionOrder } from "../features/dashboard/homeLayout";
 import { LaunchFlight } from "../features/launch/LaunchButton";
 import { lastLaunchAccount } from "../features/launch/launchQueue";
-import { draftFor, EMPTY_DRAFT, type Draft } from "../features/launch/target";
+import { draftFor, EMPTY_DRAFT, forgetProfiles, type Draft } from "../features/launch/target";
 import { profileReview } from "../features/launch/plan";
 import type { FailedReview } from "../features/harbor/recovery";
 import type { StagedReview } from "../features/launch/LaunchView";
@@ -92,6 +92,17 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
   /** A review on show in Play (Sessions' failed accounts, Home's last launch); it goes when Play is left or a favourite is picked. */
   const [staged, setStaged] = useState<StagedReview | null>(null);
   const homeTabs = useHomeTabs(accounts.data);
+  // A deleted launch profile's id can come back for a new one: drafts filled from it stop naming it.
+  const shownProfiles = useRef<number[] | null>(null);
+  useEffect(() => {
+    const ids = favourites.data?.map((f) => f.id);
+    if (!ids) return;
+    const gone = (shownProfiles.current ?? []).filter((id) => !ids.includes(id));
+    shownProfiles.current = ids;
+    if (!gone.length) return;
+    setDraft((d) => forgetProfiles(d, gone));
+    for (const tab of homeTabs.tabs) if (tab.draft.favId !== null && gone.includes(tab.draft.favId)) homeTabs.setDraft(tab.accountId, (d) => forgetProfiles(d, gone));
+  }, [favourites.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sectionOrder, setSectionOrder] = useSectionOrder();
   // The game the Servers view shows.
   const [serversPlace, setServersPlace] = useState<number | null>(null);
