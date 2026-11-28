@@ -13,6 +13,16 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.4",
+    date: "2026-11-29",
+    changes: [
+      { kind: "fixed", text: "Saving a backup, diagnostics or a recovery code no longer deletes another file in that folder whose name is the saved file's name plus .tmp, and saving over an existing file keeps that file's permissions." },
+      { kind: "fixed", text: "Play no longer lists an account as already in a private server after its client has teleported to another place. It shows as running elsewhere." },
+      { kind: "fixed", text: "When launch profiles can't be read, Launch profiles shows the error and Try again instead of saying you have none. If a later refresh fails, the profiles already shown stay on screen." },
+      { kind: "fixed", text: "The copied launch report no longer counts an account that disconnected with permission as in game. It is counted on its own." },
+    ],
+  },
+  {
     version: "0.2.3",
     date: "2026-11-27",
     changes: [
