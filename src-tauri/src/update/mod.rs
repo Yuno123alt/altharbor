@@ -104,7 +104,10 @@ pub fn cleanup_note() -> Option<&'static str> {
 /// fails start-up; what happened is only logged.
 fn tidy(j: &swap::Journal) {
     let said = match cleanup::obsolete(&updates_dir(), j) {
-        Ok(r) if r.removed.is_empty() && r.kept.is_empty() => return,
+        Ok(r) if r.removed.is_empty() && r.kept.is_empty() => match r.skipped {
+            Some(why) => format!("obsolete updater files left as they are: {why}"),
+            None => return,
+        },
         Ok(r) => format!("obsolete updater files removed: {:?}; could not remove: {:?}", r.removed, r.kept),
         Err(e) => format!("obsolete updater files left as they are: {e}"),
     };
