@@ -146,17 +146,17 @@ pub fn read(path: &Path, password: &str) -> Result<BackupPayload> {
 }
 
 /// Writes `bytes` to `path` through a temporary file that only this call creates (a unique name,
-/// opened with `create_new`) in the same folder, then replaces `path` with one rename
-/// (`MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` on Windows). On any failure `path` keeps its old
-/// content and only that temporary file is removed: other files beside `path` are never touched.
+/// `CREATE_NEW`) in the same folder, then replaces `path` with one rename (`MoveFileExW` with
+/// `MOVEFILE_REPLACE_EXISTING`). On any failure `path` keeps its old content and only that temporary
+/// file is removed: other files beside `path` are never touched.
+///
+/// A rename keeps the moved file's own permissions, so the temporary file gets the existing
+/// destination's DACL before any content is written: a file the user locked down stays locked down
+/// after a save, and the content is never readable by more accounts than the file it replaces, even
+/// left behind by a crash.
+/// A new file gets the folder's inherited permissions, as any new file there would.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let name = path
-        .file_name()
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no file name to write"))?;
-    let mut tmp_name = name.to_owned();
-    tmp_name.push(format!(".{}.tmp", uuid::Uuid::new_v4().simple()));
-    let tmp = path.with_file_name(tmp_name);
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let (tmp, mut file) = open_temp(path)?;
     let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
     let res = written.and_then(|()| fs::rename(&tmp, path));
@@ -164,6 +164,88 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = fs::remove_file(&tmp);
     }
     Ok(res?)
+}
+
+/// Creates `write_atomic`'s temporary file beside `path` (unique name, never an existing file) and,
+/// when `path` exists, gives it `path`'s DACL. The file is still empty when this returns. If the
+/// permissions can't be set, the temporary file is removed and nothing else is touched.
+fn open_temp(path: &Path) -> std::io::Result<(std::path::PathBuf, fs::File)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::{FILE_GENERIC_WRITE, WRITE_DAC};
+
+    let name = path
+        .file_name()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no file name to write"))?;
+    let mut tmp_name = name.to_owned();
+    tmp_name.push(format!(".{}.tmp", uuid::Uuid::new_v4().simple()));
+    let tmp = path.with_file_name(tmp_name);
+    let dest_sd = destination_dacl(path)?;
+    let file = fs::OpenOptions::new().write(true).create_new(true).access_mode(FILE_GENERIC_WRITE.0 | WRITE_DAC.0).open(&tmp)?;
+    if let Some(sd) = dest_sd.as_deref()
+        && let Err(e) = keep_permissions(&file, sd)
+    {
+        drop(file);
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok((tmp, file))
+}
+
+/// The existing destination's security descriptor (its DACL and whether it is protected from
+/// inheritance), self-relative; None when there is no destination yet. A destination whose
+/// permissions can't be read is an error: the save must not silently loosen them.
+fn destination_dacl(path: &Path) -> std::io::Result<Option<Vec<u64>>> {
+    use windows::Win32::Security::{DACL_SECURITY_INFORMATION, GetFileSecurityW, PSECURITY_DESCRIPTOR};
+    use windows::core::HSTRING;
+
+    match fs::symlink_metadata(path) {
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let name = HSTRING::from(path.as_os_str());
+    let mut needed = 0u32;
+    // SAFETY: a null buffer of length 0 only asks for the size needed.
+    let _ = unsafe { GetFileSecurityW(&name, DACL_SECURITY_INFORMATION.0, None, 0, &mut needed) };
+    if needed == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // u64 storage keeps the self-relative descriptor aligned.
+    let mut sd = vec![0u64; (needed as usize).div_ceil(8)];
+    // SAFETY: `sd` holds at least `needed` bytes and outlives the call.
+    unsafe { GetFileSecurityW(&name, DACL_SECURITY_INFORMATION.0, Some(PSECURITY_DESCRIPTOR(sd.as_mut_ptr().cast())), (sd.len() * 8) as u32, &mut needed) }
+        .ok()
+        .map_err(std::io::Error::from)?;
+    Ok(Some(sd))
+}
+
+/// Gives `file` the DACL of descriptor `sd`, protected from inheritance or not as `sd` is.
+/// SetSecurityInfo keeps the explicit entries, takes the inherited ones from the folder and marks
+/// the DACL auto-inherited, as for any file there, so later changes to the folder still reach it.
+fn keep_permissions(file: &fs::File, sd: &[u64]) -> std::io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Security::Authorization::{SE_FILE_OBJECT, SetSecurityInfo};
+    use windows::Win32::Security::{
+        ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, GetSecurityDescriptorDacl, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
+        SE_DACL_PROTECTED, UNPROTECTED_DACL_SECURITY_INFORMATION,
+    };
+
+    let sd = PSECURITY_DESCRIPTOR(sd.as_ptr() as *mut _);
+    let (mut control, mut revision) = (0u16, 0u32);
+    let (mut present, mut defaulted) = (Default::default(), Default::default());
+    let mut dacl: *mut ACL = std::ptr::null_mut();
+    // SAFETY: `sd` is a valid self-relative descriptor that outlives these calls; the DACL pointer
+    // points into it.
+    unsafe {
+        GetSecurityDescriptorControl(sd, &mut control, &mut revision).map_err(std::io::Error::from)?;
+        GetSecurityDescriptorDacl(sd, &mut present, &mut dacl, &mut defaulted).map_err(std::io::Error::from)?;
+    }
+    let inheritance = if control & SE_DACL_PROTECTED.0 != 0 { PROTECTED_DACL_SECURITY_INFORMATION } else { UNPROTECTED_DACL_SECURITY_INFORMATION };
+    // SAFETY: the handle is open with WRITE_DAC; `dacl` (null for a destination with no DACL) lives in `sd`.
+    unsafe { SetSecurityInfo(HANDLE(file.as_raw_handle()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | inheritance, None, None, Some(dacl), None) }
+        .ok()
+        .map_err(std::io::Error::from)
 }
 
 #[cfg(test)]
@@ -188,6 +270,97 @@ mod tests {
                 n.starts_with(&prefix) && n.ends_with(".tmp")
             })
             .count()
+    }
+
+    /// The DACL read back through an open file handle (self-relative descriptor bytes).
+    fn handle_dacl(file: &fs::File) -> Vec<u64> {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::Security::{DACL_SECURITY_INFORMATION, GetKernelObjectSecurity, PSECURITY_DESCRIPTOR};
+        let h = HANDLE(file.as_raw_handle());
+        let mut needed = 0u32;
+        // SAFETY: size query with no buffer; then a buffer of at least `needed` bytes that outlives the call.
+        let _ = unsafe { GetKernelObjectSecurity(h, DACL_SECURITY_INFORMATION.0, None, 0, &mut needed) };
+        assert!(needed > 0, "the handle's descriptor size could not be read");
+        let mut sd = vec![0u64; (needed as usize).div_ceil(8)];
+        unsafe { GetKernelObjectSecurity(h, DACL_SECURITY_INFORMATION.0, Some(PSECURITY_DESCRIPTOR(sd.as_mut_ptr().cast())), (sd.len() * 8) as u32, &mut needed) }.unwrap();
+        sd
+    }
+
+    #[test]
+    fn the_temporary_file_has_the_destinations_permissions_before_any_data() {
+        let dir = std::env::temp_dir().join(format!("altharbor-write-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let inherited = dir.join("inherited.txt");
+        let locked = dir.join("locked recovery code.txt");
+        let fresh = dir.join("not yet saved.txt");
+        let plain = dir.join("plain new file.txt");
+        fs::write(&inherited, b"old fictional report").unwrap();
+        fs::write(&locked, b"old fictional code").unwrap();
+        fs::write(&plain, b"").unwrap();
+        let user = std::env::var("USERNAME").unwrap();
+        let locked_ok = std::process::Command::new("icacls")
+            .arg(&locked)
+            .args(["/inheritance:r", "/grant:r", &format!("{user}:F")])
+            .output()
+            .unwrap()
+            .status
+            .success();
+
+        let mut seen = Vec::new();
+        for dest in [&inherited, &locked, &fresh] {
+            let (tmp, file) = open_temp(dest).unwrap();
+            // Read through the writer's own handle, before a single byte is written.
+            let (len, dacl) = (file.metadata().unwrap().len(), handle_dacl(&file));
+            drop(file);
+            fs::remove_file(&tmp).unwrap();
+            seen.push((len, dacl));
+        }
+        let want = [destination_dacl(&inherited).unwrap().unwrap(), destination_dacl(&locked).unwrap().unwrap(), destination_dacl(&plain).unwrap().unwrap()];
+        let left = temp_files_beside(&inherited) + temp_files_beside(&locked) + temp_files_beside(&fresh);
+        fs::remove_dir_all(&dir).unwrap();
+
+        assert!(locked_ok, "icacls set up the locked file");
+        assert_ne!(want[0], want[1], "the inherited and locked files really differ");
+        assert!(seen.iter().all(|(len, _)| *len == 0), "checked before any data was written");
+        assert_eq!(seen[0].1, want[0], "over an inherited file: the same inherited permissions");
+        assert_eq!(seen[1].1, want[1], "over a locked-down file: the same locked-down permissions");
+        assert_eq!(seen[2].1, want[2], "a new file: the folder's permissions, as any new file there");
+        assert_eq!(left, 0);
+    }
+
+    #[test]
+    fn replacing_keeps_the_destinations_own_permissions() {
+        let dir = std::env::temp_dir().join(format!("altharbor-write-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let inherited = dir.join("inherited.txt");
+        let locked = dir.join("locked recovery code.txt");
+        fs::write(&inherited, b"old fictional report").unwrap();
+        fs::write(&locked, b"old fictional code").unwrap();
+        // The user locks the file to their own account: inheritance off, one explicit entry.
+        let user = std::env::var("USERNAME").unwrap();
+        let ok = std::process::Command::new("icacls")
+            .arg(&locked)
+            .args(["/inheritance:r", "/grant:r", &format!("{user}:F")])
+            .output()
+            .unwrap()
+            .status
+            .success();
+        let before = (destination_dacl(&inherited).unwrap(), destination_dacl(&locked).unwrap());
+        let res = (write_atomic(&inherited, b"new fictional report"), write_atomic(&locked, b"new fictional code"));
+        let after = (destination_dacl(&inherited).unwrap(), destination_dacl(&locked).unwrap());
+        let text = fs::read(&locked).ok();
+        let left = temp_files_beside(&inherited) + temp_files_beside(&locked);
+        fs::remove_dir_all(&dir).unwrap();
+
+        assert!(ok, "icacls set up the locked file");
+        res.0.unwrap();
+        res.1.unwrap();
+        assert_ne!(before.0, before.1, "the two files really have different permissions");
+        assert_eq!(after.0, before.0, "an inherited file keeps its inherited permissions");
+        assert_eq!(after.1, before.1, "a locked-down file stays locked down");
+        assert_eq!(text.as_deref(), Some(b"new fictional code".as_slice()));
+        assert_eq!(left, 0);
     }
 
     #[test]
