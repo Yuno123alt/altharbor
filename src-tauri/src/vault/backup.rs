@@ -5,7 +5,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -145,16 +145,21 @@ pub fn read(path: &Path, password: &str) -> Result<BackupPayload> {
     })
 }
 
+/// Writes `bytes` to `path` through a temporary file that only this call creates (a unique name,
+/// opened with `create_new`) in the same folder, then replaces `path` with one rename
+/// (`MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` on Windows). On any failure `path` keeps its old
+/// content and only that temporary file is removed: other files beside `path` are never touched.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    let res = fs::File::create(&tmp)
-        .and_then(|mut f| {
-            f.write_all(bytes)?;
-            f.sync_all()
-        })
-        .and_then(|()| fs::rename(&tmp, path));
+    let name = path
+        .file_name()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no file name to write"))?;
+    let mut tmp_name = name.to_owned();
+    tmp_name.push(format!(".{}.tmp", uuid::Uuid::new_v4().simple()));
+    let tmp = path.with_file_name(tmp_name);
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let res = written.and_then(|()| fs::rename(&tmp, path));
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
     }
@@ -164,11 +169,90 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     const PASSWORD: &str = "backup pass";
 
     fn tmp_path() -> PathBuf {
         std::env::temp_dir().join(format!("roalt-test-{}.roalt", uuid::Uuid::new_v4()))
+    }
+
+    /// Temporary files `write_atomic` left beside `path` (named `<file name>.<id>.tmp`).
+    fn temp_files_beside(path: &Path) -> usize {
+        let prefix = format!("{}.", path.file_name().unwrap().to_string_lossy());
+        fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                let n = e.file_name().to_string_lossy().into_owned();
+                n.starts_with(&prefix) && n.ends_with(".tmp")
+            })
+            .count()
+    }
+
+    #[test]
+    fn writing_replaces_an_existing_destination() {
+        let dir = std::env::temp_dir().join(format!("altharbor-write-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("Reef.txt");
+        fs::write(&path, b"old fictional report").unwrap();
+        let res = write_atomic(&path, b"new fictional report");
+        let now = fs::read(&path).ok();
+        let left = temp_files_beside(&path);
+        fs::remove_dir_all(&dir).unwrap();
+
+        res.unwrap();
+        assert_eq!(now.as_deref(), Some(b"new fictional report".as_slice()));
+        assert_eq!(left, 0, "no temporary file is left behind");
+    }
+
+    #[test]
+    fn a_failed_replace_keeps_the_destination_and_removes_only_its_own_temp_file() {
+        let dir = std::env::temp_dir().join(format!("altharbor-write-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        // A folder where the file should go: the final rename fails after the temp file is written.
+        let path = dir.join("Reef.roalt");
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("inside.txt"), b"fictional").unwrap();
+        let sibling = dir.join("Reef.roalt.tmp");
+        fs::write(&sibling, b"fictional user's existing file").unwrap();
+        let res = write_atomic(&path, b"export");
+        let inside = fs::read(path.join("inside.txt")).ok();
+        let kept = fs::read(&sibling).ok();
+        let left = temp_files_beside(&path);
+        fs::remove_dir_all(&dir).unwrap();
+
+        assert!(res.is_err());
+        assert_eq!(inside.as_deref(), Some(b"fictional".as_slice()), "the destination is untouched");
+        assert_eq!(kept.as_deref(), Some(b"fictional user's existing file".as_slice()));
+        assert_eq!(left, 1, "only the user's own Reef.roalt.tmp remains; this call removed its temp file");
+    }
+
+    #[test]
+    fn competing_writes_never_share_a_temporary_file() {
+        let dir = std::env::temp_dir().join(format!("altharbor-write-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("Reef.roalt");
+        let bodies: Vec<Vec<u8>> = (0..8u8).map(|i| vec![b'a' + i; 64 * 1024]).collect();
+        let results: Vec<bool> = std::thread::scope(|s| {
+            let handles: Vec<_> = bodies
+                .iter()
+                .map(|b| {
+                    let path = &path;
+                    s.spawn(move || (0..10).map(|_| write_atomic(path, b).is_ok()).filter(|ok| *ok).count() > 0)
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        let last = fs::read(&path).unwrap();
+        let left = temp_files_beside(&path);
+        fs::remove_dir_all(&dir).unwrap();
+
+        // A rename can lose a race to another writer replacing the same file; such a write reports an
+        // error. Every write that finished left one writer's whole content, and no temp file remains.
+        assert!(results.iter().all(|ok| *ok), "each writer finished at least one write");
+        assert!(bodies.contains(&last), "the file holds one writer's complete content, never a mix");
+        assert_eq!(left, 0, "no temporary file is left behind");
     }
 
     fn sample() -> BackupPayload {
@@ -212,7 +296,7 @@ mod tests {
     fn round_trip_and_wrong_password() {
         let path = tmp_path();
         write(&path, PASSWORD, &sample()).unwrap();
-        let tmp_left = PathBuf::from(format!("{}.tmp", path.display())).exists();
+        let tmp_left = temp_files_beside(&path) > 0;
         let back = read(&path, PASSWORD);
         let wrong = read(&path, "other pass");
         let _ = fs::remove_file(&path);
@@ -271,4 +355,28 @@ mod tests {
             assert!(!cost_ok(&k(m, t, p)), "m {m} KiB, t {t}, p {p} should be refused");
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn exporting_keeps_an_existing_sibling_temp_file() {
+    let dir = std::env::temp_dir().join(format!("altharbor-export-test-{}", uuid::Uuid::new_v4()));
+    fs::create_dir(&dir).unwrap();
+    let backup = dir.join("Reef.roalt");
+    let sibling = dir.join("Reef.roalt.tmp");
+    fs::write(&sibling, b"fictional user's existing file").unwrap();
+
+    let payload = BackupPayload {
+        version: 1,
+        exported_at: 1,
+        accounts: vec![],
+        groups: vec![],
+        favourites: vec![],
+    };
+    let export = write(&backup, "fictional reef passphrase", &payload);
+    let survived = fs::read(&sibling).ok();
+    fs::remove_dir_all(dir).unwrap();
+
+    export.unwrap();
+    assert_eq!(survived.as_deref(), Some(b"fictional user's existing file".as_slice()));
 }
