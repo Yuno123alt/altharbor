@@ -1879,6 +1879,7 @@
   "profiles.sub": "Mga naka-save na destinasyon at ang mga account na pinipili ng bawat isa. Ang pagpili ay nagbubukas ng Play para suriin. Walang inilulunsad.",
   "profiles.emptyTitle": "Wala pang launch profile",
   "profiles.emptyText": "Sa Play, pumili ng destinasyon at mga account, saka i-save bilang launch profile.",
+  "profiles.stale": "Hindi ma-refresh ang mga launch profile. Ipinapakita ang mga huling nabasa.",
   "profiles.open": "Suriin ang {name} sa Maglaro",
   "profiles.destOnly": "Destinasyon lang",
   "profiles.attention": "Kailangang tingnan",

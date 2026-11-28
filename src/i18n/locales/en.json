@@ -1879,6 +1879,7 @@
   "profiles.sub": "Saved destinations and the accounts each one picks. Choosing one opens Play for review. Nothing launches.",
   "profiles.emptyTitle": "No launch profiles yet",
   "profiles.emptyText": "In Play, pick a destination and accounts, then save them as a launch profile.",
+  "profiles.stale": "Couldn't refresh the launch profiles. Showing the ones last read.",
   "profiles.open": "Review {name} in Play",
   "profiles.destOnly": "Destination only",
   "profiles.attention": "Needs attention",

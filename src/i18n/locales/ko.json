@@ -1813,6 +1813,7 @@
   "profiles.sub": "저장된 목적지와 각각이 선택하는 계정. 하나를 고르면 검토를 위해 플레이가 열립니다. 아무것도 실행되지 않습니다.",
   "profiles.emptyTitle": "아직 실행 프로필이 없습니다",
   "profiles.emptyText": "플레이에서 목적지와 계정을 고른 다음 실행 프로필로 저장하세요.",
+  "profiles.stale": "실행 프로필을 새로 고치지 못했습니다. 마지막으로 읽은 목록을 표시합니다.",
   "profiles.open": "플레이에서 {name} 검토",
   "profiles.destOnly": "목적지만",
   "profiles.attention": "확인 필요",

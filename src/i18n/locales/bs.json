@@ -1945,6 +1945,7 @@
   "profiles.sub": "Sačuvana odredišta i računi koje svako bira. Odabir otvara Igraj radi pregleda. Ništa se ne pokreće.",
   "profiles.emptyTitle": "Još nema profila pokretanja",
   "profiles.emptyText": "U Igraj odaberite odredište i račune, pa ih sačuvajte kao profil pokretanja.",
+  "profiles.stale": "Profili pokretanja se nisu mogli osvježiti. Prikazani su posljednji učitani.",
   "profiles.open": "Pregledaj {name} u Igraj",
   "profiles.destOnly": "Samo odredište",
   "profiles.attention": "Treba pažnju",

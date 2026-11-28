@@ -1813,6 +1813,7 @@
   "profiles.sub": "保存した行き先と、それぞれが選ぶアカウント。選ぶとプレイが確認用に開きます。起動はしません。",
   "profiles.emptyTitle": "起動プロファイルはまだありません",
   "profiles.emptyText": "プレイで行き先とアカウントを選び、起動プロファイルとして保存してください。",
+  "profiles.stale": "起動プロファイルを更新できませんでした。最後に読み込んだ内容を表示しています。",
   "profiles.open": "{name} をプレイで確認",
   "profiles.destOnly": "行き先のみ",
   "profiles.attention": "要確認",

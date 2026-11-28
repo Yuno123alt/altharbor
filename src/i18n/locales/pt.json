@@ -1879,6 +1879,7 @@
   "profiles.sub": "Destinos salvos e as contas que cada um escolhe. Escolher um abre Jogar para revisão. Nada é iniciado.",
   "profiles.emptyTitle": "Ainda não há perfis de início",
   "profiles.emptyText": "Em Jogar, escolha um destino e contas e salve-os como perfil de início.",
+  "profiles.stale": "Não foi possível atualizar os perfis de início. Mostrando os últimos lidos.",
   "profiles.open": "Revisar {name} em Jogar",
   "profiles.destOnly": "Só o destino",
   "profiles.attention": "Precisa de atenção",

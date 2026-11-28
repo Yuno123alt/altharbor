@@ -1813,6 +1813,7 @@
   "profiles.sub": "已保存的目的地及每个配置选择的账号。选择一个会打开“开始游戏”以供检查。不会启动任何东西。",
   "profiles.emptyTitle": "还没有启动配置",
   "profiles.emptyText": "在“开始游戏”中选择目的地和账号，然后将其保存为启动配置。",
+  "profiles.stale": "无法刷新启动配置。正在显示上次读取的内容。",
   "profiles.open": "在“开始游戏”中检查 {name}",
   "profiles.destOnly": "仅目的地",
   "profiles.attention": "需要注意",

@@ -1879,6 +1879,7 @@
   "profiles.sub": "Destinos guardados y las cuentas que elige cada uno. Elegir uno abre Jugar para revisarlo. No se inicia nada.",
   "profiles.emptyTitle": "Aún no hay perfiles de inicio",
   "profiles.emptyText": "En Jugar, elige un destino y cuentas, y guárdalos como perfil de inicio.",
+  "profiles.stale": "No se pudieron actualizar los perfiles de inicio. Se muestran los últimos leídos.",
   "profiles.open": "Revisar {name} en Jugar",
   "profiles.destOnly": "Solo destino",
   "profiles.attention": "Requiere atención",

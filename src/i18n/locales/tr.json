@@ -1879,6 +1879,7 @@
   "profiles.sub": "Kayıtlı hedefler ve her birinin seçtiği hesaplar. Birini seçmek Oyna'yı inceleme için açar. Hiçbir şey başlatılmaz.",
   "profiles.emptyTitle": "Henüz başlatma profili yok",
   "profiles.emptyText": "Oyna'da bir hedef ve hesaplar seçip başlatma profili olarak kaydedin.",
+  "profiles.stale": "Başlatma profilleri yenilenemedi. En son okunanlar gösteriliyor.",
   "profiles.open": "{name} profilini Oyna'da incele",
   "profiles.destOnly": "Yalnızca hedef",
   "profiles.attention": "İlgi gerekiyor",

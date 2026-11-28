@@ -1879,6 +1879,7 @@
   "profiles.sub": "Destinations enregistrées et les comptes que chacune sélectionne. En choisir une ouvre Jouer pour vérification. Rien n'est lancé.",
   "profiles.emptyTitle": "Aucun profil de lancement",
   "profiles.emptyText": "Dans Jouer, choisissez une destination et des comptes, puis enregistrez-les comme profil de lancement.",
+  "profiles.stale": "Impossible d’actualiser les profils de lancement. Les derniers lus restent affichés.",
   "profiles.open": "Vérifier {name} dans Jouer",
   "profiles.destOnly": "Destination seule",
   "profiles.attention": "À vérifier",

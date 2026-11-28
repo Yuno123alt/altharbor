@@ -9,6 +9,7 @@ import { Icon } from "../../ui/Icon";
 import { readStored, useStored, writeStored } from "../../ui/stored";
 import { livePins, parsePins, PINS_KEY, togglePin } from "../dashboard/shortcuts";
 import { accountName } from "../accounts/shared";
+import { LoadError } from "../dashboard/DashboardView";
 import { profileReview } from "./plan";
 import { describeTarget } from "./target";
 import "./launch.css";
@@ -85,6 +86,10 @@ export function ProfilesView({ accounts, instances, onReview, onPlay }: {
   const favs = useFavourites();
   const list = favs.data ?? [];
   const [pins, pin] = usePins(favs.data);
+  const retry = () => void favs.refetch();
+  // As Sessions: a failed first read is an error with Try again, never "no profiles"; a failed refresh
+  // keeps the profiles last read on screen, marked as not current.
+  const failed = favs.isError && !favs.data;
   return (
     <main className="@container scroll flex-1 min-w-0 page hb-page">
       <header className="hb-head">
@@ -93,7 +98,17 @@ export function ProfilesView({ accounts, instances, onReview, onPlay }: {
           <p className="page-sub">{t("profiles.sub")}</p>
         </div>
       </header>
-      {favs.isPending ? (
+      {favs.isError && favs.data && (
+        <div role="alert" className="notice" data-tone="attention">
+          <p className="alert flex-[1_1_240px] min-w-0">{t("profiles.stale")}</p>
+          <Button size="md" icon="refresh" busy={favs.isFetching} onClick={retry}>
+            {t("common.tryAgain")}
+          </Button>
+        </div>
+      )}
+      {failed ? (
+        <LoadError error={favs.error} busy={favs.isFetching} onRetry={retry} />
+      ) : favs.isPending ? (
         <p className="hb-empty" role="status">{t("common.loading")}</p>
       ) : list.length === 0 ? (
         <div className="empty max-w-md">

@@ -1813,6 +1813,7 @@
   "profiles.sub": "Tujuan tersimpan dan akun yang dipilih masing-masing. Memilih satu membuka Main untuk ditinjau. Tidak ada yang diluncurkan.",
   "profiles.emptyTitle": "Belum ada profil peluncuran",
   "profiles.emptyText": "Di Main, pilih tujuan dan akun, lalu simpan sebagai profil peluncuran.",
+  "profiles.stale": "Profil peluncuran tidak dapat diperbarui. Menampilkan yang terakhir dibaca.",
   "profiles.open": "Tinjau {name} di Main",
   "profiles.destOnly": "Hanya tujuan",
   "profiles.attention": "Perlu perhatian",

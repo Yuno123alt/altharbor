@@ -1945,6 +1945,7 @@
   "profiles.sub": "Zapisane miejsca docelowe i konta, które każde wybiera. Wybór otwiera Graj do przejrzenia. Nic się nie uruchamia.",
   "profiles.emptyTitle": "Brak profili uruchamiania",
   "profiles.emptyText": "W Graj wybierz miejsce docelowe i konta, a następnie zapisz je jako profil uruchamiania.",
+  "profiles.stale": "Nie udało się odświeżyć profili uruchamiania. Wyświetlane są ostatnio wczytane.",
   "profiles.open": "Przejrzyj {name} w Graj",
   "profiles.destOnly": "Tylko miejsce docelowe",
   "profiles.attention": "Wymaga uwagi",

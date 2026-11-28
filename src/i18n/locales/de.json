@@ -1879,6 +1879,7 @@
   "profiles.sub": "Gespeicherte Ziele und die Konten, die jedes auswählt. Eine Auswahl öffnet Spielen zur Prüfung. Nichts wird gestartet.",
   "profiles.emptyTitle": "Noch keine Startprofile",
   "profiles.emptyText": "Wähle unter Spielen ein Ziel und Konten und speichere sie als Startprofil.",
+  "profiles.stale": "Die Startprofile konnten nicht aktualisiert werden. Angezeigt werden die zuletzt gelesenen.",
   "profiles.open": "{name} in Spielen prüfen",
   "profiles.destOnly": "Nur Ziel",
   "profiles.attention": "Braucht Aufmerksamkeit",

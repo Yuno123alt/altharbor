@@ -1879,6 +1879,7 @@
   "profiles.sub": "Sparade mål och de konton som varje profil väljer. Att välja en öppnar Spela för granskning. Inget startas.",
   "profiles.emptyTitle": "Inga startprofiler än",
   "profiles.emptyText": "Välj ett mål och konton i Spela och spara dem som startprofil.",
+  "profiles.stale": "Startprofilerna kunde inte uppdateras. De senast lästa visas.",
   "profiles.open": "Granska {name} i Spela",
   "profiles.destOnly": "Bara mål",
   "profiles.attention": "Behöver åtgärd",

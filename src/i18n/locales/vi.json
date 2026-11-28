@@ -1813,6 +1813,7 @@
   "profiles.sub": "Các điểm đến đã lưu và tài khoản mà mỗi hồ sơ chọn. Chọn một hồ sơ sẽ mở Chơi để xem lại. Không có gì được khởi chạy.",
   "profiles.emptyTitle": "Chưa có hồ sơ khởi chạy",
   "profiles.emptyText": "Trong Chơi, chọn điểm đến và tài khoản, rồi lưu thành hồ sơ khởi chạy.",
+  "profiles.stale": "Không thể làm mới hồ sơ khởi chạy. Đang hiển thị các hồ sơ đọc gần nhất.",
   "profiles.open": "Xem lại {name} trong Chơi",
   "profiles.destOnly": "Chỉ điểm đến",
   "profiles.attention": "Cần chú ý",
