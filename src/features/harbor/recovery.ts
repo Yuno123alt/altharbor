@@ -70,11 +70,13 @@ function destination(t: LaunchTarget | null): string {
  * through the app's diagnostic masking (debug_copy_text) before it is shown or copied. */
 export function diagnosticReport(a: { kind: "batch" | "local"; target: LaunchTarget | null; rows: Row[]; done: boolean; stopped: string | null; note: string | null; gate: string | null }): string {
   const count = (f: (r: Row) => boolean) => a.rows.filter(f).length;
+  // "done" is a client that disconnected with its account allowed to: finished, not playing.
+  const done = count((r) => r.stage.kind === "done");
   const out = [
     "Launch report",
     `Launch: ${a.kind === "batch" ? "batch" : "from this PC"}, ${a.done ? "finished" : "still running"}`,
     `Destination: ${destination(a.target)}`,
-    `Accounts: ${a.rows.length} (in game ${count((r) => r.stage.kind === "inGame" || r.stage.kind === "done")}, waiting ${count((r) => WAITING.has(r.stage.kind))}, cancelled ${count((r) => r.stage.kind === "cancelled")}, failed ${count((r) => r.stage.kind === "failed")})`,
+    `Accounts: ${a.rows.length} (in game ${count((r) => r.stage.kind === "inGame")}, ${done ? `done (allowed to disconnect) ${done}, ` : ""}waiting ${count((r) => WAITING.has(r.stage.kind))}, cancelled ${count((r) => r.stage.kind === "cancelled")}, failed ${count((r) => r.stage.kind === "failed")})`,
   ];
   if (a.gate) out.push(`Paused: ${a.gate}`);
   if (a.stopped) out.push(`Stopped: ${a.stopped}`);
