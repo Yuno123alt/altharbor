@@ -14,7 +14,7 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 export const NOTES: ReleaseNote[] = [
   {
     version: "0.2.4",
-    date: "2026-11-29",
+    date: "2026-11-28",
     changes: [
       { kind: "fixed", text: "Saving a backup, diagnostics or a recovery code no longer deletes another file in that folder whose name is the saved file's name plus .tmp, and saving over an existing file keeps that file's permissions." },
       { kind: "fixed", text: "Play no longer lists an account as already in a private server after its client has teleported to another place. It shows as running elsewhere." },
