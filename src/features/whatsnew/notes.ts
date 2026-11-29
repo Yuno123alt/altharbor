@@ -13,6 +13,13 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.5",
+    date: "2026-11-28",
+    changes: [
+      { kind: "fixed", text: "The updater leaves old update files alone when it can't verify the cleanup folder." },
+    ],
+  },
+  {
     version: "0.2.4",
     date: "2026-11-28",
     changes: [
