@@ -277,6 +277,10 @@ fn main_window(app: &TauriApp, data_dir: &Path, skip_splash: bool) -> tauri::Res
     }
     let w = builder.build()?;
     webview::log_process_failures(&w);
+    // Installed as you quit (`probation::QUIET`): checked unseen, then gone.
+    if update::probation::quiet() {
+        return Ok(());
+    }
     splash::start(app.handle(), &w, skip_splash)
 }
 
@@ -540,7 +544,15 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
     // In a supervised start after an update, background work waits until the watchdog confirms
     // health: nothing may be written that a rollback would discard.
     let handle = app.handle().clone();
-    update::probation::defer(move || start_background(handle));
+    update::probation::defer(move || {
+        if update::probation::quiet() {
+            // Installed as you quit: it works, so it goes again without starting anything.
+            log::info!("update: installed at quit and confirmed healthy; quitting");
+            handle.exit(0);
+        } else {
+            start_background(handle);
+        }
+    });
     Ok(())
 }
 
@@ -825,6 +837,7 @@ fn main() {
             commands::self_update_install,
             commands::self_update_download,
             commands::self_update_cancel,
+            commands::self_update_postpone,
             commands::self_update_state,
             commands::self_update_token_set,
             commands::self_update_token_clear,
@@ -903,9 +916,33 @@ fn main() {
                     });
                     return;
                 }
+                // An explicit Quit (never close-to-tray, which doesn't exit) installs a downloaded
+                // update when automatic installation is on and nothing runs; asked once per quit.
+                static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
                 commands::clear_copied_cookie(app);
+                if *code != Some(tauri::RESTART_EXIT_CODE)
+                    && !ASKED.swap(true, std::sync::atomic::Ordering::SeqCst)
+                    && self_update::install_at_quit(app, || shut_down(app))
+                {
+                    api.prevent_exit();
+                    return;
+                }
             }
             if let tauri::RunEvent::Exit = event {
+                shut_down(app);
+            }
+        });
+}
+
+/// What AltHarbor does as it goes: also before an install at quit, which exits without the Exit
+/// event (and before its snapshot, so nothing written here is left out of it).
+fn shut_down(app: &AppHandle) {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    {
+        {
                 log::info!("shutting down");
                 // The next start follows the running clients again (`Tracker::readopt`).
                 if let Some(s) = app.try_state::<App>() {
@@ -925,8 +962,8 @@ fn main() {
                     // Profiles left marked go at the next start (`init`): their browsers may still
                     // be exiting now, and waiting for them here would hold up quitting.
                 }
-            }
-        });
+        }
+    }
 }
 
 #[cfg(test)]

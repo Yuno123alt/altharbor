@@ -94,6 +94,8 @@ pub struct FavouriteRow {
 const PUBLIC_GUARD_OFF_ONCE: &str = "public_guard_default_v2";
 /// Set once `Db::background_cover_once` has run.
 const BACKGROUND_COVER_ONCE: &str = "background_cover_v2";
+/// Set once `auto_install` has been decided for this profile (`auto_install_once`).
+const AUTO_INSTALL_ONCE: &str = "auto_install_v1";
 const MAX_ALIAS: usize = 64;
 const MAX_NOTES: usize = 2000;
 pub const MAX_GROUP_NAME: usize = 40;
@@ -154,6 +156,8 @@ impl Db {
         conn.busy_timeout(Duration::from_secs(5))?;
         // secure_delete: freed pages (removed cookies, old key wraps) are zeroed, not left behind.
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;")?;
+        // Migrations set user_version: 0 means this profile is being created now.
+        let fresh = conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0;
         migrations()
             .to_latest(&mut conn)
             .map_err(|e| {
@@ -163,7 +167,33 @@ impl Db {
         let db = Db { conn: Mutex::new(conn), file };
         db.public_guard_off_once()?;
         db.background_cover_once()?;
+        db.auto_install_once(fresh)?;
         Ok(db)
+    }
+
+    /// Automatic installation is on by default only for profiles created with it. A profile from
+    /// before keeps what it chose: checking only (or not at all), never installing by itself.
+    fn auto_install_once(&self, fresh: bool) -> Result<()> {
+        if self.setting_value(AUTO_INSTALL_ONCE)?.is_some() {
+            return Ok(());
+        }
+        if fresh {
+            // New profiles check for updates and install them on quit; the defaults (also what
+            // unreadable settings fall back to) keep both off.
+            self.save_settings(&Settings { self_update: true, auto_install: true, ..Settings::default() })?;
+        } else {
+            let mut s = match self.setting_value("settings")? {
+                None => Settings::default(),
+                Some(j) => match serde_json::from_str::<Settings>(&j) {
+                    Ok(s) => s,
+                    // Corrupt settings are left for `settings` to report; decided on a later start.
+                    Err(_) => return Ok(()),
+                },
+            };
+            s.auto_install = false;
+            self.save_settings(&s)?;
+        }
+        self.set_setting_value(AUTO_INSTALL_ONCE, Some("1"))
     }
 
     /// The public-network guard is off by default now. A stored "guard on" can't be told apart
@@ -1180,6 +1210,44 @@ mod tests {
     }
 
     #[test]
+    fn automatic_install_is_on_only_for_new_profiles_and_choices_stay() {
+        let dir = std::env::temp_dir().join(format!("roalt-test-{}", uuid::Uuid::new_v4()));
+        // A new profile: on, and still on after a restart.
+        let fresh = dir.join("fresh").join("roalt.db");
+        let new = Db::open(&fresh).unwrap().settings().unwrap();
+        assert!(new.self_update && new.auto_install, "new profile: checks and automatic installation on");
+        assert!(!Settings::default().self_update && !Settings::default().auto_install, "unreadable settings fall back to off");
+        assert!(Db::open(&fresh).unwrap().settings().unwrap().auto_install, "new profile after a restart: on");
+        // Profiles from before the switch, as an older AltHarbor stored them (no autoInstall key).
+        for (name, checks) in [("check-only", true), ("checks-off", false)] {
+            let path = dir.join(name).join("roalt.db");
+            {
+                let db = Db::open(&path).unwrap();
+                db.set_setting_value(AUTO_INSTALL_ONCE, None).unwrap();
+                let old = format!(r#"{{"selfUpdate":{checks},"autoLockMinutes":7}}"#);
+                db.set_setting_value("settings", Some(&old)).unwrap();
+            }
+            let s = Db::open(&path).unwrap().settings().unwrap();
+            assert!(!s.auto_install, "{name}: never becomes automatic by itself");
+            assert_eq!((s.self_update, s.auto_lock_minutes), (checks, 7), "{name}: its other choices stay");
+            // Turned on later: stays on (the change happens once).
+            let db = Db::open(&path).unwrap();
+            db.save_settings(&Settings { auto_install: true, ..s }).unwrap();
+            drop(db);
+            assert!(Db::open(&path).unwrap().settings().unwrap().auto_install, "{name}: a later choice stays");
+        }
+        // A profile from before that never saved settings checks only, too.
+        let bare = dir.join("bare").join("roalt.db");
+        {
+            let db = Db::open(&bare).unwrap();
+            db.set_setting_value(AUTO_INSTALL_ONCE, None).unwrap();
+            db.conn().execute("DELETE FROM settings WHERE key = 'settings'", []).unwrap();
+        }
+        assert!(!Db::open(&bare).unwrap().settings().unwrap().auto_install);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn opens_file_in_wal_and_reopens() {
         let dir = std::env::temp_dir().join(format!("roalt-test-{}", uuid::Uuid::new_v4()));
         let path = dir.join("nested").join("roalt.db");
@@ -1624,7 +1692,8 @@ mod tests {
     #[test]
     fn settings_default_and_round_trip() {
         let db = Db::open_in_memory().unwrap();
-        assert_eq!(db.settings().unwrap(), Settings::default());
+        // A new profile stores update checks and automatic installation on; the rest is the default.
+        assert_eq!(db.settings().unwrap(), Settings { self_update: true, auto_install: true, ..Settings::default() });
         let s = Settings { auto_lock_minutes: 3, clipboard_clear_seconds: 9, ..Settings::default() };
         db.save_settings(&s).unwrap();
         db.save_settings(&s).unwrap();

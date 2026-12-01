@@ -390,6 +390,7 @@ export const api = {
   /** Downloads the release the last check found, in the background. */
   selfUpdateDownload: () => invoke<void>("self_update_download"),
   selfUpdateCancel: () => invoke<void>("self_update_cancel"),
+  selfUpdatePostpone: (postponed: boolean) => invoke<void>("self_update_postpone", { postponed }),
   /** Stores the release channel's read-only token on this PC (encrypted, apart from the vault). */
   selfUpdateTokenSet: (token: string) => invoke<void>("self_update_token_set", { token }),
   selfUpdateTokenClear: () => invoke<void>("self_update_token_clear"),
@@ -431,7 +432,7 @@ export type UpdateState =
   | { state: "notConfigured" | "noToken" | "idle" | "checking" | "upToDate" }
   | { state: "available"; version: string; notes: UpdateNotes; size: number }
   | { state: "downloading"; version: string; done: number; total: number }
-  | { state: "ready"; version: string; notes: UpdateNotes; robloxClients: number }
+  | { state: "ready"; version: string; notes: UpdateNotes; robloxClients: number; installOnQuit: boolean }
   | { state: "installing"; version: string }
   | { state: "failed"; why: string };
 

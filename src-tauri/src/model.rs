@@ -294,8 +294,13 @@ pub struct Settings {
     /// (never over a bootstrapper; the installer is signature-checked as always).
     pub auto_update: bool,
     /// Ask GitHub for a newer AltHarbor at start and every 6 hours (`self_update`); it is offered,
-    /// never installed without a click.
+    /// never installed without a click unless `auto_install` is on too.
     pub self_update: bool,
+    /// With `self_update` on: download and verify a newer AltHarbor in the background, then install
+    /// it when you quit AltHarbor (never on close to the tray, never while Roblox or a launch runs).
+    /// Off unless stored: a new profile stores it on, with `self_update` (`storage`); profiles from
+    /// before it existed, and settings read back without it, never install by themselves.
+    pub auto_install: bool,
     /// Discord rich presence through the Discord app on this PC (`rpc`): "Playing AltHarbor" with
     /// the game and how many alts run.
     pub discord_presence: bool,
@@ -652,6 +657,7 @@ impl Default for Settings {
             discord: DiscordEvents::default(),
             auto_update: false,
             self_update: false,
+            auto_install: false,
             discord_presence: false,
             online_count: false,
             rolimons_values: false,
@@ -746,6 +752,8 @@ pub struct SettingsPatch {
     pub auto_update: Option<bool>,
     #[ts(optional)]
     pub self_update: Option<bool>,
+    #[ts(optional)]
+    pub auto_install: Option<bool>,
     #[ts(optional)]
     pub discord_presence: Option<bool>,
     #[ts(optional)]

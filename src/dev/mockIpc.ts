@@ -97,7 +97,7 @@ let settings: Settings = {
   // Two of the fictional accounts start with Use AFK on (Harbor, Deck 1), for the AFK page's preview.
   antiAfk: { intervalMin: 15, action: "zoom", userIds: [] },
   discord: { crash: true, hang: true, memRestart: true, disconnect: true, restart: true, breaker: true, batchDone: true, launch: false, statusEveryMin: 0, ping: "" },
-  autoUpdate: false, selfUpdate: true, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
+  autoUpdate: false, selfUpdate: true, autoInstall: true, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
   customFlags: {}, customFlagsScope: "global", lockPurchases: true, rolimonsValues: false,
   allowPublicNetworks: true, language: new URLSearchParams(location.search).get("lang") ?? "",
 };
@@ -144,9 +144,9 @@ if (updateParam && !DEMO) {
     updateParam === "downloading"
       ? { state: "downloading", version: v, done: UPDATE_SIZE * 0.62, total: UPDATE_SIZE }
       : updateParam === "ready"
-        ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 0 }
+        ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 0, installOnQuit: true }
         : updateParam === "roblox"
-          ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 3 }
+          ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 3, installOnQuit: true }
           : updateParam === "failed"
             ? { state: "failed", why: new URLSearchParams(location.search).has("worst") ? String.raw`An AltHarbor update didn't finish and its recovery copy is missing. Rename C:\Users\Aleksandra.Wisniewska-Kowalczyk\AppData\Local\Programs\AltHarbor\altharbor.exe.old back to C:\Users\Aleksandra.Wisniewska-Kowalczyk\AppData\Local\Programs\AltHarbor\altharbor.exe to return to the previous version.` : `AltHarbor ${v} couldn't start, so you're back on ${APP_VERSION}. Nothing you saved was lost. (exited before it was healthy (exit code: 3))` }
             : updateParam === "installing"
@@ -1622,7 +1622,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         if (done < UPDATE_SIZE) return setUpdate({ state: "downloading", version: v, done, total: UPDATE_SIZE });
         clearInterval(downloadTimer);
         const robloxClients = instances.filter((i) => i.state !== "exited").length;
-        setUpdate({ state: "ready", version: v, notes: UPDATE_NOTES, robloxClients });
+        setUpdate({ state: "ready", version: v, notes: UPDATE_NOTES, robloxClients, installOnQuit: settings.selfUpdate && settings.autoInstall });
       }, 200);
       return null;
     }
@@ -1631,6 +1631,9 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         clearInterval(downloadTimer);
         setUpdate({ state: "available", version: updateState.version, notes: UPDATE_NOTES, size: UPDATE_SIZE });
       }
+      return null;
+    case "self_update_postpone":
+      if (updateState.state === "ready") setUpdate({ ...updateState, installOnQuit: !args.postponed && settings.selfUpdate && settings.autoInstall });
       return null;
     case "self_update_token_set":
     case "self_update_token_clear":

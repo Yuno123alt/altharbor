@@ -18,6 +18,15 @@ use super::protocol::{Dir, Kind, Sender, Session};
 use super::swap::{self, Phase};
 
 pub const ARG: &str = "--update-probation";
+/// After `ARG <journal>`: installed as AltHarbor quit, so this start stays hidden and quits once healthy.
+pub const QUIET: &str = "--quiet";
+
+static QUIET_START: AtomicBool = AtomicBool::new(false);
+
+/// This start follows an install at quit (`QUIET`): no window, and it quits once confirmed.
+pub fn quiet() -> bool {
+    QUIET_START.load(Ordering::SeqCst)
+}
 
 type Deferred = Box<dyn FnOnce() + Send>;
 
@@ -56,6 +65,7 @@ pub fn enter_if_asked() {
         return;
     }
     let Some(journal) = args.get(2).map(PathBuf::from) else { std::process::exit(70) };
+    QUIET_START.store(args.get(3).is_some_and(|a| a == QUIET), Ordering::SeqCst);
     let mut first = String::new();
     let stdin = std::io::stdin();
     if stdin.lock().read_line(&mut first).is_err() {

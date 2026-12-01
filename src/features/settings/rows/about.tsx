@@ -48,6 +48,29 @@ function SelfUpdate() {
   );
 }
 
+/** Automatic installation works through the checks: with them off it is off too (and disabled). */
+function AutoInstall() {
+  const row = useRow();
+  const s = row.ctx.s;
+  return (
+    <Switch
+      label={t("settings.autoInstall")}
+      checked={s.selfUpdate && s.autoInstall}
+      disabled={!s.selfUpdate}
+      onChange={(autoInstall) => void row.write({ autoInstall })}
+      describedBy={row.describedBy}
+    />
+  );
+}
+
+export function AutoInstallRow() {
+  return (
+    <SettingRow id="autoInstall">
+      <AutoInstall />
+    </SettingRow>
+  );
+}
+
 export function SelfUpdateRow() {
   return (
     <SettingRow id="selfUpdate">

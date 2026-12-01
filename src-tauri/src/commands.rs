@@ -1343,6 +1343,12 @@ pub async fn self_update_download(app: AppHandle) -> Result<()> {
     crate::self_update::download(&app).await
 }
 
+/// Skip (`true`) or restore (`false`) installing the downloaded update when AltHarbor quits.
+#[tauri::command]
+pub fn self_update_postpone(app: AppHandle, postponed: bool) {
+    crate::self_update::postpone(&app, postponed);
+}
+
 /// Stops a running update download; the partial file is deleted.
 #[tauri::command]
 pub fn self_update_cancel(app: AppHandle) {
@@ -3721,6 +3727,8 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if let Some(a) = patch.auto_update { v.auto_update = a }
     let self_update = patch.self_update.filter(|&u| u != v.self_update);
     if let Some(u) = self_update { v.self_update = u }
+    let auto_install = patch.auto_install.filter(|&a| a != v.auto_install);
+    if let Some(a) = auto_install { v.auto_install = a }
     if let Some(p) = patch.discord_presence { v.discord_presence = p }
     if let Some(o) = patch.online_count { v.online_count = o }
     if let Some(r) = patch.rolimons_values { v.rolimons_values = r }
@@ -3777,6 +3785,9 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     }
     if let Some(u) = self_update {
         crate::self_update::switched(&app, u);
+    }
+    if auto_install.is_some() {
+        crate::self_update::auto_switched(&app);
     }
     Ok(v)
 }

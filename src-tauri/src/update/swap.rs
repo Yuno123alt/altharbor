@@ -62,6 +62,10 @@ pub struct Journal {
     pub restore_db: bool,
     /// Why it rolled back, or `quit-by-user`.
     pub outcome: Option<String>,
+    /// Installed as AltHarbor quit: the new version starts hidden and quits once healthy. Written
+    /// only when set, so other journals stay readable by builds from before it (`deny_unknown_fields`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
 }
 
 fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
@@ -367,6 +371,7 @@ pub(crate) mod tests {
             new_pid: None,
             restore_db: false,
             outcome: None,
+            quiet: false,
         };
         (updates.join("journal.json"), j)
     }
