@@ -203,9 +203,15 @@ fn auto_on(s: &App) -> bool {
     s.db.settings().is_ok_and(|v| v.self_update && v.auto_install)
 }
 
+/// The last switch to `version` failed and was rolled back on this PC: AltHarbor doesn't try it
+/// again by itself (it is still offered, and Install still works), or every quit would repeat it.
+fn rolled_back(version: &str) -> bool {
+    matches!(swap::load(&crate::update::journal_path()), Ok(Some(j)) if j.phase == Phase::RolledBack && j.new_version == version)
+}
+
 /// "Ready" for `m`, with the Roblox count and whether quitting installs it as they are now.
 fn ready(s: &App, version: &str, notes: &Notes) -> UpdateState {
-    let install_on_quit = auto_on(s) && !s.self_update.postponed.load(Ordering::SeqCst);
+    let install_on_quit = auto_on(s) && !s.self_update.postponed.load(Ordering::SeqCst) && !rolled_back(version);
     UpdateState::Ready { version: version.into(), notes: notes.clone(), roblox_clients: roblox_clients(), install_on_quit }
 }
 
@@ -582,9 +588,12 @@ pub fn postpone(app: &AppHandle, postponed: bool) {
 
 /// Why quitting now leaves the downloaded update for later, or None when it may install.
 /// Only an explicit Quit asks: closing to the tray never gets here.
-fn quit_defer(state: &UpdateState, auto: bool, postponed: bool, roblox: usize, idle: &Result<()>) -> Option<&'static str> {
+fn quit_defer(state: &UpdateState, auto: bool, postponed: bool, failed_before: bool, roblox: usize, idle: &Result<()>) -> Option<&'static str> {
     if !matches!(state, UpdateState::Ready { .. }) {
         return Some("no downloaded update");
+    }
+    if failed_before {
+        return Some("this version rolled back before");
     }
     if !auto {
         return Some("automatic installation is off");
@@ -610,7 +619,8 @@ pub fn install_at_quit(app: &AppHandle, before: impl FnOnce()) -> bool {
         return false;
     }
     let st = state(&s);
-    if let Some(why) = quit_defer(&st, auto_on(&s), s.self_update.postponed.load(Ordering::SeqCst), roblox_clients(), &idle(&s)) {
+    let failed_before = matches!(&st, UpdateState::Ready { version, .. } if rolled_back(version));
+    if let Some(why) = quit_defer(&st, auto_on(&s), s.self_update.postponed.load(Ordering::SeqCst), failed_before, roblox_clients(), &idle(&s)) {
         if matches!(st, UpdateState::Ready { .. }) {
             log::info!("update: not installing at quit ({why}); it waits for a later quit");
         }
@@ -644,7 +654,12 @@ pub fn auto_switched(app: &AppHandle) {
 /// downloads and verifies in the background (the dialog shows its progress, then "ready").
 async fn auto_download(app: &AppHandle) {
     let s = app.state::<App>();
-    if !auto_on(&s) || !matches!(state(&s), UpdateState::Available { .. }) {
+    let UpdateState::Available { version, .. } = state(&s) else { return };
+    if !auto_on(&s) {
+        return;
+    }
+    if rolled_back(&version) {
+        log::info!("update: {version} rolled back on this PC before; offered only, not downloaded by itself");
         return;
     }
     if let Err(e) = download(app).await {
@@ -902,13 +917,15 @@ mod tests {
         let ready = UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0, install_on_quit: true };
         let idle: Result<()> = Ok(());
         let busy: Result<()> = Err(AppError::Invalid("batch".into()));
-        assert_eq!(quit_defer(&ready, true, false, 0, &idle), None);
-        assert_eq!(quit_defer(&UpdateState::Available { version: "0.1.1".into(), notes: Notes::default(), size: 1 }, true, false, 0, &idle), Some("no downloaded update"));
-        assert_eq!(quit_defer(&UpdateState::Downloading { version: "0.1.1".into(), done: 1, total: 2 }, true, false, 0, &idle), Some("no downloaded update"));
-        assert_eq!(quit_defer(&ready, false, false, 0, &idle), Some("automatic installation is off"));
-        assert_eq!(quit_defer(&ready, true, true, 0, &idle), Some("postponed"));
-        assert_eq!(quit_defer(&ready, true, false, 2, &idle), Some("Roblox is running"));
-        assert!(quit_defer(&ready, true, false, 0, &busy).is_some());
+        assert_eq!(quit_defer(&ready, true, false, false, 0, &idle), None);
+        assert_eq!(quit_defer(&UpdateState::Available { version: "0.1.1".into(), notes: Notes::default(), size: 1 }, true, false, false, 0, &idle), Some("no downloaded update"));
+        assert_eq!(quit_defer(&UpdateState::Downloading { version: "0.1.1".into(), done: 1, total: 2 }, true, false, false, 0, &idle), Some("no downloaded update"));
+        assert_eq!(quit_defer(&ready, false, false, false, 0, &idle), Some("automatic installation is off"));
+        assert_eq!(quit_defer(&ready, true, true, false, 0, &idle), Some("postponed"));
+        assert_eq!(quit_defer(&ready, true, false, false, 2, &idle), Some("Roblox is running")
+        );
+        assert_eq!(quit_defer(&ready, true, false, true, 0, &idle), Some("this version rolled back before"));
+        assert!(quit_defer(&ready, true, false, false, 0, &busy).is_some());
     }
 
     #[test]

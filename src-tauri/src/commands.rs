@@ -585,14 +585,17 @@ fn copy_secret(app: &AppHandle, s: &App, secret: Secret) -> Result<()> {
 /// Clears the clipboard if it still holds the last copied cookie.
 pub fn clear_copied_cookie(app: &AppHandle) {
     let s = app.state::<App>();
-    let Some(cookie) = s.copied.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+    let Some(cookie) = s.copied.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        log::debug!("clipboard: nothing copied to clear");
+        return;
+    };
     match app.clipboard().read_text() {
-        Ok(t) if t == cookie.expose() => {
-            if let Err(e) = app.clipboard().clear() {
-                log::warn!("could not clear the copied cookie from the clipboard: {e}");
-            }
-        }
-        Ok(_) => {}
+        Ok(t) if t == cookie.expose() => match app.clipboard().clear() {
+            Ok(()) => log::debug!("clipboard: cleared the copied secret"),
+            Err(e) => log::warn!("could not clear the copied cookie from the clipboard: {e}"),
+        },
+        // Only lengths: never what the clipboard holds.
+        Ok(t) => log::debug!("clipboard: holds other text ({} chars, copied {}); left as it is", t.len(), cookie.expose().len()),
         Err(e) => log::warn!("could not read the clipboard to clear the copied cookie: {e}"),
     }
 }
