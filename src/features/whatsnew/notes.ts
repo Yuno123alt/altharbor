@@ -13,6 +13,13 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.6",
+    date: "2026-12-07",
+    changes: [
+      { kind: "added", text: "AltHarbor can install its own updates. With Check for AltHarbor updates and Install AltHarbor updates automatically on (the default for new profiles), a verified download waits as Update ready, and your next Quit installs it. Nothing installs while Roblox, a launch or a sign-up is running." },
+    ],
+  },
+  {
     version: "0.2.5",
     date: "2026-12-06",
     changes: [
