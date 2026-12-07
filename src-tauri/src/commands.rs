@@ -1345,6 +1345,12 @@ pub async fn self_update_download(app: AppHandle) -> Result<()> {
     crate::self_update::download(&app).await
 }
 
+/// Asks Roblox's status page now (Settings > About > Check). Only when pressed: nothing polls it.
+#[tauri::command]
+pub async fn roblox_status_check() -> Result<crate::model::RobloxStatus> {
+    crate::roblox_status::check().await
+}
+
 /// Skip (`true`) or restore (`false`) installing the downloaded update when AltHarbor quits.
 #[tauri::command]
 pub fn self_update_postpone(app: AppHandle, postponed: bool) {

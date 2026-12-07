@@ -62,6 +62,24 @@ impl AccountStatus {
     }
 }
 
+/// What Roblox's status page says right now (`roblox_status`).
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RobloxStatus {
+    /// Everything is operational.
+    pub operational: bool,
+    /// The page's overall status, such as "Operational" or "Partial Service Disruption".
+    pub overall: String,
+    /// When the page last changed (ISO 8601, as the page gives it).
+    pub updated: String,
+    /// Each part that isn't operational: "Player > Avatar: Partial Service Disruption".
+    pub problems: Vec<String>,
+    pub incidents: Vec<String>,
+    /// Active and upcoming maintenance.
+    pub maintenance: Vec<String>,
+}
+
 /// One stored account as the UI sees it. Never carries the cookie.
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]

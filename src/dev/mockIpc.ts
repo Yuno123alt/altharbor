@@ -1633,6 +1633,8 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         setUpdate({ state: "available", version: updateState.version, notes: UPDATE_NOTES, size: UPDATE_SIZE });
       }
       return null;
+    case "roblox_status_check":
+      return { operational: false, overall: "Partial Service Disruption", updated: "2026-12-06T10:00:00.000Z", problems: ["Player > Avatar: Partial Service Disruption"], incidents: ["Avatar loading is slow"], maintenance: [] };
     case "self_update_postpone":
       if (updateState.state === "ready") setUpdate({ ...updateState, installOnQuit: !args.postponed && settings.selfUpdate && settings.autoInstall });
       return null;

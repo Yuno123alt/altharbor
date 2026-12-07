@@ -25,6 +25,7 @@
     "test:privacy": "python -B scripts/test-privacy.py",
     "test:release": "node --test scripts/release/release-tool.test.mjs",
     "test:launchplan": "node --experimental-strip-types scripts/test-launch-plan.mjs && node --experimental-strip-types --test scripts/test-bughunt-private-teleport.mjs",
+    "test:robloxstatus": "node --experimental-strip-types scripts/test-roblox-status.mjs",
     "test:accountorder": "node --experimental-strip-types scripts/test-account-order.mjs",
     "test:hidenames": "node --experimental-strip-types scripts/test-hide-names.mjs",
     "test:holding": "node --experimental-strip-types scripts/test-holding.mjs",

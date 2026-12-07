@@ -215,6 +215,7 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
     id: "rolimons", place: about, label: "settings.rolimons", hint: "settings.rolimonsShort", more: "settings.rolimonsHint", field: "rolimonsValues",
     control: SWITCH, invalidates: ["values"], aliases: ["rolimons", "value", "rap", "limiteds", "trading", "privacy"],
   },
+  { id: "robloxStatus", place: about, label: "settings.robloxStatus", more: "settings.robloxStatusHint", control: CUSTOM, aliases: ["down", "outage", "status", "incident", "maintenance"] },
   { id: "version", place: about, label: "settings.openReleases", hint: "settings.aboutShort", more: "settings.aboutHint", control: ACTION, aliases: ["version", "about", "changelog", "privacy"] },
   { id: "whatsNew", place: about, label: "whatsNew.settingsLabel", more: "whatsNew.settingsHint", control: ACTION, aliases: ["changelog", "release notes", "news", "version"] },
   { id: "support", place: about, label: "app.joinDiscord", control: ACTION, aliases: ["donate", "robux", "community", "help"] },

@@ -16,7 +16,7 @@ import { EntryRow, Renderers, SearchHits, useCtx, type RowRenderers } from "./ki
 import { SettingSection } from "./kit/SettingSection";
 import { dyn, shown } from "./registry";
 import { keyOf, placeNames, search, type Hit, type HitGroup } from "./search";
-import { AutoInstallRow, SelfUpdateRow, SupportRow, VersionRow, WhatsNewRow } from "./rows/about";
+import { AutoInstallRow, RobloxStatusRow, SelfUpdateRow, SupportRow, VersionRow, WhatsNewRow } from "./rows/about";
 import { AccentRow, BackgroundRow, MotionRow, SoundRow } from "./rows/appearance";
 import { BackupRow, BrowserDataRow, CleanLogsRow, DataFolderRow } from "./rows/data";
 import { BreakerRow, ClientCard, KeepAwakeRow, MultiRow, ShutdownRow } from "./rows/launching";
@@ -44,6 +44,7 @@ const RENDERERS: RowRenderers = {
   browserData: BrowserDataRow,
   selfUpdate: SelfUpdateRow,
   autoInstall: AutoInstallRow,
+  robloxStatus: RobloxStatusRow,
   version: VersionRow,
   whatsNew: WhatsNewRow,
   support: SupportRow,

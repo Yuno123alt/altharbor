@@ -15,6 +15,7 @@ import { unhideUpdate } from "../UpdateBanner";
 import { showWhatsNew } from "../../whatsnew/WhatsNew";
 import { Input } from "../../../ui/Field";
 import { checkNow, openUpdate, useUpdateState } from "../../update/UpdateDialog";
+import { statusDetail } from "../robloxStatus";
 
 const RELEASES = "https://github.com/inspectsoftware/RoALT/releases";
 
@@ -60,6 +61,38 @@ function AutoInstall() {
       onChange={(autoInstall) => void row.write({ autoInstall })}
       describedBy={row.describedBy}
     />
+  );
+}
+
+/** Asks Roblox's status page when pressed, and says what it answered. */
+function RobloxStatusCheck() {
+  const row = useRow();
+  const [busy, setBusy] = useState(false);
+  function check() {
+    setBusy(true);
+    row.setError(null);
+    row.setResult(null);
+    api
+      .robloxStatusCheck()
+      .then((s) => {
+        const detail = statusDetail(s);
+        row.setResult(s.operational && !detail ? t("settings.robloxStatusUp") : t("settings.robloxStatusDown", { status: s.overall, detail }));
+      }, row.fail)
+      .finally(() => setBusy(false));
+  }
+  // Not disabled while busy: that would drop the keyboard focus.
+  return (
+    <Button size="md" busy={busy} aria-describedby={row.describedBy} onClick={() => !busy && check()}>
+      {t("settings.robloxStatusCheck")}
+    </Button>
+  );
+}
+
+export function RobloxStatusRow() {
+  return (
+    <SettingRow id="robloxStatus">
+      <RobloxStatusCheck />
+    </SettingRow>
   );
 }
 

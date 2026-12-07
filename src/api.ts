@@ -4,6 +4,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AccountInfo } from "./bindings/AccountInfo";
 import type { BrowseNav } from "./bindings/BrowseNav";
 import type { GameSort } from "./bindings/GameSort";
+import type { RobloxStatus } from "./bindings/RobloxStatus";
 import type { GameStats } from "./bindings/GameStats";
 import type { AccountValue } from "./bindings/AccountValue";
 import type { PlaytimeRow } from "./bindings/PlaytimeRow";
@@ -391,6 +392,8 @@ export const api = {
   selfUpdateDownload: () => invoke<void>("self_update_download"),
   selfUpdateCancel: () => invoke<void>("self_update_cancel"),
   selfUpdatePostpone: (postponed: boolean) => invoke<void>("self_update_postpone", { postponed }),
+  /** Asks status.roblox.com's page now; only when the user presses Check. */
+  robloxStatusCheck: () => invoke<RobloxStatus>("roblox_status_check"),
   /** Stores the release channel's read-only token on this PC (encrypted, apart from the vault). */
   selfUpdateTokenSet: (token: string) => invoke<void>("self_update_token_set", { token }),
   selfUpdateTokenClear: () => invoke<void>("self_update_token_clear"),

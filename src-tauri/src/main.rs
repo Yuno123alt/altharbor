@@ -18,6 +18,7 @@ mod rpc;
 mod news;
 mod online;
 mod rolimons;
+mod roblox_status;
 mod self_update;
 mod signup;
 mod splash;
@@ -838,6 +839,7 @@ fn main() {
             commands::self_update_download,
             commands::self_update_cancel,
             commands::self_update_postpone,
+            commands::roblox_status_check,
             commands::self_update_state,
             commands::self_update_token_set,
             commands::self_update_token_clear,
