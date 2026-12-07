@@ -467,10 +467,15 @@ pub(crate) async fn validate_accounts(app: &AppHandle, s: &App, ids: Option<Vec<
             Err(AppError::NotFound) => continue,
             r => r?,
         };
-        let cookie = s
-            .vault
-            .decrypt_secret(&cookie_aad(user_id), &blob)
-            .inspect_err(|e| log::warn!("could not decrypt the cookie of account {id}: {e}"))?;
+        // One unreadable cookie must not stop the others from being checked; if none is, its error comes back.
+        let cookie = match s.vault.decrypt_secret(&cookie_aad(user_id), &blob) {
+            Ok(c) => c,
+            Err(e) => {
+                log::warn!("could not decrypt the cookie of account {id}: {e}");
+                last_err = Some(e);
+                continue;
+            }
+        };
         let now = now_ms();
         let stored = match s.api.authenticated_user(id, &cookie).await {
             Ok((u, _)) if u.id == user_id => {
