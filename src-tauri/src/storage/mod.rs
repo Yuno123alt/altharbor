@@ -962,7 +962,8 @@ fn upsert_on(c: &Connection, a: &NewAccount) -> Result<i64> {
                  ?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM accounts), ?7, ?7) \
          ON CONFLICT (user_id) DO UPDATE SET username = excluded.username, \
          display_name = excluded.display_name, cookie = excluded.cookie, status = excluded.status, \
-         status_checked_at = excluded.status_checked_at, updated_at = excluded.updated_at \
+         status_checked_at = excluded.status_checked_at, updated_at = excluded.updated_at, \
+         cookie_at = excluded.updated_at \
          RETURNING id";
     let p = params![a.user_id, a.username, a.display_name, a.cookie, a.status.as_str(), a.checked_at, now_ms()];
     Ok(c.query_row(sql, p, |r| r.get(0))?)
@@ -1447,6 +1448,15 @@ mod tests {
 
         db.set_cookie(id, b"new").unwrap();
         assert!(db.account(id).unwrap().cookie_at >= a.created_at, "a new cookie restarts its age");
+    }
+
+    #[test]
+    fn signing_in_again_restarts_the_cookie_age() {
+        let db = Db::open_in_memory().unwrap();
+        let id = add(&db, 1);
+        db.conn().execute("UPDATE accounts SET cookie_at = 1000 WHERE id = ?1", [id]).unwrap();
+        add(&db, 1);
+        assert!(db.account(id).unwrap().cookie_at > 1000, "a new cookie is new");
     }
 
     #[test]

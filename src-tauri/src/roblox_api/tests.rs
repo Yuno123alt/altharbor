@@ -1562,6 +1562,15 @@ fn ban_is_read_from_a_moderation_answer() {
 }
 
 #[test]
+fn iso_dates_survive_offsets_and_odd_input() {
+    assert_eq!(types::iso_ms("2026-12-08T10:00:00-05:00"), Some(1_796_742_000_000), "an offset is applied");
+    assert_eq!(types::iso_ms("2026-12-08T10:00:00+02:00"), Some(1_796_716_800_000));
+    assert_eq!(types::iso_ms("2026-12-08T10:00:00.éé"), None, "no panic on non-digits");
+    assert_eq!(types::iso_ms("2026-13-40T10:00:00Z"), None, "month and day in range");
+    assert_eq!(types::iso_ms("2026-12-08"), None);
+}
+
+#[test]
 fn iso_dates_become_unix_ms() {
     assert_eq!(types::iso_ms("1970-01-01T00:00:00Z"), Some(0));
     assert_eq!(types::iso_ms("2026-12-08T10:00:00.123Z"), Some(1_796_724_000_123));

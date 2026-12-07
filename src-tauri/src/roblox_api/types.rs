@@ -622,17 +622,44 @@ impl Ban {
     }
 }
 
-/// An ISO 8601 UTC timestamp ("2026-12-08T10:00:00.123Z" or "+00:00") as Unix ms.
+/// An ISO 8601 timestamp ("2026-12-08T10:00:00.123Z", or with a "+02:00" offset) as Unix ms;
+/// anything else is `None`.
 pub fn iso_ms(s: &str) -> Option<i64> {
-    let (date, time) = s.split_once('T')?;
-    let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
-    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
-    let time = time.trim_end_matches('Z');
-    let time = time.split(['+', '-']).next()?;
-    let (hms, frac) = time.split_once('.').unwrap_or((time, ""));
-    let mut t = hms.split(':').map(|p| p.parse::<i64>().ok());
-    let (h, mi, sec) = (t.next()??, t.next()??, t.next().flatten().unwrap_or(0));
-    let ms = format!("{frac:0<3}")[..3].parse::<i64>().ok()?;
+    let b = s.as_bytes();
+    let fixed = [(4, b'-'), (7, b'-'), (10, b'T'), (13, b':'), (16, b':')];
+    if b.len() < 20 || !s.is_ascii() || fixed.iter().any(|&(i, c)| b[i] != c) {
+        return None;
+    }
+    let num = |a: usize, z: usize| -> Option<i64> {
+        s[a..z].bytes().all(|c| c.is_ascii_digit()).then(|| s[a..z].parse().ok()).flatten()
+    };
+    let (y, m, day) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    let (h, mi, sec) = (num(11, 13)?, num(14, 16)?, num(17, 19)?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&day) || h > 23 || mi > 59 || sec > 60 {
+        return None;
+    }
+    let mut rest = &s[19..];
+    let mut ms = 0;
+    if let Some(frac) = rest.strip_prefix('.') {
+        let digits = frac.bytes().take_while(|c| c.is_ascii_digit()).count();
+        if digits == 0 {
+            return None;
+        }
+        ms = format!("{:0<3}", &frac[..digits])[..3].parse::<i64>().ok()?;
+        rest = &frac[digits..];
+    }
+    let offset_min = if rest == "Z" {
+        0
+    } else if rest.len() == 6 && rest.as_bytes()[3] == b':' && matches!(rest.as_bytes()[0], b'+' | b'-') {
+        let n = s.len();
+        let (oh, om) = (num(n - 5, n - 3)?, num(n - 2, n)?);
+        if oh > 23 || om > 59 {
+            return None;
+        }
+        (oh * 60 + om) * if rest.starts_with('-') { -1 } else { 1 }
+    } else {
+        return None;
+    };
     // Days from 1970-01-01 (Howard Hinnant's civil-from-days, inverted).
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -640,5 +667,5 @@ pub fn iso_ms(s: &str) -> Option<i64> {
     let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
-    Some(((days * 24 + h) * 60 + mi) * 60_000 + sec * 1000 + ms)
+    Some((((days * 24 + h) * 60 + mi - offset_min) * 60 + sec) * 1000 + ms)
 }
