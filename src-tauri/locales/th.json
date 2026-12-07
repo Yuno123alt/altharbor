@@ -446,5 +446,5 @@
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor ยังทำการอัปเดตไม่เสร็จ เปิดอีกครั้งในอีกหนึ่งนาที",
   "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "ไม่มีการส่งออกใดๆ: ไม่สามารถอ่านการลงชื่อเข้าใช้ที่บันทึกไว้ของ @{name} บนพีซีนี้ได้ ลบบัญชีนั้นหรือเพิ่มใหม่อีกครั้ง แล้วส่งออก",
-  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows เพิ่งเริ่มทำงาน และ AltHarbor รออีก {delay} นาทีหลังจากนั้นก่อนจะเปิดอะไรเอง (หน่วงเวลาเริ่มต้นในการตั้งค่า): เหลืออีก {left} นาที"
 }

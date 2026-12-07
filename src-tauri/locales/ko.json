@@ -446,5 +446,5 @@
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor가 아직 업데이트를 마무리하는 중이에요. 1분 후에 다시 시작하세요.",
   "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "아무것도 내보내지 않았습니다: 이 PC에서 @{name}의 저장된 로그인을 읽을 수 없습니다. 해당 계정을 제거하거나 다시 추가한 다음 내보내세요.",
-  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows가 막 시작되었고, AltHarbor는 그 뒤 {delay}분을 기다린 다음 스스로 실행합니다(설정의 시작 지연). {left}분 남았습니다."
 }
