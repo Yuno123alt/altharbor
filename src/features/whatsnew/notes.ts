@@ -13,6 +13,17 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.7",
+    date: "2026-12-07",
+    changes: [
+      { kind: "added", text: "Hide usernames (Settings > Appearance) shows Alt 1, Alt 2 and so on instead of usernames and display names, for streams and screenshots. Aliases you set stay." },
+      { kind: "added", text: "Startup delay (Settings > Launching) holds AltHarbor's own launches (batches, auto-rejoin, auto-restart) for 2 to 30 minutes after Windows starts. A launch you start yourself is never held." },
+      { kind: "added", text: "Pin to top in an account's menu lists it after MAIN and before the rest of its group." },
+      { kind: "added", text: "Check Roblox status in Settings > About shows whether Roblox is up and which parts have problems." },
+      { kind: "added", text: "Checking an account now also looks for a ban and shows its reason and end date, and warns when a cookie is 30 days old. Automatic account check (Settings > Launching, off by default) repeats this every 6 to 48 hours." },
+    ],
+  },
+  {
     version: "0.2.6",
     date: "2026-12-07",
     changes: [
