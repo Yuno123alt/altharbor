@@ -1206,7 +1206,7 @@
   "settings.protectMain": "Jangan ikutkan MAIN saat pilih semua",
   "settings.protectMainHint": "Pilih semua (Ctrl+A, kotak di header, Pilih semua di Luncurkan) melewati akun MAIN kamu. Kamu tetap bisa mencentangnya manual.",
   "settings.hideUsernames": "Sembunyikan nama pengguna",
-  "settings.hideUsernamesHint": "Menampilkan Alt 1, Alt 2... sebagai ganti nama pengguna dan nama tampilan, dan menyembunyikan @nama, untuk streaming dan tangkapan layar. Alias yang kamu atur tetap ada. Salin nama pengguna menyalin nama yang ditampilkan.",
+  "settings.hideUsernamesHint": "Menampilkan Alt 1, Alt 2... sebagai ganti nama pengguna dan nama tampilan, dan menyembunyikan @nama, untuk streaming dan tangkapan layar. Alias yang kamu atur tetap ada. Salin nama pengguna menyalin nama yang ditampilkan. Hasil peluncuran dan peringatan Discord tetap memakai nama asli.",
   "settings.startupDelay": "Jeda saat startup",
   "settings.startupDelayLabel": "Menit setelah Windows mulai",
   "settings.startupDelayHint": "Selama waktu ini setelah Windows mulai, AltHarbor tidak meluncurkan apa pun sendiri: peluncuran massal, gabung ulang otomatis, mulai ulang otomatis, dan peluncuran ulang klien yang dipindah menunggu. Peluncuran yang kamu mulai sendiri, atau dari baki, tidak pernah ditahan. Mati: tanpa jeda.",

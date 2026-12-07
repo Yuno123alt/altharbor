@@ -1206,7 +1206,7 @@
   "settings.protectMain": "すべて選択で MAIN を除外",
   "settings.protectMainHint": "すべて選択（Ctrl+A、見出しのチェック、起動のすべて選択）は MAIN アカウントを飛ばします。手動でチェックすることはできます。",
   "settings.hideUsernames": "ユーザー名を隠す",
-  "settings.hideUsernamesHint": "ユーザー名と表示名の代わりに Alt 1、Alt 2… を表示し、@ハンドルを隠します。配信やスクリーンショット向けです。設定したエイリアスはそのままです。「ユーザー名をコピー」は表示中の名前をコピーします。",
+  "settings.hideUsernamesHint": "ユーザー名と表示名の代わりに Alt 1、Alt 2… を表示し、@ハンドルを隠します。配信やスクリーンショット向けです。設定したエイリアスはそのままです。「ユーザー名をコピー」は表示中の名前をコピーします。起動結果と Discord の通知では、引き続き本当の名前が使われます。",
   "settings.startupDelay": "起動時の待機",
   "settings.startupDelayLabel": "Windows 起動後の分数",
   "settings.startupDelayHint": "Windows の起動後この時間は、AltHarbor が自分では何も起動しません。一括起動、自動再参加、自動再起動、移動したクライアントの再起動は待機します。自分で、またはトレイから始めた起動は止められません。オフ: 待機なし。",

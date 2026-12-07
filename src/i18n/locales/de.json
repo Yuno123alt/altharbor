@@ -1255,7 +1255,7 @@
   "settings.protectMain": "MAIN nicht mit auswählen",
   "settings.protectMainHint": "„Alle auswählen“ (Strg+A, Kopfzeilen-Kästchen, Alle auswählen beim Starten) überspringt dein MAIN-Konto. Von Hand ankreuzen geht weiterhin.",
   "settings.hideUsernames": "Benutzernamen ausblenden",
-  "settings.hideUsernamesHint": "Zeigt Alt 1, Alt 2 ... statt Benutzernamen und Anzeigenamen und blendet @-Namen aus, für Streams und Screenshots. Ein von dir gesetzter Alias bleibt. Benutzernamen kopieren kopiert den angezeigten Namen.",
+  "settings.hideUsernamesHint": "Zeigt Alt 1, Alt 2 ... statt Benutzernamen und Anzeigenamen und blendet @-Namen aus, für Streams und Screenshots. Ein von dir gesetzter Alias bleibt. Benutzernamen kopieren kopiert den angezeigten Namen. Startergebnisse und Discord-Meldungen nennen weiterhin die echten Namen.",
   "settings.startupDelay": "Startverzögerung",
   "settings.startupDelayLabel": "Minuten nach dem Windows-Start",
   "settings.startupDelayHint": "So lange nach dem Windows-Start startet AltHarbor selbst nichts: Stapelstarts, automatisches Wiederbeitreten, automatischer Neustart und der Neustart eines verschobenen Clients warten. Ein Start, den du selbst oder über den Infobereich auslöst, wird nie aufgehalten. Aus: keine Wartezeit.",

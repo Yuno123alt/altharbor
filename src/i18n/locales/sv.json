@@ -1255,7 +1255,7 @@
   "settings.protectMain": "Håll MAIN utanför Markera alla",
   "settings.protectMainHint": "Markera alla (Ctrl+A, rutan i rubriken, Markera alla i Starta) hoppar över ditt MAIN-konto. Du kan fortfarande bocka i det för hand.",
   "settings.hideUsernames": "Dölj användarnamn",
-  "settings.hideUsernamesHint": "Visar Alt 1, Alt 2... i stället för användarnamn och visningsnamn och döljer @namn, för streaming och skärmdumpar. Ett alias du har satt ligger kvar. Kopiera användarnamn kopierar det visade namnet.",
+  "settings.hideUsernamesHint": "Visar Alt 1, Alt 2... i stället för användarnamn och visningsnamn och döljer @namn, för streaming och skärmdumpar. Ett alias du har satt ligger kvar. Kopiera användarnamn kopierar det visade namnet. Startresultat och Discord-aviseringar använder fortfarande de riktiga namnen.",
   "settings.startupDelay": "Startfördröjning",
   "settings.startupDelayLabel": "Minuter efter att Windows startat",
   "settings.startupDelayHint": "Så länge efter att Windows startat gör AltHarbor inga egna starter: grupper, automatisk återanslutning, automatisk omstart och omstart av en flyttad klient väntar. En start du gör själv, eller från systemfältet, hålls aldrig tillbaka. Av: ingen väntan.",

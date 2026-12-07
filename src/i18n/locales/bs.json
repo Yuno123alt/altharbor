@@ -1304,7 +1304,7 @@
   "settings.protectMain": "Izostavi MAIN iz odabira svih",
   "settings.protectMainHint": "Odaberi sve (Ctrl+A, polje u zaglavlju, Odaberi sve u Pokretanju) preskače MAIN račun. I dalje ga možeš označiti ručno.",
   "settings.hideUsernames": "Sakrij korisnička imena",
-  "settings.hideUsernamesHint": "Prikazuje Alt 1, Alt 2... umjesto korisničkih imena i prikazanih imena te sakriva @oznake, za striming i snimke ekrana. Alias koji postaviš ostaje. Kopiraj korisničko ime kopira prikazano ime.",
+  "settings.hideUsernamesHint": "Prikazuje Alt 1, Alt 2... umjesto korisničkih imena i prikazanih imena te sakriva @oznake, za striming i snimke ekrana. Alias koji postaviš ostaje. Kopiraj korisničko ime kopira prikazano ime. Rezultati pokretanja i Discord upozorenja i dalje koriste prava imena.",
   "settings.startupDelay": "Odgoda pri pokretanju",
   "settings.startupDelayLabel": "Minute nakon pokretanja Windowsa",
   "settings.startupDelayHint": "Toliko dugo nakon pokretanja Windowsa AltHarbor ništa ne pokreće sam: grupna pokretanja, automatsko ponovno pridruživanje, automatsko ponovno pokretanje i ponovno pokretanje premještenog klijenta čekaju. Pokretanje koje sam pokreneš, ili iz trake, nikad se ne zadržava. Isključeno: bez čekanja.",

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useQueryClient } from "@tanstack/react-query";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { api, asError, type AccountSummary, type ImportReport } from "../../api";
-import { qk } from "../../data";
+import { qk, useSettings } from "../../data";
 import { fmtList, t, tx } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Segmented } from "../../ui/controls";
@@ -63,6 +63,8 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
   onAdded: (a: AccountSummary) => void;
 }) {
   const qc = useQueryClient();
+  // A just-added account comes back unmasked: name it "Alt" while usernames are hidden.
+  const hidden = !!useSettings().data?.hideUsernames;
   const [tab, setTab] = useState<Tab>(startOn);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [error, setError] = useState<string | null>(null);
@@ -110,10 +112,10 @@ export function AddAccountDialog({ open, startOn = "login", onClose, onAdded }: 
   const added = (a: AccountSummary) => {
     qc.invalidateQueries({ queryKey: qk.accounts });
     qc.invalidateQueries({ queryKey: qk.vault });
-    toast(t("accounts.add.added", { name: a.username }));
+    toast(t("accounts.add.added", { name: hidden ? "Alt" : a.username }));
     if (!stillOpen.current) return;
     onAdded(a);
-    if (typed.current.trim()) setError(t("accounts.add.keptNext", { name: a.username }));
+    if (typed.current.trim()) setError(t("accounts.add.keptNext", { name: hidden ? "Alt" : a.username }));
     else onClose();
   };
 

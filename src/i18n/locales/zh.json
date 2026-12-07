@@ -1206,7 +1206,7 @@
   "settings.protectMain": "全选时不包含 MAIN",
   "settings.protectMainHint": "全选（Ctrl+A、表头复选框、启动页的全选）会跳过你的 MAIN 账号。仍可手动勾选。",
   "settings.hideUsernames": "隐藏用户名",
-  "settings.hideUsernamesHint": "显示 Alt 1、Alt 2……,而不是用户名和显示名,并隐藏 @用户名,适合直播和截图。你设置的别名会保留。“复制用户名”复制的是当前显示的名称。",
+  "settings.hideUsernamesHint": "显示 Alt 1、Alt 2……,而不是用户名和显示名,并隐藏 @用户名,适合直播和截图。你设置的别名会保留。“复制用户名”复制的是当前显示的名称。启动结果和 Discord 提醒仍使用真实名称。",
   "settings.startupDelay": "启动延迟",
   "settings.startupDelayLabel": "Windows 启动后的分钟数",
   "settings.startupDelayHint": "Windows 启动后的这段时间内,AltHarbor 不会自行启动任何内容:批量启动、自动重新加入、自动重启和已移动客户端的重新启动都会等待。你自己发起的启动,或从托盘发起的启动,不会被延迟。关:不等待。",

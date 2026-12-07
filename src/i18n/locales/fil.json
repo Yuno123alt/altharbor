@@ -1255,7 +1255,7 @@
   "settings.protectMain": "Huwag isama ang MAIN sa select all",
   "settings.protectMainHint": "Nilalaktawan ng select all (Ctrl+A, ang kahon sa header, Select all sa Launch) ang MAIN account mo. Puwede mo pa rin itong i-tick nang mano-mano.",
   "settings.hideUsernames": "Itago ang mga username",
-  "settings.hideUsernamesHint": "Ipinapakita ang Alt 1, Alt 2... sa halip na mga username at display name, at itinatago ang mga @handle, para sa streaming at mga screenshot. Nananatili ang alias na itinakda mo. Kinokopya ng Kopyahin ang username ang ipinapakitang pangalan.",
+  "settings.hideUsernamesHint": "Ipinapakita ang Alt 1, Alt 2... sa halip na mga username at display name, at itinatago ang mga @handle, para sa streaming at mga screenshot. Nananatili ang alias na itinakda mo. Kinokopya ng Kopyahin ang username ang ipinapakitang pangalan. Ginagamit pa rin ng mga resulta ng launch at mga alerto ng Discord ang tunay na pangalan.",
   "settings.startupDelay": "Pagkaantala sa startup",
   "settings.startupDelayLabel": "Mga minuto pagkatapos mag-start ang Windows",
   "settings.startupDelayHint": "Sa tagal na ito pagkatapos mag-start ang Windows, walang sariling ilulunsad ang AltHarbor: naghihintay ang mga batch, auto-rejoin, auto-restart, at ang muling paglunsad ng nailipat na client. Hindi kailanman naaantala ang launch na sinimulan mo mismo, o mula sa tray. Off: walang paghihintay.",

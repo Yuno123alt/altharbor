@@ -1255,7 +1255,7 @@
   "settings.protectMain": "MAIN'i tümünü seçe katma",
   "settings.protectMainHint": "Tümünü seç (Ctrl+A, başlık kutusu, Başlat'taki Tümünü seç) MAIN hesabını atlar. Elle işaretleyebilirsin.",
   "settings.hideUsernames": "Kullanıcı adlarını gizle",
-  "settings.hideUsernamesHint": "Kullanıcı adları ve görünen adlar yerine Alt 1, Alt 2... gösterir ve @adlarını gizler; yayın ve ekran görüntüleri için. Belirlediğin takma ad kalır. Kullanıcı adını kopyala, gösterilen adı kopyalar.",
+  "settings.hideUsernamesHint": "Kullanıcı adları ve görünen adlar yerine Alt 1, Alt 2... gösterir ve @adlarını gizler; yayın ve ekran görüntüleri için. Belirlediğin takma ad kalır. Kullanıcı adını kopyala, gösterilen adı kopyalar. Başlatma sonuçları ve Discord uyarıları gerçek adları kullanmaya devam eder.",
   "settings.startupDelay": "Başlangıç gecikmesi",
   "settings.startupDelayLabel": "Windows başladıktan sonra dakika",
   "settings.startupDelayHint": "Windows başladıktan sonra bu süre boyunca AltHarbor kendi kendine hiçbir şey başlatmaz: toplu başlatmalar, otomatik yeniden katılma, otomatik yeniden başlatma ve taşınan bir istemcinin yeniden başlatılması bekler. Kendin ya da tepsiden başlattığın bir başlatma asla bekletilmez. Kapalı: bekleme yok.",

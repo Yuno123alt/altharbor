@@ -1304,7 +1304,7 @@
   "settings.protectMain": "Pomijaj MAIN przy zaznaczaniu wszystkich",
   "settings.protectMainHint": "Zaznacz wszystkie (Ctrl+A, pole w nagłówku, Zaznacz wszystkie w Uruchamianiu) pomija konto MAIN. Nadal możesz zaznaczyć je ręcznie.",
   "settings.hideUsernames": "Ukryj nazwy użytkowników",
-  "settings.hideUsernamesHint": "Pokazuje Alt 1, Alt 2... zamiast nazw użytkowników i nazw wyświetlanych oraz ukrywa @nazwy, na potrzeby streamów i zrzutów ekranu. Ustawiony przez ciebie alias zostaje. Kopiuj nazwę użytkownika kopiuje pokazywaną nazwę.",
+  "settings.hideUsernamesHint": "Pokazuje Alt 1, Alt 2... zamiast nazw użytkowników i nazw wyświetlanych oraz ukrywa @nazwy, na potrzeby streamów i zrzutów ekranu. Ustawiony przez ciebie alias zostaje. Kopiuj nazwę użytkownika kopiuje pokazywaną nazwę. Wyniki uruchamiania i alerty Discorda nadal używają prawdziwych nazw.",
   "settings.startupDelay": "Opóźnienie przy starcie",
   "settings.startupDelayLabel": "Minuty po uruchomieniu Windows",
   "settings.startupDelayHint": "Przez ten czas po uruchomieniu Windows AltHarbor sam niczego nie uruchamia: partie, automatyczne ponowne dołączanie, automatyczny restart i ponowne uruchomienie przeniesionego klienta czekają. Uruchomienie, które zrobisz sam lub z zasobnika, nigdy nie jest wstrzymywane. Wył.: bez czekania.",

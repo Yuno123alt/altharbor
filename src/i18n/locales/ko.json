@@ -1206,7 +1206,7 @@
   "settings.protectMain": "모두 선택에서 MAIN 제외",
   "settings.protectMainHint": "모두 선택(Ctrl+A, 머리글 체크박스, 실행의 모두 선택)은 MAIN 계정을 건너뛰어요. 직접 체크할 수는 있어요.",
   "settings.hideUsernames": "사용자 이름 숨기기",
-  "settings.hideUsernamesHint": "사용자 이름과 표시 이름 대신 Alt 1, Alt 2…를 보여 주고 @핸들을 숨깁니다. 방송과 스크린샷용입니다. 직접 정한 별칭은 그대로입니다. 사용자 이름 복사는 보이는 이름을 복사합니다.",
+  "settings.hideUsernamesHint": "사용자 이름과 표시 이름 대신 Alt 1, Alt 2…를 보여 주고 @핸들을 숨깁니다. 방송과 스크린샷용입니다. 직접 정한 별칭은 그대로입니다. 사용자 이름 복사는 보이는 이름을 복사합니다. 실행 결과와 Discord 알림에는 계속 실제 이름이 사용됩니다.",
   "settings.startupDelay": "시작 지연",
   "settings.startupDelayLabel": "Windows 시작 후 분",
   "settings.startupDelayHint": "Windows가 시작된 뒤 이 시간 동안 AltHarbor는 스스로 아무것도 실행하지 않습니다. 일괄 실행, 자동 재참가, 자동 재시작, 옮긴 클라이언트의 재실행이 기다립니다. 직접 또는 트레이에서 시작한 실행은 절대 보류되지 않습니다. 끔: 대기 없음.",

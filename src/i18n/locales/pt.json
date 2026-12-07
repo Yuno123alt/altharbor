@@ -1255,7 +1255,7 @@
   "settings.protectMain": "Deixar MAIN fora do selecionar tudo",
   "settings.protectMainHint": "Selecionar tudo (Ctrl+A, a caixa do cabeçalho, Selecionar tudo em Iniciar) pula sua conta MAIN. Você ainda pode marcá-la à mão.",
   "settings.hideUsernames": "Ocultar nomes de usuário",
-  "settings.hideUsernamesHint": "Mostra Alt 1, Alt 2... em vez dos nomes de usuário e dos nomes de exibição, e oculta os @nomes, para transmissões e capturas de tela. Um apelido que você definiu permanece. Copiar nome de usuário copia o nome mostrado.",
+  "settings.hideUsernamesHint": "Mostra Alt 1, Alt 2... em vez dos nomes de usuário e dos nomes de exibição, e oculta os @nomes, para transmissões e capturas de tela. Um apelido que você definiu permanece. Copiar nome de usuário copia o nome mostrado. Os resultados de abertura e os alertas do Discord continuam usando os nomes reais.",
   "settings.startupDelay": "Atraso na inicialização",
   "settings.startupDelayLabel": "Minutos após o Windows iniciar",
   "settings.startupDelayHint": "Durante esse tempo após o Windows iniciar, o AltHarbor não abre nada por conta própria: lotes, reentrada automática, reinício automático e a reabertura de um cliente movido esperam. Uma abertura que você inicia, ou pela bandeja, nunca é retida. Desligado: sem espera.",
