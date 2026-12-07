@@ -65,6 +65,9 @@ pub struct BackupAccount {
     // Absent in backups from before custom FFlags: the account's own flags stay then.
     #[serde(default)]
     pub custom_flags: Option<std::collections::BTreeMap<String, String>>,
+    // Absent in backups from before pin to top: the account's pin stays then.
+    #[serde(default)]
+    pub pinned: Option<bool>,
     // AltHarbor: the account's Roblox password when one is stored (signup assistant).
     #[serde(default)]
     pub password: Option<Zeroizing<String>>,
@@ -428,6 +431,19 @@ mod tests {
         assert_eq!(left, 0, "no temporary file is left behind");
     }
 
+    #[test]
+    fn pinned_is_kept_and_an_older_backup_leaves_it_alone() {
+        let acct = |extra: &str| -> BackupAccount {
+            serde_json::from_str(&format!(
+                r#"{{"userId":1,"username":"u","displayName":"U","alias":"","notes":"","color":null,"favourite":false,"sortOrder":0,"groups":[],"cookie":"c"{extra}}}"#
+            ))
+            .unwrap()
+        };
+        assert_eq!(acct("").pinned, None, "a backup from before pinning says nothing about it");
+        assert_eq!(acct(r#","pinned":true"#).pinned, Some(true));
+        assert_eq!(acct(r#","pinned":false"#).pinned, Some(false));
+    }
+
     fn sample() -> BackupPayload {
         BackupPayload {
             favourites: Vec::new(),
@@ -450,6 +466,7 @@ mod tests {
                 fps_cap: Some(30),
                 full_quality: true,
                 main: true,
+                pinned: Some(true),
                 custom_flags: Some([("FFlagDebugSkyGray".into(), "True".into())].into()),
                 password: Some(Zeroizing::new("Pa55-word!".into())),
             }],

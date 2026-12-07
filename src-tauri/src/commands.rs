@@ -3340,6 +3340,7 @@ pub async fn backup_export(
             fps_cap: a.fps_cap,
             full_quality: a.full_quality,
             main: a.main,
+            pinned: Some(a.pinned),
             custom_flags: Some(a.custom_flags),
         });
     }
@@ -3468,6 +3469,7 @@ pub async fn backup_import(app: AppHandle, s: State<'_, App>, path: String, pass
                 discord_muted: Some(a.discord_muted),
                 fps_cap: Some(a.fps_cap.unwrap_or(0)),
                 full_quality: Some(a.full_quality),
+                pinned: a.pinned,
                 custom_flags: a.custom_flags.clone(),
                 ..Default::default()
             }),
