@@ -13,6 +13,17 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.8",
+    date: "2026-12-07",
+    changes: [
+      { kind: "improved", text: "The settings and messages added in the last releases (automatic update installs, Hide usernames, Startup delay, Roblox status, Pin to top, account checks) are now translated into every language." },
+      { kind: "fixed", text: "Hide usernames no longer shows or copies a real username in an account's details or in the \"added\" message." },
+      { kind: "fixed", text: "A backup now keeps which accounts are pinned, and a restore brings the pins back." },
+      { kind: "fixed", text: "Signing an account in again restarts its cookie's age. A cookie that passed a check in the last 7 days is no longer flagged as old, and a ban end date with a timezone or odd text is read correctly." },
+      { kind: "fixed", text: "One account whose cookie can't be read no longer stops the others from being checked. Dragging an account can no longer pass pinned accounts." },
+    ],
+  },
+  {
     version: "0.2.7",
     date: "2026-12-07",
     changes: [
