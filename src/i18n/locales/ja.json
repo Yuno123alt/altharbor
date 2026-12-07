@@ -1210,6 +1210,7 @@
   "settings.startupDelay": "Startup delay",
   "settings.startupDelayLabel": "Minutes after Windows starts",
   "settings.startupDelayHint": "For this long after Windows starts, AltHarbor makes no launch of its own: batches, auto-rejoin, auto-restart and a moved client's relaunch wait. A launch you start yourself, or from the tray, is never held. Off: no wait.",
+  "accounts.menu.pin": "Pin to top",
   "accounts.befriendTitle": "これらのアカウントをフレンドにしますか？",
   "accounts.befriendText": "{count} アカウントが互いにフレンドになります（{pairs} 組）。Roblox のフレンド関係は公開されるため、これらのアカウントのつながりは誰でも見られます。",
   "accounts.exportTitle": "Cookie をエクスポートしますか？",

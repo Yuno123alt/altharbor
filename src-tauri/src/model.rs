@@ -96,6 +96,8 @@ pub struct AccountSummary {
     /// The user's own account (at most one): listed first, left out of select-all while
     /// `Settings.protect_main`, and confirmed before removal or showing its cookie.
     pub main: bool,
+    /// Listed after MAIN and before the rest of its group.
+    pub pinned: bool,
     /// Its own FFlags (`launcher::flags`), used while `Settings.custom_flags_scope` is Account.
     pub custom_flags: BTreeMap<String, String>,
 }
@@ -131,6 +133,8 @@ pub struct AccountPatch {
     /// `Some(true)` also unmarks the previous MAIN.
     #[ts(optional)]
     pub main: Option<bool>,
+    #[ts(optional)]
+    pub pinned: Option<bool>,
     /// Replaces the account's own FFlags (`launcher::flags::check` rules); empty: none.
     #[ts(optional)]
     pub custom_flags: Option<BTreeMap<String, String>>,

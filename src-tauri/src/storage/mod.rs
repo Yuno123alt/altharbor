@@ -121,7 +121,7 @@ const ACCOUNT_SELECT: &str = "SELECT a.id, a.user_id, a.username, a.display_name
      (SELECT group_concat(ag.group_id ORDER BY g.sort_order, g.id) \
         FROM account_groups ag JOIN groups g ON g.id = ag.group_id WHERE ag.account_id = a.id), \
      a.status, a.status_checked_at, a.created_at, a.allow_disconnect, a.launch_args, a.discord_muted, a.fps_cap, a.full_quality, a.is_main, \
-     a.custom_flags \
+     a.custom_flags, a.pinned \
      FROM accounts a";
 
 const GROUP_SELECT: &str = "SELECT id, name, color, sort_order FROM groups";
@@ -368,7 +368,7 @@ impl Db {
     pub fn accounts(&self) -> Result<Vec<AccountSummary>> {
         let c = self.conn();
         // The MAIN account first, everywhere accounts are listed.
-        let mut st = c.prepare(&format!("{ACCOUNT_SELECT} ORDER BY a.is_main DESC, a.sort_order, a.id"))?;
+        let mut st = c.prepare(&format!("{ACCOUNT_SELECT} ORDER BY a.is_main DESC, a.pinned DESC, a.sort_order, a.id"))?;
         Ok(st.query_map([], account_row)?.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -872,6 +872,7 @@ fn migrations() -> Migrations<'static> {
         M::up(include_str!("migrations/013_custom_flags.sql")),
         M::up(include_str!("migrations/014_playtime.sql")),
         M::up(include_str!("migrations/015_account_passwords.sql")),
+        M::up(include_str!("migrations/016_pinned.sql")),
     ])
 }
 
@@ -926,6 +927,7 @@ fn account_row(r: &Row) -> rusqlite::Result<AccountSummary> {
         fps_cap: r.get(16)?,
         full_quality: r.get(17)?,
         main: r.get(18)?,
+        pinned: r.get(20)?,
         custom_flags: {
             let json: Option<String> = r.get(19)?;
             json.and_then(|j| serde_json::from_str(&j).inspect_err(|e| log::warn!("account custom flags unreadable, none used: {e}")).ok()).unwrap_or_default()
@@ -998,6 +1000,9 @@ fn update_on(tx: &Connection, id: i64, patch: &AccountPatch) -> Result<()> {
     if let Some(v) = &patch.custom_flags {
         let json = if v.is_empty() { None } else { Some(serde_json::to_string(v).map_err(|e| AppError::Internal(e.to_string()))?) };
         tx.execute("UPDATE accounts SET custom_flags = ?2 WHERE id = ?1", params![id, json])?;
+    }
+    if let Some(v) = patch.pinned {
+        tx.execute("UPDATE accounts SET pinned = ?2 WHERE id = ?1", params![id, v])?;
     }
     if let Some(v) = patch.main {
         // One MAIN: marking this one unmarks any other.
@@ -1396,6 +1401,24 @@ mod tests {
     }
 
     #[test]
+    fn pinned_accounts_list_after_main_and_before_the_rest() {
+        let db = Db::open_in_memory().unwrap();
+        let (a, b, c, d) = (add(&db, 1), add(&db, 2), add(&db, 3), add(&db, 4));
+        let patch = |main: Option<bool>, pinned: Option<bool>| AccountPatch { main, pinned, ..Default::default() };
+        let order = |db: &Db| db.accounts().unwrap().iter().map(|x| x.id).collect::<Vec<_>>();
+        assert_eq!(order(&db), [a, b, c, d], "nothing pinned: the user's order");
+        assert!(db.accounts().unwrap().iter().all(|x| !x.pinned), "new accounts aren't pinned");
+        db.update_account(c, &patch(None, Some(true))).unwrap();
+        db.update_account(b, &patch(None, Some(true))).unwrap();
+        assert_eq!(order(&db), [b, c, a, d], "pinned first, each group of accounts keeping the user's order");
+        db.update_account(d, &patch(Some(true), None)).unwrap();
+        assert_eq!(order(&db), [d, b, c, a], "MAIN still comes before the pinned");
+        db.update_account(b, &patch(None, Some(false))).unwrap();
+        assert_eq!(order(&db), [d, c, a, b], "unpinned: back among the rest in the user's order");
+        assert!(db.account(c).unwrap().pinned && !db.account(b).unwrap().pinned);
+    }
+
+    #[test]
     fn upsert_updates_and_keeps_user_details() {
         let db = Db::open_in_memory().unwrap();
         let other = add(&db, 1);
@@ -1413,6 +1436,7 @@ mod tests {
             fps_cap: None,
             full_quality: None,
             main: None,
+            pinned: None,
             custom_flags: None,
         };
 

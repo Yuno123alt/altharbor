@@ -40,6 +40,10 @@ fullQuality: boolean,
  */
 main: boolean, 
 /**
+ * Listed after MAIN and before the rest of its group.
+ */
+pinned: boolean, 
+/**
  * Its own FFlags (`launcher::flags`), used while `Settings.custom_flags_scope` is Account.
  */
 customFlags: { [key in string]: string }, };

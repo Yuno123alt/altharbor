@@ -81,6 +81,7 @@ let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId
   // ?mainfq marks the fictional main Full quality; ?mainfq=60 also gives it its own FPS cap.
   fullQuality: i === 0 && new URLSearchParams(location.search).has("mainfq"),
   main: i === 0,
+  pinned: false,
   customFlags: {},
 }));
 
@@ -451,7 +452,7 @@ function addFake(username: string): AccountSummary {
   const a: AccountSummary = {
     id, userId: 6000000000 + id, username, displayName: username.replace(/_/g, " "), alias: "", notes: "", color: null,
     favourite: false, sortOrder: accounts.length, groupIds: [], status: "valid", statusCheckedAt: Date.now(), createdAt: Date.now(),
-    allowDisconnect: false, launchArgs: null, discordMuted: false, fpsCap: null, fullQuality: false, main: false, customFlags: {},
+    allowDisconnect: false, launchArgs: null, discordMuted: false, fpsCap: null, fullQuality: false, main: false, pinned: false, customFlags: {},
   };
   accounts.push(a);
   changed();
