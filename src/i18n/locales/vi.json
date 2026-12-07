@@ -1205,6 +1205,8 @@
   "accounts.detail.muteDiscordShort": "Không thông báo về client của tài khoản này",
   "settings.protectMain": "Không chọn MAIN khi chọn tất cả",
   "settings.protectMainHint": "Chọn tất cả (Ctrl+A, ô ở tiêu đề, Chọn tất cả ở Khởi chạy) bỏ qua tài khoản MAIN. Bạn vẫn có thể tự tích chọn.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Kết bạn các tài khoản này?",
   "accounts.befriendText": "{count} tài khoản sẽ kết bạn với nhau: {pairs} cặp. Quan hệ bạn bè trên Roblox là công khai, nên ai cũng thấy các tài khoản này có liên quan.",
   "accounts.exportTitle": "Xuất cookie?",

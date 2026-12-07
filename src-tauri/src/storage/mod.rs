@@ -1694,7 +1694,8 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         // A new profile stores update checks and automatic installation on; the rest is the default.
         assert_eq!(db.settings().unwrap(), Settings { self_update: true, auto_install: true, ..Settings::default() });
-        let s = Settings { auto_lock_minutes: 3, clipboard_clear_seconds: 9, ..Settings::default() };
+        assert!(!db.settings().unwrap().hide_usernames, "usernames show by default");
+        let s = Settings { auto_lock_minutes: 3, clipboard_clear_seconds: 9, hide_usernames: true, ..Settings::default() };
         db.save_settings(&s).unwrap();
         db.save_settings(&s).unwrap();
         assert_eq!(db.settings().unwrap(), s);

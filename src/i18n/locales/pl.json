@@ -1303,6 +1303,8 @@
   "accounts.detail.muteDiscordShort": "Brak alertów o jego klientach",
   "settings.protectMain": "Pomijaj MAIN przy zaznaczaniu wszystkich",
   "settings.protectMainHint": "Zaznacz wszystkie (Ctrl+A, pole w nagłówku, Zaznacz wszystkie w Uruchamianiu) pomija konto MAIN. Nadal możesz zaznaczyć je ręcznie.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Zaprzyjaźnić te konta?",
   "accounts.befriendText": "Konta, które dodadzą się nawzajem do znajomych: {count}, par: {pairs}. Znajomości na Robloxie są publiczne, więc każdy zobaczy, że te konta są powiązane.",
   "accounts.exportTitle": "Eksportować cookie?",

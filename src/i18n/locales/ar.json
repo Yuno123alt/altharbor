@@ -1450,6 +1450,8 @@
   "accounts.detail.muteDiscordShort": "لا تنبيهات عن عملائه",
   "settings.protectMain": "استبعاد MAIN من تحديد الكل",
   "settings.protectMainHint": "تحديد الكل (Ctrl+A، ومربع العنوان، وتحديد الكل في التشغيل) يتخطى حساب MAIN. لا يزال بإمكانك تحديده يدويًا.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "هل تريد جعل هذه الحسابات أصدقاء؟",
   "accounts.befriendText": "عدد الحسابات التي ستصبح أصدقاء فيما بينها: {count}، وعدد الأزواج: {pairs}. الصداقات علنية على Roblox، لذا يمكن لأي شخص أن يرى أن هذه الحسابات مرتبطة.",
   "accounts.exportTitle": "تصدير ملفات تعريف الارتباط؟",

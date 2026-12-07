@@ -1205,6 +1205,8 @@
   "accounts.detail.muteDiscordShort": "このアカウントのクライアントの通知を送りません",
   "settings.protectMain": "すべて選択で MAIN を除外",
   "settings.protectMainHint": "すべて選択（Ctrl+A、見出しのチェック、起動のすべて選択）は MAIN アカウントを飛ばします。手動でチェックすることはできます。",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "これらのアカウントをフレンドにしますか？",
   "accounts.befriendText": "{count} アカウントが互いにフレンドになります（{pairs} 組）。Roblox のフレンド関係は公開されるため、これらのアカウントのつながりは誰でも見られます。",
   "accounts.exportTitle": "Cookie をエクスポートしますか？",

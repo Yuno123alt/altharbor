@@ -1254,6 +1254,8 @@
   "accounts.detail.muteDiscordShort": "İstemcileriyle ilgili uyarı gelmez",
   "settings.protectMain": "MAIN'i tümünü seçe katma",
   "settings.protectMainHint": "Tümünü seç (Ctrl+A, başlık kutusu, Başlat'taki Tümünü seç) MAIN hesabını atlar. Elle işaretleyebilirsin.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Bu hesaplar arkadaş yapılsın mı?",
   "accounts.befriendText": "{count} hesap birbirini arkadaş ekleyecek: {pairs} çift. Arkadaşlıklar Roblox'ta herkese açıktır, yani herkes bu hesapların bağlantılı olduğunu görebilir.",
   "accounts.exportTitle": "Çerezler dışa aktarılsın mı?",

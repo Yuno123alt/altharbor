@@ -88,6 +88,10 @@ skipSplash: boolean,
  */
 protectMain: boolean, 
 /**
+ * Show Alt 1, Alt 2... instead of usernames and display names (for streaming and screenshots).
+ */
+hideUsernames: boolean, 
+/**
  * Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
  */
 muteOnLaunch: boolean, 

@@ -1254,6 +1254,8 @@
   "accounts.detail.muteDiscordShort": "Sem alertas sobre os clientes dela",
   "settings.protectMain": "Deixar MAIN fora do selecionar tudo",
   "settings.protectMainHint": "Selecionar tudo (Ctrl+A, a caixa do cabeçalho, Selecionar tudo em Iniciar) pula sua conta MAIN. Você ainda pode marcá-la à mão.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Tornar estas contas amigas?",
   "accounts.befriendText": "{count} contas vão se adicionar entre si: {pairs} pares. Amizades são públicas no Roblox, então qualquer pessoa pode ver que essas contas estão ligadas.",
   "accounts.exportTitle": "Exportar cookies?",

@@ -1254,6 +1254,8 @@
   "accounts.detail.muteDiscordShort": "Keine Benachrichtigungen zu seinen Clients",
   "settings.protectMain": "MAIN nicht mit auswählen",
   "settings.protectMainHint": "„Alle auswählen“ (Strg+A, Kopfzeilen-Kästchen, Alle auswählen beim Starten) überspringt dein MAIN-Konto. Von Hand ankreuzen geht weiterhin.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Diese Konten befreunden?",
   "accounts.befriendText": "{count} Konten werden untereinander befreundet: {pairs} Paare. Freundschaften sind auf Roblox öffentlich, jeder kann also sehen, dass diese Konten zusammengehören.",
   "accounts.exportTitle": "Cookies exportieren?",

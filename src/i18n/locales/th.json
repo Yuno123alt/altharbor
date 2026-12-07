@@ -1205,6 +1205,8 @@
   "accounts.detail.muteDiscordShort": "ไม่แจ้งเตือนเกี่ยวกับไคลเอนต์ของบัญชีนี้",
   "settings.protectMain": "ไม่รวม MAIN เมื่อเลือกทั้งหมด",
   "settings.protectMainHint": "เลือกทั้งหมด (Ctrl+A, ช่องที่หัวตาราง, เลือกทั้งหมดในหน้าเปิดเกม) จะข้ามบัญชี MAIN แต่ยังติ๊กเองได้",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "ให้บัญชีเหล่านี้เป็นเพื่อนกันไหม",
   "accounts.befriendText": "{count} บัญชีจะเป็นเพื่อนกันทั้งหมด: {pairs} คู่ การเป็นเพื่อนบน Roblox เป็นสาธารณะ ใครก็เห็นได้ว่าบัญชีเหล่านี้เชื่อมโยงกัน",
   "accounts.exportTitle": "ส่งออกคุกกี้หรือไม่",

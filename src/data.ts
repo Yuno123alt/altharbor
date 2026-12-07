@@ -2,6 +2,7 @@
 import { useCallback } from "react";
 import { MutationCache, QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type AccountPatch, type AccountPresence, type AccountSummary, type Group, type Headshot, type Settings, type SettingsPatch } from "./api";
+import { maskAccounts } from "./features/accounts/hideNames";
 import { toastError } from "./ui/Toast";
 import { t } from "./i18n";
 
@@ -64,7 +65,11 @@ export const useVault = () => useQuery({ queryKey: qk.vault, queryFn: api.vaultS
 export const useSettings = () => useQuery({ queryKey: qk.settings, queryFn: api.settingsGet });
 /** The MAIN account first, then the user's order (as the backend lists them). */
 const mainFirst = (list: AccountSummary[]) => bySortOrder(list).sort((a, b) => Number(b.main) - Number(a.main));
-export const useAccounts = () => useQuery({ queryKey: qk.accounts, queryFn: api.accountsList, select: mainFirst });
+export const useAccounts = () => {
+  const hide = !!useSettings().data?.hideUsernames;
+  const select = useCallback((list: AccountSummary[]) => maskAccounts(mainFirst(list), hide), [hide]);
+  return useQuery({ queryKey: qk.accounts, queryFn: api.accountsList, select });
+};
 export const useGroups = () => useQuery({ queryKey: qk.groups, queryFn: api.groupsList, select: bySortOrder });
 export const useFavourites = () => useQuery({ queryKey: qk.favourites, queryFn: api.favouritesList, select: bySortOrder });
 

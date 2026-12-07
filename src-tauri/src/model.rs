@@ -265,6 +265,8 @@ pub struct Settings {
     pub skip_splash: bool,
     /// Select-all (accounts list, launch picker) leaves the MAIN account out.
     pub protect_main: bool,
+    /// Show Alt 1, Alt 2... instead of usernames and display names (for streaming and screenshots).
+    pub hide_usernames: bool,
     /// Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
     pub mute_on_launch: bool,
     /// Hold off automatic idle sleep while AltHarbor tracks a running client (`instances::awake`).
@@ -643,6 +645,7 @@ impl Default for Settings {
             close_to_tray: false,
             skip_splash: false,
             protect_main: true,
+            hide_usernames: false,
             mute_on_launch: false,
             keep_awake: false,
             window_layout: WindowLayout::Off,
@@ -726,6 +729,8 @@ pub struct SettingsPatch {
     pub skip_splash: Option<bool>,
     #[ts(optional)]
     pub protect_main: Option<bool>,
+    #[ts(optional)]
+    pub hide_usernames: Option<bool>,
     #[ts(optional)]
     pub mute_on_launch: Option<bool>,
     #[ts(optional)]

@@ -1303,6 +1303,8 @@
   "accounts.detail.muteDiscordShort": "Без оповещений о его клиентах",
   "settings.protectMain": "Не включать MAIN в «Выбрать все»",
   "settings.protectMainHint": "«Выбрать все» (Ctrl+A, флажок в заголовке, «Выбрать все» в запуске) пропускает аккаунт MAIN. Отметить его вручную можно.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Подружить эти аккаунты?",
   "accounts.befriendText": "Аккаунтов, которые добавят друг друга в друзья: {count}, пар: {pairs}. Дружба в Roblox видна всем, так что любой увидит, что эти аккаунты связаны.",
   "accounts.exportTitle": "Экспортировать cookie?",

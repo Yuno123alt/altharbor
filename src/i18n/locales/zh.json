@@ -1205,6 +1205,8 @@
   "accounts.detail.muteDiscordShort": "不发送其客户端的提醒",
   "settings.protectMain": "全选时不包含 MAIN",
   "settings.protectMainHint": "全选（Ctrl+A、表头复选框、启动页的全选）会跳过你的 MAIN 账号。仍可手动勾选。",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "让这些账号互加好友？",
   "accounts.befriendText": "{count} 个账号将互加好友，共 {pairs} 对。Roblox 上的好友关系是公开的，任何人都能看出这些账号有关联。",
   "accounts.exportTitle": "导出 Cookie？",

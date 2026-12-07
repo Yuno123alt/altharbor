@@ -1205,6 +1205,8 @@
   "accounts.detail.muteDiscordShort": "Tidak ada peringatan tentang kliennya",
   "settings.protectMain": "Jangan ikutkan MAIN saat pilih semua",
   "settings.protectMainHint": "Pilih semua (Ctrl+A, kotak di header, Pilih semua di Luncurkan) melewati akun MAIN kamu. Kamu tetap bisa mencentangnya manual.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Jadikan akun-akun ini berteman?",
   "accounts.befriendText": "{count} akun akan saling berteman: {pairs} pasang. Pertemanan di Roblox bersifat publik, jadi siapa pun bisa melihat akun-akun ini terhubung.",
   "accounts.exportTitle": "Ekspor cookie?",

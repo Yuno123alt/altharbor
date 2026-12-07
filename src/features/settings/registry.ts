@@ -153,6 +153,7 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
     id: "theme", place: appearance, label: "settings.theme", hint: "settings.themeHint", field: "theme", aliases: ["dark", "light", "mode"],
     control: { kind: "segmented", options: [{ value: "dark", label: "settings.themeDark" }, { value: "light", label: "settings.themeLight" }, { value: "system", label: "settings.themeSystem" }] },
   },
+  { id: "hideUsernames", place: appearance, label: "settings.hideUsernames", more: "settings.hideUsernamesHint", field: "hideUsernames", control: SWITCH, aliases: ["streamer", "stream", "privacy", "names", "screenshot", "alt"] },
   { id: "accent", place: appearance, label: "settings.accentColour", hint: "settings.accentHint", field: "accent", control: CUSTOM, aliases: ["color", "colour", "highlight"] },
   { id: "background", place: appearance, label: "settings.background", more: "settings.backgroundHint", control: CUSTOM, aliases: ["wallpaper", "picture", "image"] },
   {

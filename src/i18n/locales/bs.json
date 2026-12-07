@@ -1303,6 +1303,8 @@
   "accounts.detail.muteDiscordShort": "Bez upozorenja o njegovim klijentima",
   "settings.protectMain": "Izostavi MAIN iz odabira svih",
   "settings.protectMainHint": "Odaberi sve (Ctrl+A, polje u zaglavlju, Odaberi sve u Pokretanju) preskače MAIN račun. I dalje ga možeš označiti ručno.",
+  "settings.hideUsernames": "Hide usernames",
+  "settings.hideUsernamesHint": "Shows Alt 1, Alt 2... instead of usernames and display names, and hides @handles, for streaming and screenshots. An alias you set stays. Copy username copies the name shown.",
   "accounts.befriendTitle": "Sprijateljiti ove račune?",
   "accounts.befriendText": "Računa koji će se međusobno sprijateljiti: {count}, parova: {pairs}. Prijateljstva su na Robloxu javna, pa svako može vidjeti da su ovi računi povezani.",
   "accounts.exportTitle": "Izvesti kolačiće?",
