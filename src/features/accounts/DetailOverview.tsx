@@ -1,5 +1,5 @@
 import { harborSkin } from "../../app/Harbor";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -289,6 +289,8 @@ function Organise({ account: a, groups }: { account: AccountSummary; groups: Gro
   const update = useUpdateAccount();
   const save = (patch: AccountPatch) => update.mutate({ id: a.id, patch });
   const [alias, setAlias] = useState(a.alias);
+  // Hide usernames changes what `a.alias` shows while this panel stays open: follow it, or leaving the field would save the shown name.
+  useEffect(() => setAlias(a.alias), [a.alias]);
   const [notes, setNotes] = useState(a.notes);
   const [hex, setHex] = useState(a.color ?? "");
   const groupsId = useId();

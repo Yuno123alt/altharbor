@@ -23,3 +23,11 @@ assert.equal(healthNotes(acct({ cookieAt: now - (COOKIE_OLD_DAYS - 1) * DAY }), 
 assert.equal(healthNotes(acct({ cookieAt: now - COOKIE_OLD_DAYS * DAY }), now).oldCookieDays, COOKIE_OLD_DAYS, "at the limit");
 assert.equal(healthNotes(acct({ cookieAt: now - 90.6 * DAY }), now).oldCookieDays, 90, "whole days");
 console.log("Account health checks passed: ban shown while it runs, permanent, ended hidden, cookie age.");
+
+// A cookie that is old but just checked and working needs no warning; one never or long unchecked, or failing, does.
+const old = { cookieAt: now - 60 * DAY };
+assert.equal(healthNotes(acct({ ...old, status: "valid", statusCheckedAt: now - DAY }), now).oldCookieDays, null, "old, but valid and checked yesterday");
+assert.equal(healthNotes(acct({ ...old, status: "valid", statusCheckedAt: now - 8 * DAY }), now).oldCookieDays, 60, "checked over a week ago");
+assert.equal(healthNotes(acct({ ...old, status: "valid", statusCheckedAt: null }), now).oldCookieDays, 60, "never checked");
+assert.equal(healthNotes(acct({ ...old, status: "invalid", statusCheckedAt: now - DAY }), now).oldCookieDays, 60, "failing");
+console.log("Cookie age checks passed: a recent good check clears the warning.");

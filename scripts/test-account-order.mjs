@@ -17,3 +17,19 @@ assert.deepEqual(ids(input), [2, 1], "the input is not reordered in place");
 const inGroup = orderAccounts(list).filter((x) => [1, 2, 3].includes(x.id));
 assert.deepEqual(ids(inGroup), [2, 1, 3], "a group's own accounts: pinned first");
 console.log("Account order checks passed: MAIN, pinned, user order, no in-place sort, groups.");
+
+// Dragging: a row only moves within its own kind (MAIN, pinned, rest); the list order would put it back anyway.
+import { canDrop } from "../src/features/accounts/order.ts";
+const rows = [a(1, 0, { main: true }), a(2, 1, { pinned: true }), a(3, 2, { pinned: true }), a(4, 3), a(5, 4)];
+// canDrop(rows, from, over): move rows[from] to sit before rows[over] (over = rows.length: the end).
+assert.equal(canDrop(rows, 2, 1), true, "a pinned row moves among the pinned rows");
+assert.equal(canDrop(rows, 4, 3), true, "an unpinned row moves among the unpinned rows");
+assert.equal(canDrop(rows, 3, 5), true, "an unpinned row to the end");
+assert.equal(canDrop(rows, 4, 1), false, "an unpinned row can't go above the pinned rows");
+assert.equal(canDrop(rows, 4, 2), false, "nor between them");
+assert.equal(canDrop(rows, 1, 4), false, "a pinned row can't go below an unpinned one");
+assert.equal(canDrop(rows, 2, 0), false, "nothing goes above MAIN");
+assert.equal(canDrop(rows, 0, 3), false, "MAIN doesn't move");
+assert.equal(canDrop(rows, 3, 3), false, "dropped where it is: nothing");
+assert.equal(canDrop(rows, 3, 4), false, "dropped just after itself: nothing");
+console.log("Drag checks passed: MAIN, pinned and rest keep to their own kind.");
