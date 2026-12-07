@@ -113,6 +113,10 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
     id: "launchArgs", place: launching, label: "settings.launchArgs", hint: "settings.launchArgsShort", more: "settings.launchArgsHint", field: "launchArgs",
     control: { kind: "text", placeholder: "settings.placeholderNone", size: "lg" }, aliases: ["args", "bootstrapper", "command"],
   },
+  {
+    id: "startupDelay", place: launching, label: "settings.startupDelay", more: "settings.startupDelayHint", field: "startupDelayMin", aliases: ["boot", "windows start", "login", "wait", "autostart"],
+    control: { kind: "segmented", label: "settings.startupDelayLabel", mono: true, options: [0, 2, 5, 10, 15, 30].map((n) => ({ value: n, label: n ? { key: "settings.minutes", params: { n } } : "common.off" })) },
+  },
   { id: "protectMain", place: launching, label: "settings.protectMain", more: "settings.protectMainHint", field: "protectMain", control: SWITCH, aliases: ["select all"] },
   { id: "autoRejoin", place: launching, label: "settings.autoRejoin", hint: "settings.autoRejoinHint", field: "autoRejoin", control: SWITCH, aliases: ["reconnect", "disconnect", "kick"] },
   { id: "autoRestart", place: launching, label: "settings.autoRestart", hint: "settings.autoRestartShort", more: "settings.autoRestartHint", field: "autoRestartOnCrash", control: SWITCH, aliases: ["crash", "hang", "relaunch"] },

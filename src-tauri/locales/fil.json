@@ -457,5 +457,6 @@
     "other": "Isara muna ang {n} Roblox client: hindi ito kailanman isinasara ng AltHarbor para sa iyo."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "Tinatapos pa ng AltHarbor ang isang update. Simulan ulit ito pagkalipas ng isang minuto.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Walang na-export: hindi mabasa sa PC na ito ang naka-save na sign-in ng @{name}. Alisin ang account na iyon o idagdag ulit, saka mag-export."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Walang na-export: hindi mabasa sa PC na ito ang naka-save na sign-in ng @{name}. Alisin ang account na iyon o idagdag ulit, saka mag-export.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
 }

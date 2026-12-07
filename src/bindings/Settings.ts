@@ -92,6 +92,11 @@ protectMain: boolean,
  */
 hideUsernames: boolean, 
 /**
+ * Minutes after Windows starts during which AltHarbor makes no launch of its own (batches, rejoin,
+ * restart); 0: no delay. A launch you start yourself is never held.
+ */
+startupDelayMin: number, 
+/**
  * Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
  */
 muteOnLaunch: boolean, 

@@ -445,5 +445,6 @@
     "other": "先に {n} 個の Roblox クライアントを閉じてください。AltHarbor が代わりに閉じることはありません。"
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor はまだ更新を仕上げています。1 分後にもう一度起動してください。",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "何もエクスポートされませんでした: このPCでは @{name} の保存済みサインインを読み取れません。そのアカウントを削除するか追加し直してから、エクスポートしてください。"
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "何もエクスポートされませんでした: このPCでは @{name} の保存済みサインインを読み取れません。そのアカウントを削除するか追加し直してから、エクスポートしてください。",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
 }

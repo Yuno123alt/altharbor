@@ -445,5 +445,6 @@
     "other": "请先关闭 {n} 个 Roblox 客户端：AltHarbor 从不替你关闭。"
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor 仍在完成更新。请一分钟后再启动。",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "未导出任何内容：无法在此电脑上读取 @{name} 已保存的登录信息。请移除该账号或重新添加，然后再导出。"
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "未导出任何内容：无法在此电脑上读取 @{name} 已保存的登录信息。请移除该账号或重新添加，然后再导出。",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
 }

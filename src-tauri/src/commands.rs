@@ -1151,7 +1151,7 @@ pub(crate) async fn launch_tracked(
         let mut parked = None;
         let room = crate::instances::pressure::admit(
             gate.entry,
-            || s.pressure.launch_gate(),
+            || s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(s, gate.entry)),
             || s.bulk.kills() != kills || (gate.cancelled)(),
             |why| {
                 parked.get_or_insert_with(|| s.bulk.park());
@@ -1184,7 +1184,7 @@ pub(crate) async fn launch_tracked(
                     crate::launcher::update::publish(app);
                 }
                 // The holds took a moment: pressure that built up meanwhile is caught here too.
-                match s.pressure.launch_gate() {
+                match s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(s, gate.entry)) {
                     None => break (slot, busy),
                     Some(why) if !gate.entry.waits() => {
                         s.bulk.release(slot);
@@ -2298,7 +2298,7 @@ pub async fn instance_move(
         return Err(AppError::Wait(why));
     }
     // Under resource pressure the client stays: it is never closed for a launch that would have to wait.
-    if let Some(why) = s.pressure.launch_gate() {
+    if let Some(why) = s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(&s, crate::instances::pressure::Entry::Move)) {
         return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
     }
     crate::launcher::launch_check(&s, inst.account_id, &target).await?;
@@ -3710,6 +3710,7 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if let Some(s) = patch.skip_splash { v.skip_splash = s }
     if let Some(p) = patch.protect_main { v.protect_main = p }
     if let Some(h) = patch.hide_usernames { v.hide_usernames = h }
+    if let Some(m) = patch.startup_delay_min { v.startup_delay_min = m.min(30) }
     if let Some(m) = patch.mute_on_launch { v.mute_on_launch = m }
     if let Some(k) = patch.keep_awake { v.keep_awake = k }
     if let Some(l) = patch.window_layout { v.window_layout = l }

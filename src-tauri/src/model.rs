@@ -267,6 +267,9 @@ pub struct Settings {
     pub protect_main: bool,
     /// Show Alt 1, Alt 2... instead of usernames and display names (for streaming and screenshots).
     pub hide_usernames: bool,
+    /// Minutes after Windows starts during which AltHarbor makes no launch of its own (batches, rejoin,
+    /// restart); 0: no delay. A launch you start yourself is never held.
+    pub startup_delay_min: u32,
     /// Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
     pub mute_on_launch: bool,
     /// Hold off automatic idle sleep while AltHarbor tracks a running client (`instances::awake`).
@@ -646,6 +649,7 @@ impl Default for Settings {
             skip_splash: false,
             protect_main: true,
             hide_usernames: false,
+            startup_delay_min: 0,
             mute_on_launch: false,
             keep_awake: false,
             window_layout: WindowLayout::Off,
@@ -731,6 +735,8 @@ pub struct SettingsPatch {
     pub protect_main: Option<bool>,
     #[ts(optional)]
     pub hide_usernames: Option<bool>,
+    #[ts(optional)]
+    pub startup_delay_min: Option<u32>,
     #[ts(optional)]
     pub mute_on_launch: Option<bool>,
     #[ts(optional)]

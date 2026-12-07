@@ -505,5 +505,6 @@
     "zero": "أغلق عملاء Roblox ({n}) أولاً: لا يغلقهم AltHarbor نيابةً عنك أبداً."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "لا يزال AltHarbor يُنهي تحديثاً. شغّله مرة أخرى بعد دقيقة.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "لم يتم تصدير أي شيء: لا يمكن قراءة تسجيل الدخول المحفوظ لـ @{name} على هذا الكمبيوتر. أزل هذا الحساب أو أضفه من جديد، ثم صدّر."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "لم يتم تصدير أي شيء: لا يمكن قراءة تسجيل الدخول المحفوظ لـ @{name} على هذا الكمبيوتر. أزل هذا الحساب أو أضفه من جديد، ثم صدّر.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
 }

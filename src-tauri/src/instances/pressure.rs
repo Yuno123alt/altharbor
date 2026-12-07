@@ -668,6 +668,28 @@ pub fn refused_message(why: &str) -> String {
     tr!("Not started: {why} This launch won't retry by itself. Launch again once this eases.", why = why)
 }
 
+/// Startup delay (Settings > Launching): for `delay_min` minutes after Windows starts, launches AltHarbor
+/// makes on its own (batches, auto-rejoin and restart, a move's relaunch) wait. A person who pressed Launch
+/// or used the tray is never refused for it. `uptime_ms`: how long Windows has run. None: go.
+pub fn startup_hold(entry: Entry, delay_min: u32, uptime_ms: i64) -> Option<String> {
+    let left_ms = i64::from(delay_min) * 60_000 - uptime_ms;
+    if !entry.waits() || delay_min == 0 || left_ms <= 0 {
+        return None;
+    }
+    let left = (left_ms + 59_999) / 60_000;
+    Some(tr!("Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.", delay = delay_min, left = left))
+}
+
+/// `startup_hold` for now, with the delay from the settings and Windows' real uptime.
+pub fn startup_hold_now(s: &App, entry: Entry) -> Option<String> {
+    let delay = s.db.settings().map(|v| v.startup_delay_min).unwrap_or(0);
+    if delay == 0 {
+        return None;
+    }
+    let now = crate::commands::now_ms();
+    startup_hold(entry, delay, now - super::qos::boot_ms(now))
+}
+
 pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut due = Instant::now();
@@ -692,6 +714,25 @@ mod tests {
 
     fn sys(avail: f64, commit: f64, cpu: Option<f64>) -> SystemReading {
         SystemReading { available_mb: avail, total_mb: 32_000.0, commit_used_mb: commit, commit_limit_mb: 40_000.0, cpu_pct: cpu, pages_in_per_s: Some(0.0) }
+    }
+
+    #[test]
+    fn startup_delay_holds_only_waiting_launches_until_windows_has_run_long_enough() {
+        const MIN: i64 = 60_000;
+        // Off: nothing is held.
+        assert_eq!(startup_hold(Entry::Bulk, 0, 0), None);
+        // On, and Windows started 2 minutes ago, with a 10 minute delay: automatic launches wait 8 more.
+        let why = startup_hold(Entry::Bulk, 10, 2 * MIN).expect("a batch waits");
+        assert!(why.contains("8 min"), "{why}");
+        assert!(startup_hold(Entry::Rejoin, 10, 2 * MIN).is_some(), "a rejoin or restart waits too");
+        assert!(startup_hold(Entry::Move, 10, 2 * MIN).is_some(), "so does a move's relaunch");
+        // A person who pressed Launch (or the tray) is never refused for it.
+        assert_eq!(startup_hold(Entry::Manual, 10, 2 * MIN), None);
+        assert_eq!(startup_hold(Entry::Tray, 10, 2 * MIN), None);
+        // Part of a minute still counts as a minute left; the exact end opens it.
+        assert!(startup_hold(Entry::Bulk, 10, 10 * MIN - 1).expect("1 ms short").contains("1 min"));
+        assert_eq!(startup_hold(Entry::Bulk, 10, 10 * MIN), None);
+        assert_eq!(startup_hold(Entry::Bulk, 10, 3 * 60 * MIN), None, "long after the start: open");
     }
 
     #[test]

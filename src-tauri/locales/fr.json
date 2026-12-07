@@ -457,5 +457,6 @@
     "other": "Fermez d'abord les {n} clients Roblox : AltHarbor ne les ferme jamais à votre place."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor termine encore une mise à jour. Relancez-le dans une minute.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Rien n'a été exporté : la connexion enregistrée de @{name} ne peut pas être lue sur ce PC. Supprimez ce compte ou ajoutez-le à nouveau, puis exportez."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Rien n'a été exporté : la connexion enregistrée de @{name} ne peut pas être lue sur ce PC. Supprimez ce compte ou ajoutez-le à nouveau, puis exportez.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go."
 }

@@ -517,6 +517,9 @@ fn skip_reason(s: &App, r: &Rejoin, account: Option<&AccountSummary>, held: Opti
         ))
     } else if s.vault.is_locked() {
         Some((tr!("the vault is locked"), true))
+    } else if let Some(why) = crate::instances::pressure::startup_hold_now(s, crate::instances::pressure::Entry::Rejoin) {
+        // Retried with the usual backoff: nothing launches by itself this soon after Windows starts.
+        Some((why, true))
     } else if let Some(why) = s.pressure.launch_gate() {
         // Retried with the usual backoff: a relaunch never adds to sustained pressure.
         Some((tr!("resources are under pressure: {why}", why = why), true))
