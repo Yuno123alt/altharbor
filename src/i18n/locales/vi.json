@@ -380,7 +380,7 @@
   "settings.publicConfirmTitle": "Cho phép mạng công cộng?",
   "settings.publicConfirm": "Vẫn cho phép",
   "settings.selfUpdate": "Kiểm tra cập nhật AltHarbor",
-  "settings.selfUpdateHint": "Kiểm tra kênh phát hành riêng của AltHarbor khi khởi động và mỗi 6 giờ. Phiên bản mới chỉ được đề xuất: nó được tải và cài đặt khi bạn chọn, sau khi xác minh chữ ký, và việc cài đặt chờ bạn đóng các client Roblox.",
+  "settings.selfUpdateHint": "Checks AltHarbor's private release channel at start and every 6 hours. A new version is offered, and its signature is verified before anything runs. With automatic installation off, it downloads and installs only when you choose; installation always waits until you close your Roblox clients.",
   "settings.autoInstall": "Install AltHarbor updates automatically",
   "settings.autoInstallHint": "Downloads and verifies a new version in the background, then installs it when you quit AltHarbor, once no Roblox client or launch is running. Closing to the tray never installs it. Turning off update checks also stops automatic installation.",
   "settings.onlineCount": "Hiện số người đang dùng AltHarbor",

@@ -390,7 +390,7 @@
   "settings.publicConfirmTitle": "Zezwolić na sieci publiczne?",
   "settings.publicConfirm": "Zezwól mimo to",
   "settings.selfUpdate": "Sprawdzaj aktualizacje AltHarbor",
-  "settings.selfUpdateHint": "Sprawdza prywatny kanał wydań AltHarbor przy starcie i co 6 godzin. Nowa wersja jest tylko proponowana: pobiera się i instaluje, gdy zdecydujesz, po weryfikacji podpisu, a instalacja czeka, aż zamkniesz klienty Roblox.",
+  "settings.selfUpdateHint": "Checks AltHarbor's private release channel at start and every 6 hours. A new version is offered, and its signature is verified before anything runs. With automatic installation off, it downloads and installs only when you choose; installation always waits until you close your Roblox clients.",
   "settings.autoInstall": "Install AltHarbor updates automatically",
   "settings.autoInstallHint": "Downloads and verifies a new version in the background, then installs it when you quit AltHarbor, once no Roblox client or launch is running. Closing to the tray never installs it. Turning off update checks also stops automatic installation.",
   "settings.onlineCount": "Pokazuj, ile osób używa AltHarbor",

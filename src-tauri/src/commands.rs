@@ -594,8 +594,7 @@ pub fn clear_copied_cookie(app: &AppHandle) {
             Ok(()) => log::debug!("clipboard: cleared the copied secret"),
             Err(e) => log::warn!("could not clear the copied cookie from the clipboard: {e}"),
         },
-        // Only lengths: never what the clipboard holds.
-        Ok(t) => log::debug!("clipboard: holds other text ({} chars, copied {}); left as it is", t.len(), cookie.expose().len()),
+        Ok(_) => log::debug!("clipboard: holds other text; left as it is"),
         Err(e) => log::warn!("could not read the clipboard to clear the copied cookie: {e}"),
     }
 }

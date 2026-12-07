@@ -941,28 +941,24 @@ fn shut_down(app: &AppHandle) {
     if DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    {
-        {
-                log::info!("shutting down");
-                // The next start follows the running clients again (`Tracker::readopt`).
-                if let Some(s) = app.try_state::<App>() {
-                    // No more AFK input from here on.
-                    s.afk.shut_down();
-                    // Automatic sleep is allowed again before AltHarbor goes.
-                    s.awake.shut_down();
-                    s.tracker.persist(&s.db, true);
-                    // Time in a game counted since the last minute's write.
-                    let now = commands::now_ms();
-                    if let Err(e) = s.db.add_playtime(&s.tracker.take_playtime(now, true), now) {
-                        log::warn!("could not record playtime at exit: {e}");
-                    }
-                    s.limiter.release_all();
-                    launcher::client_settings::restore(&s.db);
-                    launcher::flags::restore();
-                    // Profiles left marked go at the next start (`init`): their browsers may still
-                    // be exiting now, and waiting for them here would hold up quitting.
-                }
+    log::info!("shutting down");
+    // The next start follows the running clients again (`Tracker::readopt`).
+    if let Some(s) = app.try_state::<App>() {
+        // No more AFK input from here on.
+        s.afk.shut_down();
+        // Automatic sleep is allowed again before AltHarbor goes.
+        s.awake.shut_down();
+        s.tracker.persist(&s.db, true);
+        // Time in a game counted since the last minute's write.
+        let now = commands::now_ms();
+        if let Err(e) = s.db.add_playtime(&s.tracker.take_playtime(now, true), now) {
+            log::warn!("could not record playtime at exit: {e}");
         }
+        s.limiter.release_all();
+        launcher::client_settings::restore(&s.db);
+        launcher::flags::restore();
+        // Profiles left marked go at the next start (`init`): their browsers may still
+        // be exiting now, and waiting for them here would hold up quitting.
     }
 }
 

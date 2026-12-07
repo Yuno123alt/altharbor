@@ -385,7 +385,7 @@
   "settings.publicConfirmTitle": "Payagan ang public networks?",
   "settings.publicConfirm": "Payagan pa rin",
   "settings.selfUpdate": "I-check ang updates ng AltHarbor",
-  "settings.selfUpdateHint": "Sinusuri ang pribadong release channel ng AltHarbor sa pagsisimula at kada 6 na oras. Iniaalok lang ang bagong bersyon: nada-download at nai-install ito kapag pinili mo, matapos ma-verify ang signature nito, at hinihintay ng pag-install na isara mo ang iyong mga Roblox client.",
+  "settings.selfUpdateHint": "Checks AltHarbor's private release channel at start and every 6 hours. A new version is offered, and its signature is verified before anything runs. With automatic installation off, it downloads and installs only when you choose; installation always waits until you close your Roblox clients.",
   "settings.autoInstall": "Install AltHarbor updates automatically",
   "settings.autoInstallHint": "Downloads and verifies a new version in the background, then installs it when you quit AltHarbor, once no Roblox client or launch is running. Closing to the tray never installs it. Turning off update checks also stops automatic installation.",
   "settings.onlineCount": "Ipakita kung ilan ang gumagamit ng AltHarbor",

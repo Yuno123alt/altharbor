@@ -209,7 +209,7 @@ fn rolled_back(version: &str) -> bool {
     matches!(swap::load(&crate::update::journal_path()), Ok(Some(j)) if j.phase == Phase::RolledBack && j.new_version == version)
 }
 
-/// "Ready" for `m`, with the Roblox count and whether quitting installs it as they are now.
+/// "Ready" for `version`, with the Roblox count and whether quitting installs it as they are now.
 fn ready(s: &App, version: &str, notes: &Notes) -> UpdateState {
     let install_on_quit = auto_on(s) && !s.self_update.postponed.load(Ordering::SeqCst) && !rolled_back(version);
     UpdateState::Ready { version: version.into(), notes: notes.clone(), roblox_clients: roblox_clients(), install_on_quit }
@@ -911,7 +911,6 @@ mod tests {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
     }
 
-    /// The first automatic check waits until the UI has painted, but never forever.
     #[test]
     fn quitting_installs_only_a_ready_update_with_automatic_install_on_and_nothing_running() {
         let ready = UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0, install_on_quit: true };
@@ -922,12 +921,12 @@ mod tests {
         assert_eq!(quit_defer(&UpdateState::Downloading { version: "0.1.1".into(), done: 1, total: 2 }, true, false, false, 0, &idle), Some("no downloaded update"));
         assert_eq!(quit_defer(&ready, false, false, false, 0, &idle), Some("automatic installation is off"));
         assert_eq!(quit_defer(&ready, true, true, false, 0, &idle), Some("postponed"));
-        assert_eq!(quit_defer(&ready, true, false, false, 2, &idle), Some("Roblox is running")
-        );
+        assert_eq!(quit_defer(&ready, true, false, false, 2, &idle), Some("Roblox is running"));
         assert_eq!(quit_defer(&ready, true, false, true, 0, &idle), Some("this version rolled back before"));
         assert!(quit_defer(&ready, true, false, false, 0, &busy).is_some());
     }
 
+    /// The first automatic check waits until the UI has painted, but never forever.
     #[test]
     fn discovery_first_check_waits_for_the_ui() {
         let flag = std::sync::Arc::new(AtomicBool::new(false));

@@ -380,7 +380,7 @@
   "settings.publicConfirmTitle": "อนุญาตเครือข่ายสาธารณะไหม?",
   "settings.publicConfirm": "อนุญาตเลย",
   "settings.selfUpdate": "ตรวจหาอัปเดต AltHarbor",
-  "settings.selfUpdateHint": "ตรวจช่องทางรุ่นส่วนตัวของ AltHarbor ตอนเริ่มและทุก 6 ชั่วโมง รุ่นใหม่จะถูกเสนอเท่านั้น: ดาวน์โหลดและติดตั้งเมื่อคุณเลือกหลังตรวจลายเซ็นแล้ว และการติดตั้งจะรอให้คุณปิดไคลเอนต์ Roblox",
+  "settings.selfUpdateHint": "Checks AltHarbor's private release channel at start and every 6 hours. A new version is offered, and its signature is verified before anything runs. With automatic installation off, it downloads and installs only when you choose; installation always waits until you close your Roblox clients.",
   "settings.autoInstall": "Install AltHarbor updates automatically",
   "settings.autoInstallHint": "Downloads and verifies a new version in the background, then installs it when you quit AltHarbor, once no Roblox client or launch is running. Closing to the tray never installs it. Turning off update checks also stops automatic installation.",
   "settings.onlineCount": "แสดงจำนวนคนที่ใช้ AltHarbor",
