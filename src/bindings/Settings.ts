@@ -97,6 +97,10 @@ hideUsernames: boolean,
  */
 startupDelayMin: number, 
 /**
+ * Hours between automatic checks of every account's sign-in and ban; 0: only when you ask.
+ */
+healthScanHours: number, 
+/**
  * Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
  */
 muteOnLaunch: boolean, 

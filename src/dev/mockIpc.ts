@@ -82,6 +82,8 @@ let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId
   fullQuality: i === 0 && new URLSearchParams(location.search).has("mainfq"),
   main: i === 0,
   pinned: false,
+  ban: null,
+  cookieAt: now - 3 * DAY,
   customFlags: {},
 }));
 
@@ -98,7 +100,7 @@ let settings: Settings = {
   // Two of the fictional accounts start with Use AFK on (Harbor, Deck 1), for the AFK page's preview.
   antiAfk: { intervalMin: 15, action: "zoom", userIds: [] },
   discord: { crash: true, hang: true, memRestart: true, disconnect: true, restart: true, breaker: true, batchDone: true, launch: false, statusEveryMin: 0, ping: "" },
-  autoUpdate: false, selfUpdate: true, autoInstall: true, hideUsernames: false, startupDelayMin: 0, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
+  autoUpdate: false, selfUpdate: true, autoInstall: true, hideUsernames: false, startupDelayMin: 0, healthScanHours: 0, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
   customFlags: {}, customFlagsScope: "global", lockPurchases: true, rolimonsValues: false,
   allowPublicNetworks: true, language: new URLSearchParams(location.search).get("lang") ?? "",
 };
@@ -452,7 +454,7 @@ function addFake(username: string): AccountSummary {
   const a: AccountSummary = {
     id, userId: 6000000000 + id, username, displayName: username.replace(/_/g, " "), alias: "", notes: "", color: null,
     favourite: false, sortOrder: accounts.length, groupIds: [], status: "valid", statusCheckedAt: Date.now(), createdAt: Date.now(),
-    allowDisconnect: false, launchArgs: null, discordMuted: false, fpsCap: null, fullQuality: false, main: false, pinned: false, customFlags: {},
+    allowDisconnect: false, launchArgs: null, discordMuted: false, fpsCap: null, fullQuality: false, main: false, pinned: false, ban: null, cookieAt: Date.now(), customFlags: {},
   };
   accounts.push(a);
   changed();

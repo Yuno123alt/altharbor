@@ -599,3 +599,46 @@ pub struct PrivateServerRow {
     pub id: Option<String>,
     pub access_code: Option<String>,
 }
+
+/// A punishment on an account, from `usermoderation.roblox.com/v1/not-approved`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ban {
+    /// What Roblox told the user (`messageToUser`).
+    pub reason: String,
+    /// Unix ms the ban ends; `None` for a permanent one (no end date).
+    pub ends_at: Option<i64>,
+}
+
+impl Ban {
+    /// `None` when the answer holds no punishment (an empty object, null) or isn't JSON.
+    pub fn from_body(body: &[u8]) -> Option<Ban> {
+        let v: serde_json::Value = serde_json::from_slice(body).ok()?;
+        let kind = v.get("punishmentTypeDescription")?.as_str()?;
+        let said = v.get("messageToUser").and_then(|m| m.as_str()).unwrap_or("").trim();
+        Some(Ban {
+            reason: if said.is_empty() { kind.to_owned() } else { said.to_owned() },
+            ends_at: v.get("endDate").and_then(|d| d.as_str()).and_then(iso_ms),
+        })
+    }
+}
+
+/// An ISO 8601 UTC timestamp ("2026-12-08T10:00:00.123Z" or "+00:00") as Unix ms.
+pub fn iso_ms(s: &str) -> Option<i64> {
+    let (date, time) = s.split_once('T')?;
+    let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let time = time.trim_end_matches('Z');
+    let time = time.split(['+', '-']).next()?;
+    let (hms, frac) = time.split_once('.').unwrap_or((time, ""));
+    let mut t = hms.split(':').map(|p| p.parse::<i64>().ok());
+    let (h, mi, sec) = (t.next()??, t.next()??, t.next().flatten().unwrap_or(0));
+    let ms = format!("{frac:0<3}")[..3].parse::<i64>().ok()?;
+    // Days from 1970-01-01 (Howard Hinnant's civil-from-days, inverted).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 24 + h) * 60 + mi) * 60_000 + sec * 1000 + ms)
+}

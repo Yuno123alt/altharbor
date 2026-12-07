@@ -789,6 +789,8 @@ mod tests {
             full_quality: false,
             main: false,
             pinned: false,
+            ban: None,
+            cookie_at: 0,
             custom_flags: Default::default(),
             fps_cap: None,
 

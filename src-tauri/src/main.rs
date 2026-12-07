@@ -18,6 +18,7 @@ mod rpc;
 mod news;
 mod online;
 mod rolimons;
+mod health;
 mod roblox_status;
 mod self_update;
 mod signup;
@@ -568,6 +569,7 @@ fn start_background(handle: AppHandle) {
     launcher::flags::restore();
     launcher::client_settings::spawn(handle.clone());
     discord::spawn(handle.clone());
+    health::spawn(handle.clone());
     rpc::spawn(handle.clone());
     launcher::update::spawn(handle.clone());
     remind_bandwidth(handle);

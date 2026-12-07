@@ -1542,3 +1542,42 @@ async fn an_icon_still_being_made_leaves_the_answer_incomplete() {
     assert_eq!((icons.len(), complete), (1, false), "asked again next time, not kept");
     assert_eq!(c.game_icons(&[1]).await, (HashMap::from([(1, "https://tr.rbxcdn.com/1".to_string())]), true));
 }
+// The moderation answer's shape is from Roblox's website, not a recording of a banned account
+// (none was available): these fixtures are invented, and the parser trusts only these fields.
+#[test]
+fn ban_is_read_from_a_moderation_answer() {
+    let banned = br#"{"punishedUserId":1,"punishmentTypeDescription":"Ban 7 Days","messageToUser":"Harassment","beginDate":"2026-12-01T10:00:00Z","endDate":"2026-12-08T10:00:00Z"}"#;
+    let ban = types::Ban::from_body(banned).unwrap();
+    assert_eq!(ban.reason, "Harassment");
+    assert_eq!(ban.ends_at, Some(1_796_724_000_000));
+
+    let permanent = br#"{"punishmentTypeDescription":"Account Deleted","messageToUser":"Scamming","endDate":null}"#;
+    let ban = types::Ban::from_body(permanent).unwrap();
+    assert_eq!((ban.reason.as_str(), ban.ends_at), ("Scamming", None));
+
+    // No punishment: an empty object or null.
+    assert!(types::Ban::from_body(b"{}").is_none());
+    assert!(types::Ban::from_body(b"null").is_none());
+    assert!(types::Ban::from_body(b"not json").is_none());
+}
+
+#[test]
+fn iso_dates_become_unix_ms() {
+    assert_eq!(types::iso_ms("1970-01-01T00:00:00Z"), Some(0));
+    assert_eq!(types::iso_ms("2026-12-08T10:00:00.123Z"), Some(1_796_724_000_123));
+    assert_eq!(types::iso_ms("2024-02-29T00:00:00+00:00"), Some(1_709_164_800_000));
+    assert_eq!(types::iso_ms("yesterday"), None);
+}
+
+#[tokio::test]
+async fn moderation_check_reads_a_ban_and_a_clean_account() {
+    let body = r#"{"punishmentTypeDescription":"Ban 1 Day","messageToUser":"Spam","endDate":"2026-12-08T10:00:00Z"}"#;
+    let (base, reqs) = serve(vec![reply("200 OK", &[], body), reply("200 OK", &[], "{}")]);
+    let (c, _) = client(&base);
+    let ban = c.ban(5, &Secret::new("OLD")).await.unwrap().unwrap();
+    assert_eq!((ban.reason.as_str(), ban.ends_at), ("Spam", Some(1_796_724_000_000)));
+    let req = reqs.recv().unwrap();
+    assert!(req.starts_with("GET /v1/not-approved HTTP/1.1\r\n"), "{req}");
+    assert!(has(&req, "\r\ncookie: .ROBLOSECURITY=OLD\r\n"));
+    assert!(c.ban(5, &Secret::new("OLD")).await.unwrap().is_none(), "no punishment in the answer");
+}

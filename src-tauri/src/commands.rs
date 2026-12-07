@@ -434,10 +434,28 @@ pub fn accounts_remove(app: AppHandle, s: State<'_, App>, ids: Vec<i64>) -> Resu
     Ok(())
 }
 
+/// Records the account's current ban, or clears an old one. A failed check leaves what was known:
+/// the ban answer's shape is unverified, so it must never break the sign-in check.
+async fn scan_ban(s: &App, id: i64, cookie: &Secret) {
+    match s.api.ban(id, cookie).await {
+        Ok(ban) => {
+            let ban = ban.map(|b| AccountBan { reason: b.reason, ends_at: b.ends_at });
+            if let Err(e) = s.db.set_ban(id, ban.as_ref()) {
+                log::warn!("could not store the ban state of account {id}: {e}");
+            }
+        }
+        Err(e) => log::debug!("ban check of account {id} failed: {e}"),
+    }
+}
+
 /// Checks each cookie with Roblox (one at a time; the API client throttles).
 /// `None` checks every account. Returns the full, updated list.
 #[tauri::command]
 pub async fn accounts_validate(app: AppHandle, s: State<'_, App>, ids: Option<Vec<i64>>) -> Result<Vec<AccountSummary>> {
+    validate_accounts(&app, &s, ids).await
+}
+
+pub(crate) async fn validate_accounts(app: &AppHandle, s: &App, ids: Option<Vec<i64>>) -> Result<Vec<AccountSummary>> {
     let ids = match ids {
         Some(ids) => ids,
         None => s.db.accounts()?.iter().map(|a| a.id).collect(),
@@ -456,6 +474,7 @@ pub async fn accounts_validate(app: AppHandle, s: State<'_, App>, ids: Option<Ve
         let now = now_ms();
         let stored = match s.api.authenticated_user(id, &cookie).await {
             Ok((u, _)) if u.id == user_id => {
+                scan_ban(s, id, &cookie).await;
                 s.db.set_status(id, AccountStatus::Valid, now, Some(&u.name), Some(&u.display_name))
             }
             // The cookie signs in as someone else (e.g. an account switch in a browser).
@@ -476,7 +495,7 @@ pub async fn accounts_validate(app: AppHandle, s: State<'_, App>, ids: Option<Ve
         }
         answered += 1;
     }
-    accounts_changed(&app);
+    accounts_changed(app);
     match last_err {
         Some(e) if answered == 0 => Err(e),
         _ => s.db.accounts(),
@@ -3717,6 +3736,7 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if let Some(p) = patch.protect_main { v.protect_main = p }
     if let Some(h) = patch.hide_usernames { v.hide_usernames = h }
     if let Some(m) = patch.startup_delay_min { v.startup_delay_min = m.min(30) }
+    if let Some(h) = patch.health_scan_hours { v.health_scan_hours = h.min(168) }
     if let Some(m) = patch.mute_on_launch { v.mute_on_launch = m }
     if let Some(k) = patch.keep_awake { v.keep_awake = k }
     if let Some(l) = patch.window_layout { v.window_layout = l }

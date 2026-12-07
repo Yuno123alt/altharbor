@@ -80,6 +80,17 @@ pub struct RobloxStatus {
     pub maintenance: Vec<String>,
 }
 
+/// A punishment Roblox reported for an account.
+#[derive(Serialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AccountBan {
+    /// What Roblox told the user.
+    pub reason: String,
+    /// Unix ms the ban ends; None: permanent.
+    pub ends_at: Option<i64>,
+}
+
 /// One stored account as the UI sees it. Never carries the cookie.
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -116,6 +127,10 @@ pub struct AccountSummary {
     pub main: bool,
     /// Listed after MAIN and before the rest of its group.
     pub pinned: bool,
+    /// The ban found by the last health scan; None: none known.
+    pub ban: Option<AccountBan>,
+    /// Unix ms its cookie was added or last replaced (Roblox rotates it on use).
+    pub cookie_at: i64,
     /// Its own FFlags (`launcher::flags`), used while `Settings.custom_flags_scope` is Account.
     pub custom_flags: BTreeMap<String, String>,
 }
@@ -292,6 +307,8 @@ pub struct Settings {
     /// Minutes after Windows starts during which AltHarbor makes no launch of its own (batches, rejoin,
     /// restart); 0: no delay. A launch you start yourself is never held.
     pub startup_delay_min: u32,
+    /// Hours between automatic checks of every account's sign-in and ban; 0: only when you ask.
+    pub health_scan_hours: u32,
     /// Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
     pub mute_on_launch: bool,
     /// Hold off automatic idle sleep while AltHarbor tracks a running client (`instances::awake`).
@@ -672,6 +689,7 @@ impl Default for Settings {
             protect_main: true,
             hide_usernames: false,
             startup_delay_min: 0,
+            health_scan_hours: 0,
             mute_on_launch: false,
             keep_awake: false,
             window_layout: WindowLayout::Off,
@@ -759,6 +777,8 @@ pub struct SettingsPatch {
     pub hide_usernames: Option<bool>,
     #[ts(optional)]
     pub startup_delay_min: Option<u32>,
+    #[ts(optional)]
+    pub health_scan_hours: Option<u32>,
     #[ts(optional)]
     pub mute_on_launch: Option<bool>,
     #[ts(optional)]

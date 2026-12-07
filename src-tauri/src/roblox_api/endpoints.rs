@@ -13,6 +13,8 @@ pub const WEB_ORIGIN: &str = "https://www.roblox.com";
 pub const USER: &str = "https://users.roblox.com/v1/users/{}";
 pub const HEADSHOTS: &str =
     "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={}&size=150x150&format=Png&isCircular=false";
+/// The signed-in account's current punishment, if any (shape from the website, unrecorded banned).
+pub const MODERATION: &str = "https://usermoderation.roblox.com/v1/not-approved";
 pub const CURRENCY: &str = "https://economy.roblox.com/v1/user/currency";
 pub const PREMIUM: &str = "https://premiumfeatures.roblox.com/v1/users/{}/validate-membership";
 pub const PROFILES: &str = "https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles";

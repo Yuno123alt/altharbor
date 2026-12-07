@@ -13,7 +13,7 @@ use rusqlite_migration::{M, Migrations};
 
 use crate::commands::now_ms;
 use crate::error::{AppError, Result};
-use crate::model::{AccountPatch, AccountStatus, AccountSummary, Crash, CrashKind, Group, GroupInput, PlaytimeRow, ServerVisit, Settings, VaultMode};
+use crate::model::{AccountBan, AccountPatch, AccountStatus, AccountSummary, Crash, CrashKind, Group, GroupInput, PlaytimeRow, ServerVisit, Settings, VaultMode};
 use crate::vault::{Kdf, RecoveryRecord, VaultRecord};
 
 /// What `upsert_account` writes. `cookie` is the encrypted blob.
@@ -121,7 +121,7 @@ const ACCOUNT_SELECT: &str = "SELECT a.id, a.user_id, a.username, a.display_name
      (SELECT group_concat(ag.group_id ORDER BY g.sort_order, g.id) \
         FROM account_groups ag JOIN groups g ON g.id = ag.group_id WHERE ag.account_id = a.id), \
      a.status, a.status_checked_at, a.created_at, a.allow_disconnect, a.launch_args, a.discord_muted, a.fps_cap, a.full_quality, a.is_main, \
-     a.custom_flags, a.pinned \
+     a.custom_flags, a.pinned, a.ban_reason, a.ban_end, COALESCE(a.cookie_at, a.created_at) \
      FROM accounts a";
 
 const GROUP_SELECT: &str = "SELECT id, name, color, sort_order FROM groups";
@@ -451,8 +451,14 @@ impl Db {
     }
 
     pub fn set_cookie(&self, id: i64, blob: &[u8]) -> Result<()> {
-        let sql = "UPDATE accounts SET cookie = ?2, updated_at = ?3 WHERE id = ?1";
+        let sql = "UPDATE accounts SET cookie = ?2, updated_at = ?3, cookie_at = ?3 WHERE id = ?1";
         found(self.conn().execute(sql, params![id, blob, now_ms()])?)
+    }
+
+    /// The ban Roblox reported for the account, or `None` once it has none.
+    pub fn set_ban(&self, id: i64, ban: Option<&AccountBan>) -> Result<()> {
+        let sql = "UPDATE accounts SET ban_reason = ?2, ban_end = ?3 WHERE id = ?1";
+        found(self.conn().execute(sql, params![id, ban.map(|b| b.reason.as_str()), ban.and_then(|b| b.ends_at)])?)
     }
 
     /// Also refreshes username / display name when given.
@@ -873,6 +879,7 @@ fn migrations() -> Migrations<'static> {
         M::up(include_str!("migrations/014_playtime.sql")),
         M::up(include_str!("migrations/015_account_passwords.sql")),
         M::up(include_str!("migrations/016_pinned.sql")),
+        M::up(include_str!("migrations/017_ban_cookie_age.sql")),
     ])
 }
 
@@ -928,6 +935,8 @@ fn account_row(r: &Row) -> rusqlite::Result<AccountSummary> {
         full_quality: r.get(17)?,
         main: r.get(18)?,
         pinned: r.get(20)?,
+        ban: r.get::<_, Option<String>>(21)?.map(|reason| AccountBan { reason, ends_at: r.get(22).ok().flatten() }),
+        cookie_at: r.get(23)?,
         custom_flags: {
             let json: Option<String> = r.get(19)?;
             json.and_then(|j| serde_json::from_str(&j).inspect_err(|e| log::warn!("account custom flags unreadable, none used: {e}")).ok()).unwrap_or_default()
@@ -1416,6 +1425,28 @@ mod tests {
         db.update_account(b, &patch(None, Some(false))).unwrap();
         assert_eq!(order(&db), [d, c, a, b], "unpinned: back among the rest in the user's order");
         assert!(db.account(c).unwrap().pinned && !db.account(b).unwrap().pinned);
+    }
+
+    #[test]
+    fn ban_and_cookie_age_are_kept_per_account() {
+        let db = Db::open_in_memory().unwrap();
+        let id = add(&db, 1);
+        let a = db.account(id).unwrap();
+        assert!(a.ban.is_none(), "new accounts aren't banned");
+        assert_eq!(a.cookie_at, a.created_at, "a cookie is as old as the account until it rotates");
+
+        let ban = AccountBan { reason: "Harassment".into(), ends_at: Some(1_796_724_000_000) };
+        db.set_ban(id, Some(&ban)).unwrap();
+        assert_eq!(db.account(id).unwrap().ban, Some(ban));
+        let forever = AccountBan { reason: "Scamming".into(), ends_at: None };
+        db.set_ban(id, Some(&forever)).unwrap();
+        assert_eq!(db.account(id).unwrap().ban, Some(forever), "a permanent ban has no end");
+        db.set_ban(id, None).unwrap();
+        assert!(db.account(id).unwrap().ban.is_none());
+        assert!(matches!(db.set_ban(9999, None), Err(AppError::NotFound)));
+
+        db.set_cookie(id, b"new").unwrap();
+        assert!(db.account(id).unwrap().cookie_at >= a.created_at, "a new cookie restarts its age");
     }
 
     #[test]

@@ -143,6 +143,14 @@ impl Client {
         Ok(out)
     }
 
+    /// `GET usermoderation.roblox.com/v1/not-approved`: the cookie's own account's punishment, or
+    /// `None` when the answer holds none.
+    pub async fn ban(&self, account_id: i64, cookie: &Secret) -> Result<Option<types::Ban>> {
+        let url = endpoints::MODERATION;
+        let (_, body, _) = self.request(Method::GET, url, url, None, account_id, Some(cookie)).await?;
+        Ok(types::Ban::from_body(&body))
+    }
+
     /// `GET economy.roblox.com/v1/user/currency` → `robux` of the cookie's own account.
     pub async fn robux(&self, account_id: i64, cookie: &Secret) -> Result<i64> {
         let url = endpoints::CURRENCY;
