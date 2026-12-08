@@ -114,7 +114,7 @@ pub(crate) async fn launch_tracked(
         let mut parked = None;
         let room = crate::instances::admission::admit(
             gate.entry,
-            || s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(s, gate.entry)),
+            || crate::instances::admission::gate(s, gate.entry).map(|r| r.message()),
             || s.bulk.kills() != kills || (gate.cancelled)(),
             |why| {
                 parked.get_or_insert_with(|| s.bulk.park());
@@ -129,14 +129,10 @@ pub(crate) async fn launch_tracked(
             crate::instances::admission::Room::Free => {
                 let busy = s.bulk.begin_launch();
                 // After `busy`: an install starting now sees this launch, one already running is seen here.
-                if s.update.installing() {
+                // Then AltHarbor's own update hold, seen the same way.
+                if let Some(r) = crate::instances::admission::holds(s) {
                     s.bulk.release(slot);
-                    return Err(AppError::Wait(installing()));
-                }
-                // AltHarbor's own update hold, seen the same way.
-                if let Some(why) = crate::update::hold::refusal() {
-                    s.bulk.release(slot);
-                    return Err(AppError::Wait(why));
+                    return Err(AppError::Wait(r.message()));
                 }
                 if hold {
                     if let Some(why) = crate::launcher::update::update_hold(s, 0).await {
@@ -147,11 +143,11 @@ pub(crate) async fn launch_tracked(
                     crate::launcher::update::publish(app);
                 }
                 // The holds took a moment: pressure that built up meanwhile is caught here too.
-                match s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(s, gate.entry)) {
+                match crate::instances::admission::gate(s, gate.entry) {
                     None => break (slot, busy),
-                    Some(why) if !gate.entry.waits() => {
+                    Some(r) if !gate.entry.waits() => {
                         s.bulk.release(slot);
-                        return Err(AppError::Wait(crate::instances::admission::refused_message(&why)));
+                        return Err(AppError::Wait(r.not_started()));
                     }
                     Some(_) => s.bulk.release(slot),
                 }

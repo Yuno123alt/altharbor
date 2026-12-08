@@ -423,11 +423,8 @@ pub fn start(app: AppHandle, mut req: BulkRequest) -> Result<String> {
     if s.vault.is_locked() {
         return Err(AppError::Locked);
     }
-    if s.update.installing() {
-        return Err(AppError::Invalid(crate::commands::installing()));
-    }
-    if let Some(why) = crate::update::hold::refusal() {
-        return Err(AppError::Invalid(why));
+    if let Some(r) = crate::instances::admission::holds(&s) {
+        return Err(AppError::Invalid(r.message()));
     }
     let mut accounts = Vec::with_capacity(ids.len());
     // The ones the window layout places: the accounts the user plays (full quality) keep their window.
@@ -458,10 +455,7 @@ pub fn start(app: AppHandle, mut req: BulkRequest) -> Result<String> {
     let cancel = Arc::new(AtomicBool::new(false));
     // After registering: an install starting now sees this batch, one already running is seen here.
     s.bulk.begin_batch(Batch { progress: progress.clone(), cancel: cancel.clone() }, || {
-        if s.update.installing() {
-            return Some(AppError::Invalid(crate::commands::installing()));
-        }
-        crate::update::hold::refusal().map(AppError::Invalid)
+        crate::instances::admission::holds(&s).map(|r| AppError::Invalid(r.message()))
     })?;
     // Layout slots up front, in list order: clients reach a game in whatever order they load.
     if s.db.settings().is_ok_and(|v| v.window_layout != crate::model::WindowLayout::Off) {

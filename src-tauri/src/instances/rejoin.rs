@@ -257,11 +257,8 @@ async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kil
     if over(*closed) {
         return None;
     }
-    if s.update.installing() {
-        return Some(commands::installing());
-    }
-    if let Some(why) = crate::update::hold::refusal() {
-        return Some(why);
+    if let Some(r) = crate::instances::admission::holds(s) {
+        return Some(r.message());
     }
     if let Some((why, passes)) = skip_reason(s, r, account.as_ref(), busy.as_ref().err().copied()) {
         if passes {
@@ -517,12 +514,16 @@ fn skip_reason(s: &App, r: &Rejoin, account: Option<&AccountSummary>, held: Opti
         ))
     } else if s.vault.is_locked() {
         Some((tr!("the vault is locked"), true))
-    } else if let Some(why) = crate::instances::admission::startup_hold_now(s, crate::instances::admission::Entry::Rejoin) {
-        // Retried with the usual backoff: nothing launches by itself this soon after Windows starts.
-        Some((why, true))
-    } else if let Some(why) = s.pressure.launch_gate() {
-        // Retried with the usual backoff: a relaunch never adds to sustained pressure.
-        Some((tr!("resources are under pressure: {why}", why = why), true))
+    } else if let Some(r) = crate::instances::admission::gate(s, crate::instances::admission::Entry::Rejoin) {
+        // Retried with the usual backoff: a relaunch never adds to sustained pressure, and nothing
+        // launches by itself this soon after Windows starts.
+        Some((
+            match r {
+                crate::instances::admission::Refusal::Pressure(why) => tr!("resources are under pressure: {why}", why = why),
+                other => other.message(),
+            },
+            true,
+        ))
     } else if held == Some(crate::launcher::bulk::Held::Batch) {
         Some((tr!("a batch is running"), true))
     } else if held == Some(crate::launcher::bulk::Held::Launch) {

@@ -53,23 +53,14 @@ pub async fn instance_move(
     let _single = s.bulk.begin_single_launch()?;
     let kills = s.bulk.kills();
     let inst = s.tracker.get(&id).ok_or(AppError::NotFound)?;
-    if let Some(why) = crate::network::blocked(&s) {
-        return Err(AppError::Wait(why));
-    }
-    // Before the old client closes: `launch_tracked` refuses both later, and the client would be gone for nothing.
-    if s.update.installing() {
-        return Err(AppError::Wait(super::installing()));
-    }
-    if let Some(why) = crate::update::hold::refusal() {
-        return Err(AppError::Wait(why));
+    // Before the old client closes, so a refusal keeps it: under resource pressure it is never closed for a
+    // launch that would have to wait, and `launch_tracked` refuses the holds later, too late.
+    if let Some(r) = crate::instances::admission::precheck(&s, crate::instances::admission::Entry::Move) {
+        return Err(AppError::Wait(r.not_started()));
     }
     let target = hop_target(&s, &inst, target).await?;
     if let Some(why) = crate::launcher::update::update_hold(&s, 1).await {
         return Err(AppError::Wait(why));
-    }
-    // Under resource pressure the client stays: it is never closed for a launch that would have to wait.
-    if let Some(why) = s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(&s, crate::instances::admission::Entry::Move)) {
-        return Err(AppError::Wait(crate::instances::admission::refused_message(&why)));
     }
     crate::launcher::launch_check(&s, inst.account_id, &target).await?;
     s.tracker.end_relaunch(&id);

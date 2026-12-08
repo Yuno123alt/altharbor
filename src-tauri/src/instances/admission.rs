@@ -98,6 +98,66 @@ pub fn startup_hold_now(s: &App, entry: Entry) -> Option<String> {
     startup_hold(entry, delay, now - super::qos::boot_ms(now))
 }
 
+/// Why a launch may not start now. Callers keep their own error kind and wording around it
+/// (`Wait` or `Invalid`, rejoin's "resources are under pressure: ..."); this only names the reason.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// Public networks aren't allowed (`network::blocked`).
+    Network(String),
+    /// Roblox's installer is running.
+    Installing,
+    /// AltHarbor's own update is installing or being confirmed (`update::hold`).
+    SelfUpdate(String),
+    /// The resource gate is closed (`Monitor::launch_gate`).
+    Pressure(String),
+    /// Windows started a short while ago (`startup_hold`).
+    Startup(String),
+}
+
+impl Refusal {
+    /// The reason in words, as shown to the person.
+    pub fn message(&self) -> String {
+        match self {
+            Refusal::Installing => crate::commands::installing(),
+            Refusal::Network(why) | Refusal::SelfUpdate(why) | Refusal::Pressure(why) | Refusal::Startup(why) => why.clone(),
+        }
+    }
+
+    /// `message`, for a launch that is over: a closed gate gets `refused_message` (it won't retry).
+    pub fn not_started(&self) -> String {
+        match self {
+            Refusal::Pressure(why) | Refusal::Startup(why) => refused_message(why),
+            other => other.message(),
+        }
+    }
+}
+
+/// The two holds on launching: Roblox's installer, then AltHarbor's own update. Looked at right after a
+/// launch, batch or rejoin has registered with `Bulk` (`begin_*`), so an install starting now sees it.
+pub fn holds(s: &App) -> Option<Refusal> {
+    holds_of(s.update.installing(), crate::update::hold::refusal())
+}
+
+/// The resource gate, then the startup hold (`entry` decides whether that one applies): the order every
+/// entry point uses. The startup hold reads the settings, so it is asked only when the gate is open.
+pub fn gate(s: &App, entry: Entry) -> Option<Refusal> {
+    gate_of(s.pressure.launch_gate(), || startup_hold_now(s, entry))
+}
+
+/// Everything that can refuse a launch before anything is closed or taken: public networks, the holds,
+/// then the gate. For a launch that closes its old client first (a move).
+pub fn precheck(s: &App, entry: Entry) -> Option<Refusal> {
+    crate::network::blocked(s).map(Refusal::Network).or_else(|| holds(s)).or_else(|| gate(s, entry))
+}
+
+fn holds_of(installing: bool, own: Option<String>) -> Option<Refusal> {
+    if installing { Some(Refusal::Installing) } else { own.map(Refusal::SelfUpdate) }
+}
+
+fn gate_of(pressure: Option<String>, startup: impl FnOnce() -> Option<String>) -> Option<Refusal> {
+    pressure.map(Refusal::Pressure).or_else(|| startup().map(Refusal::Startup))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -257,5 +317,36 @@ mod tests {
         // Moving an account (its client already closed) waits the same way.
         let (gate, _) = scripted(&[Some(WHY), None]);
         assert_eq!(admit(Entry::Move, gate, || false, |_| {}, T).await, Room::Waited);
+    }
+
+    #[test]
+    fn the_installer_hold_is_named_before_the_update_hold() {
+        assert_eq!(holds_of(false, None), None);
+        assert_eq!(holds_of(true, None), Some(Refusal::Installing));
+        assert_eq!(holds_of(false, Some("updating".into())), Some(Refusal::SelfUpdate("updating".into())));
+        assert_eq!(holds_of(true, Some("updating".into())), Some(Refusal::Installing), "both: the installer first");
+    }
+
+    #[test]
+    fn the_gate_names_pressure_before_the_startup_hold_and_asks_the_startup_hold_only_when_open() {
+        let asked = Cell::new(0);
+        let startup = |why: Option<&str>| {
+            asked.set(asked.get() + 1);
+            why.map(str::to_owned)
+        };
+        assert_eq!(gate_of(Some("memory".into()), || startup(Some("boot"))), Some(Refusal::Pressure("memory".into())), "both closed: pressure first");
+        assert_eq!(asked.get(), 0, "a closed gate never reads the settings for the startup hold");
+        assert_eq!(gate_of(None, || startup(Some("boot"))), Some(Refusal::Startup("boot".into())));
+        assert_eq!(gate_of(None, || startup(None)), None);
+        assert_eq!(asked.get(), 2);
+    }
+
+    #[test]
+    fn a_closed_gate_that_will_not_retry_says_so_and_the_other_reasons_do_not() {
+        assert!(Refusal::Pressure(WHY.into()).not_started().contains("won't retry"));
+        assert!(Refusal::Startup("boot".into()).not_started().contains("won't retry"));
+        assert_eq!(Refusal::SelfUpdate("updating".into()).not_started(), "updating");
+        assert_eq!(Refusal::Network("public".into()).message(), "public");
+        assert_eq!(Refusal::Installing.message(), crate::commands::installing());
     }
 }
