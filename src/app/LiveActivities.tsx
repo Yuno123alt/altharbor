@@ -117,7 +117,7 @@ function RunningCapsule({ accounts }: { accounts: AccountSummary[] }) {
               return (
                 <li key={i.id} className="flex items-center gap-2.5 px-2 min-h-10 rounded-[10px]">
                   {a && <Avatar account={a} size={22} />}
-                  <span className="flex-1 min-w-0 truncate font-medium">{a ? accountName(a) : t("dashboard.account", { id: i.accountId })}</span>
+                  <span className="flex-1 min-w-0 truncate font-medium" title={a ? accountName(a) : undefined}>{a ? accountName(a) : t("dashboard.account", { id: i.accountId })}</span>
                   <span className="inline-flex items-center gap-1.5 text-[12px] text-fg-2">
                     <span aria-hidden="true" className="led" style={{ color }} />
                     {label}

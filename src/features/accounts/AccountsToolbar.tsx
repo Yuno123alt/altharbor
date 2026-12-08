@@ -109,7 +109,7 @@ export function AccountsToolbar({ total, selected, groups, playable, friendable,
         <MenuItem key={g.id} onSelect={() => onAddToGroup(g)}>
           <span className="inline-flex items-center gap-2.5 min-w-0">
             <span aria-hidden="true" className="w-2 h-2 flex-none rounded-full" style={{ background: groupColor(g) }} />
-            <span className="truncate">{g.name}</span>
+            <span className="truncate" title={g.name}>{g.name}</span>
           </span>
         </MenuItem>
       ))

@@ -23,6 +23,7 @@ import type {
   RobloxClient, Settings, VaultMode,
 } from "../api";
 import type { AfkResult } from "../bindings/AfkResult";
+import { decorate, seedRows, worstGroups } from "./worstCase";
 import type { AfkState, AfkStatus, KeepAwakeStatus, SignupStatus, UpdateNotes, UpdateState } from "../api";
 
 // Every number and account here is invented: say so on screen, so a preview can't pass for real readings.
@@ -41,6 +42,7 @@ const DAY = 86_400_000;
 const now = Date.now();
 
 const groups: Group[] = [
+  ...worstGroups.slice(0, new URLSearchParams(location.search).get("data") === "worst" ? 1 : 0),
   { id: 1, name: "crew", color: "#C6F432", sortOrder: 0 },
   { id: 2, name: "harvest", color: "#7AB0FF", sortOrder: 1 },
   { id: 3, name: "watch", color: "#5FE0C8", sortOrder: 2 },
@@ -60,7 +62,7 @@ const seed: [string, string, string, number, string | null, AccountStatus, numbe
   ["Regatta", "Regatta Crew", "regatta_ko", 6164408753, "#FF8FC7", "unknown", [], false],
 ];
 
-let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId, color, status, groupIds, favourite], i) => ({
+let accounts: AccountSummary[] = seedRows(seed).map(([alias, displayName, username, userId, color, status, groupIds, favourite], i) => ({
   id: i + 1,
   userId,
   username,
@@ -85,7 +87,7 @@ let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId
   ban: null,
   cookieAt: now - 3 * DAY,
   customFlags: {},
-}));
+})).map((a) => decorate(a, now));
 
 let settings: Settings = {
   // Preview: `?style=christmas` (and `&decor=off`), `?theme=light`.

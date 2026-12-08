@@ -425,7 +425,7 @@ const AccountRow = memo(function AccountRow({ index, tabbable, menuOpen, a, p, g
           <Avatar account={a} size={compact ? 22 : 28} />
           <div className={compact ? "flex items-baseline gap-2 min-w-0" : "flex flex-col min-w-0 leading-tight"}>
             <span className="flex items-center gap-1.5 min-w-0">
-              <button type="button" id={`acc-name-${a.id}`} className="linkbtn font-semibold truncate" data-name={a.id} tabIndex={tab}>
+              <button type="button" id={`acc-name-${a.id}`} className="linkbtn font-semibold truncate" data-name={a.id} title={name} tabIndex={tab}>
                 {name}
               </button>
               {a.main && <MainBadge />}
