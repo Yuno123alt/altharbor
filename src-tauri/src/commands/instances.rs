@@ -56,6 +56,13 @@ pub async fn instance_move(
     if let Some(why) = crate::network::blocked(&s) {
         return Err(AppError::Wait(why));
     }
+    // Before the old client closes: `launch_tracked` refuses both later, and the client would be gone for nothing.
+    if s.update.installing() {
+        return Err(AppError::Wait(super::installing()));
+    }
+    if let Some(why) = crate::update::hold::refusal() {
+        return Err(AppError::Wait(why));
+    }
     let target = hop_target(&s, &inst, target).await?;
     if let Some(why) = crate::launcher::update::update_hold(&s, 1).await {
         return Err(AppError::Wait(why));
