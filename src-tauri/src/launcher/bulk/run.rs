@@ -85,7 +85,7 @@ impl Run {
                 let favourite = if started { None } else { req.favourite_id };
                 let stop = || self.cancel.load(Ordering::SeqCst);
                 let paused = |why: &str| self.paused(i, &a.name, why);
-                let gate = crate::commands::Gate { entry: crate::instances::pressure::Entry::Bulk, cancelled: &stop, paused: &paused };
+                let gate = crate::commands::Gate { entry: crate::instances::admission::Entry::Bulk, cancelled: &stop, paused: &paused };
                 let refused = match crate::commands::launch_tracked(&self.app, &s, a.id, target.clone(), favourite, Some(req.delay_ms), req.fps_cap, true, gate).await {
                     Ok((info, inst)) => {
                         started = true;
@@ -368,16 +368,16 @@ impl Run {
     /// Waits while the resource monitor holds launches (`instances::pressure`), saying why once
     /// per pause. `Some(why)` on cancel.
     /// Checked before the server is picked, so a pause doesn't use one up; `launch_tracked` looks again
-    /// after the cooldown, right before the client starts (`pressure::admit` both times).
+    /// after the cooldown, right before the client starts (`admission::admit` both times).
     async fn wait_for_room(&self, i: usize, name: &str) -> Option<String> {
-        use crate::instances::pressure::{admit, Entry, Room};
+        use crate::instances::admission::{admit, Entry, Room};
         let s = self.app.state::<App>();
         let mut parked = None;
         let paused = |why: &str| {
             parked.get_or_insert_with(|| s.bulk.park());
             self.paused(i, name, why);
         };
-        let room = admit(Entry::Bulk, || s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(&s, Entry::Bulk)), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
+        let room = admit(Entry::Bulk, || s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(&s, Entry::Bulk)), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
         drop(parked);
         match room {
             Room::Cancelled => Some(cancelled()),

@@ -111,7 +111,7 @@ pub struct Bulk {
     /// Launches in flight (`commands::launch_tracked`).
     launches: AtomicUsize,
     /// Of the batch, launches and rejoins above, those parked in a resource-pressure wait
-    /// (`pressure::admit`): they hold nothing an update, an install, a data move or a memory restart
+    /// (`admission::admit`): they hold nothing an update, an install, a data move or a memory restart
     /// has to wait for (`any_busy`), and a rejoin may go meanwhile (`begin_rejoin`).
     parked: AtomicUsize,
     /// Why the auto-rejoin in flight waits, while it waits for resources: what a launch it holds off says.

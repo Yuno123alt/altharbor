@@ -2,6 +2,7 @@
 //! and closing. Nothing here reads or writes another process's memory or handles; anti-AFK
 //! (`afk`) presses a key the way a keyboard does.
 
+pub mod admission;
 pub mod afk;
 pub mod awake;
 mod audio;

@@ -361,7 +361,7 @@ async fn attempt(app: &AppHandle, s: &App, r: &Rejoin, user_id: Option<i64>, kil
         };
         notice(app, false, text);
     };
-    let gate = commands::Gate { entry: crate::instances::pressure::Entry::Rejoin, cancelled: &cancelled, paused: &told };
+    let gate = commands::Gate { entry: crate::instances::admission::Entry::Rejoin, cancelled: &cancelled, paused: &told };
     let launched = commands::launch_tracked(app, s, r.account_id, r.target.clone(), None, None, fps_cap, !*closed, gate).await;
     s.bulk.set_rejoin_wait(None);
     match launched {
@@ -517,7 +517,7 @@ fn skip_reason(s: &App, r: &Rejoin, account: Option<&AccountSummary>, held: Opti
         ))
     } else if s.vault.is_locked() {
         Some((tr!("the vault is locked"), true))
-    } else if let Some(why) = crate::instances::pressure::startup_hold_now(s, crate::instances::pressure::Entry::Rejoin) {
+    } else if let Some(why) = crate::instances::admission::startup_hold_now(s, crate::instances::admission::Entry::Rejoin) {
         // Retried with the usual backoff: nothing launches by itself this soon after Windows starts.
         Some((why, true))
     } else if let Some(why) = s.pressure.launch_gate() {
