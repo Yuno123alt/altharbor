@@ -18,8 +18,6 @@ const NEWSROOM: &str = "https://about.roblox.com/newsroom";
 const MAX_BODY: usize = 3_000_000;
 /// Items kept from each source.
 const PER_SOURCE: usize = 6;
-/// A release's notes, cut beyond this many characters.
-const MAX_NOTES: usize = 20_000;
 
 /// Fetches every source at once; never fails as a whole.
 pub async fn fetch() -> News {
@@ -75,49 +73,6 @@ async fn get(http: &reqwest::Client, url: &str) -> Option<String> {
         out.extend_from_slice(&chunk);
     }
     String::from_utf8(out).inspect_err(|_| log::info!("news: {host} sent text that isn't UTF-8")).ok()
-}
-
-#[derive(Deserialize)]
-struct Release {
-    tag_name: String,
-    #[serde(default)]
-    body: Option<String>,
-    published_at: Option<String>,
-    #[serde(default)]
-    draft: bool,
-    #[serde(default)]
-    prerelease: bool,
-}
-
-/// `x.y.z`, digits and dots only.
-fn plain_version(v: &str) -> bool {
-    let parts: Vec<_> = v.split('.').collect();
-    parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.len() <= 9 && p.bytes().all(|b| b.is_ascii_digit()))
-}
-
-/// Published releases with a `vX.Y.Z` tag, newest first as GitHub lists them. None when unreadable.
-#[allow(dead_code)]
-fn parse_releases(body: &str) -> Option<Vec<NewsItem>> {
-    let list: Vec<Release> = serde_json::from_str(body).inspect_err(|e| log::info!("news: GitHub's answer unreadable: {e}")).ok()?;
-    Some(
-        list.into_iter()
-            .filter(|r| !r.draft && !r.prerelease)
-            .filter_map(|r| {
-                let version = r.tag_name.strip_prefix('v').filter(|v| plain_version(v))?.to_owned();
-                Some(NewsItem {
-                    id: format!("roalt:{version}"),
-                    source: NewsSource::Roalt,
-                    // By the tag, as the update offer names it (a release's name can differ: v0.9.2 is "AltHarbor 0.9.1a").
-                    title: format!("AltHarbor {version}"),
-                    summary: r.body.unwrap_or_default().chars().take(MAX_NOTES).collect(),
-                    url: format!("https://github.com/inspectsoftware/RoALT/releases/tag/v{version}"),
-                    published: r.published_at?,
-                    version: Some(version),
-                })
-            })
-            .take(PER_SOURCE)
-            .collect(),
-    )
 }
 
 #[derive(Deserialize)]
@@ -273,27 +228,6 @@ fn entity(name: &str) -> Option<char> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn releases() {
-        let body = r###"[
-            {"tag_name":"v0.10.0","name":"AltHarbor 0.9.9a","body":"## New\n- Macros","published_at":"2026-11-05T10:00:00Z"},
-            {"tag_name":"v0.9.9","name":"","body":null,"published_at":"2026-11-04T10:00:00Z","draft":true},
-            {"tag_name":"v0.9.8-rc.1","published_at":"2026-11-03T10:00:00Z"},
-            {"tag_name":"v0.9.7","name":"  ","published_at":"2026-11-02T10:00:00Z","prerelease":true},
-            {"tag_name":"0.9.6","published_at":"2026-11-01T10:00:00Z"},
-            {"tag_name":"v0.9.5","published_at":null},
-            {"tag_name":"v0.9.4","name":null,"published_at":"2026-10-30T10:00:00Z"}
-        ]"###;
-        let items = parse_releases(body).unwrap();
-        assert_eq!(items.len(), 2, "drafts, prereleases, odd tags and undated ones are left out");
-        assert_eq!(items[0].title, "AltHarbor 0.10.0", "by the tag, not the release's name");
-        assert_eq!(items[0].summary, "## New\n- Macros");
-        assert_eq!(items[0].url, "https://github.com/inspectsoftware/RoALT/releases/tag/v0.10.0");
-        assert_eq!(items[0].version.as_deref(), Some("0.10.0"));
-        assert_eq!(items[1].id, "roalt:0.9.4");
-        assert!(parse_releases("<html>").is_none());
-    }
 
     #[test]
     fn devforum() {
