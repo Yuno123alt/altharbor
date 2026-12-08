@@ -95,3 +95,21 @@ export function profileReview(accounts: AccountSummary[], saved: readonly number
     preselect: plan.selected.filter((a) => a.status === "valid").map((a) => a.id),
   };
 }
+
+/** What a failed launch does to the ones queued after it: `next` goes on, `stop` ends the rest with the
+ * failure's words, `stopQuietly` ends them with none (the person cancelled). `asked`: the launch reached
+ * the backend. The backend refusing (Kill all, an auto-rejoin or another launch under way) has no error
+ * kind of its own: it is `invalid` once asked, and the rest must not go on starting. A dead share link
+ * reads the same, so it stops the rest too; its toast says why. */
+export function afterFailure(kind: string, asked: boolean): "next" | "stop" | "stopQuietly" {
+  if (kind === "cancelled") return "stopQuietly";
+  return kind === "locked" || (asked && kind === "invalid") ? "stop" : "next";
+}
+
+/** Whether the queue stops before starting its next launch: `batch`: a backend batch started meanwhile
+ * (the tray starts them), said aloud; `quietly`: another launch took its place, Cancel was pressed, or the
+ * account is gone (ids are reused: it must still be this account). Null: go on. */
+export function stopBefore(i: { replaced: boolean; cancelled: boolean; batchRunning: boolean; accountGone: boolean }): "batch" | "quietly" | null {
+  if (i.batchRunning) return "batch";
+  return i.replaced || i.cancelled || i.accountGone ? "quietly" : null;
+}
