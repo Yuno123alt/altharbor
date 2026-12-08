@@ -141,8 +141,11 @@ function crossFade(apply: () => void) {
   }
   root.dataset.vt = "theme";
   const vt = document.startViewTransition(apply);
-  vt.finished.finally(() => {
-    delete root.dataset.vt;
-    settle();
-  });
+  vt.ready.catch(() => {});
+  vt.finished
+    .catch(() => {})
+    .finally(() => {
+      delete root.dataset.vt;
+      settle();
+    });
 }
