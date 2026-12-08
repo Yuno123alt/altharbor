@@ -377,7 +377,7 @@ impl Run {
             parked.get_or_insert_with(|| s.bulk.park());
             self.paused(i, name, why);
         };
-        let room = admit(Entry::Bulk, || s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(&s, Entry::Bulk)), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
+        let room = admit(Entry::Bulk, || crate::instances::admission::gate(&s, Entry::Bulk).map(|r| r.message()), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
         drop(parked);
         match room {
             Room::Cancelled => Some(cancelled()),

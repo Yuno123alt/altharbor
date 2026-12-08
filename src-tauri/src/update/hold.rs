@@ -158,27 +158,32 @@ pub(crate) mod tests {
         assert!(main.contains(".invoke_handler(main_only(tauri::generate_handler!["));
     }
 
-    /// Every place a launch, batch or auto-rejoin checks Roblox's installer also checks this hold.
+    /// Launches, batches, moves and auto-rejoins ask `admission` for the holds; none checks them by hand.
     #[test]
-    fn launches_batches_and_rejoins_check_the_hold() {
+    fn every_launch_path_asks_admission_for_the_holds() {
+        for (file, src, needle) in [
+            ("commands.rs", crate::commands::SOURCE, "admission::holds("),
+            ("commands.rs", crate::commands::SOURCE, "admission::precheck("),
+            ("instances/rejoin.rs", include_str!("../instances/rejoin.rs"), "admission::holds("),
+            ("launcher/bulk.rs", crate::launcher::bulk::SOURCE, "admission::holds("),
+        ] {
+            assert!(src.contains(needle), "{file} no longer calls {needle}");
+        }
         for (file, src) in [
             ("commands.rs", crate::commands::SOURCE),
             ("instances/rejoin.rs", include_str!("../instances/rejoin.rs")),
             ("launcher/bulk.rs", crate::launcher::bulk::SOURCE),
         ] {
-            let installer = src.matches("if s.update.installing()").count();
-            let hold = src.matches("crate::update::hold::refusal()").count();
-            assert!(installer > 0 && hold >= installer, "{file}: {hold} hold checks for {installer} installer checks");
+            assert!(!src.contains("if s.update.installing()") && !src.contains("hold::refusal()"), "{file} checks a hold by hand instead of through admission");
         }
     }
 
-    /// A move closes its old client first, so both holds are looked at before `close_all`.
+    /// A move closes its old client first, so admission is asked before `close_all`.
     #[test]
-    fn a_move_checks_the_holds_before_it_closes_the_old_client() {
+    fn a_move_asks_admission_before_it_closes_the_old_client() {
         let src = crate::commands::SOURCE;
         let body = &src[src.find("pub async fn instance_move(").unwrap()..];
         let before_close = &body[..body.find("close_all(").unwrap()];
-        assert!(before_close.contains("s.update.installing()"), "installer check missing before close");
-        assert!(before_close.contains("crate::update::hold::refusal()"), "update hold check missing before close");
+        assert!(before_close.contains("admission::precheck("), "admission is not asked before the old client closes");
     }
 }
