@@ -382,7 +382,7 @@ function Menu({ accounts, label, onPick, onAdd }: { accounts: AccountSummary[]; 
             onClick={() => onPick(a.id)}
           >
             <Avatar account={a} size={24} />
-            <span className="flex-1 min-w-0 truncate">{accountName(a)}</span>
+            <span className="flex-1 min-w-0 truncate" title={accountName(a)}>{accountName(a)}</span>
             {a.status !== "valid" && (
               <span className="flex min-w-0 text-xs">
                 <Status status={a.status} />
@@ -416,7 +416,7 @@ function List({ accounts, picked, onPicked, label }: Picks) {
           <label key={a.id} className="flex items-center gap-2.5 min-h-11 px-2.5 rounded-[10px] cursor-pointer hover:bg-hover has-[:checked]:bg-sel">
             <input type="checkbox" className="cb" checked={has.has(a.id)} onChange={() => onPicked(has.has(a.id) ? picked.filter((id) => id !== a.id) : [...picked, a.id])} />
             <Avatar account={a} size={20} />
-            <span className="flex-1 min-w-0 truncate">{accountName(a)}</span>
+            <span className="flex-1 min-w-0 truncate" title={accountName(a)}>{accountName(a)}</span>
             <span className="flex justify-end min-w-0 max-w-[45%] text-xs">
               <Status status={a.status} />
             </span>

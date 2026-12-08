@@ -79,7 +79,7 @@ export function GroupChips({ groups, accounts, active, onPick }: {
             }}
           >
             <Chip pressed={active === g.id} dot={groupColor(g)} className="pe-10" onClick={() => onPick(active === g.id ? null : g.id)}>
-              <span className="max-w-[180px] truncate">{g.name}</span>
+              <span className="max-w-[180px] truncate" title={g.name}>{g.name}</span>
               <span className="acc-chip-count absolute end-3.5 text-fg-3 font-normal tabular-nums">
                 <Num value={counts.get(g.id) ?? 0} format={(v) => fmtNum(Math.round(v))} />
               </span>

@@ -88,7 +88,7 @@ export function MenuItem({ icon, danger, kbd, disabled, closes = true, onSelect,
       }}
     >
       {icon && <Icon name={icon} />}
-      <span className="flex-1 min-w-0 truncate">{children}</span>
+      <span className="flex-1 min-w-0 truncate" title={typeof children === "string" ? children : undefined}>{children}</span>
       {kbd && <Kbd keys={kbd} />}
     </button>
   );
@@ -99,7 +99,7 @@ export function MenuCheckItem({ checked, disabled, onChange, children }: { check
   return (
     <button type="button" role="menuitemcheckbox" aria-checked={checked} className="menu-item" disabled={disabled} onClick={() => onChange(!checked)}>
       <span className="w-4 grid place-content-center">{checked && <Icon name="check" size={14} />}</span>
-      <span className="flex-1 min-w-0 truncate">{children}</span>
+      <span className="flex-1 min-w-0 truncate" title={typeof children === "string" ? children : undefined}>{children}</span>
     </button>
   );
 }
@@ -109,7 +109,7 @@ export function MenuRadioItem({ checked, disabled, onSelect, children }: { check
   return (
     <button type="button" role="menuitemradio" aria-checked={checked} className="menu-item" disabled={disabled} onClick={() => !checked && onSelect()}>
       <span className="w-4 grid place-content-center">{checked && <span className="w-1.5 h-1.5 rounded-full bg-fg" />}</span>
-      <span className="flex-1 min-w-0 truncate">{children}</span>
+      <span className="flex-1 min-w-0 truncate" title={typeof children === "string" ? children : undefined}>{children}</span>
     </button>
   );
 }
