@@ -164,7 +164,7 @@ pub(crate) mod tests {
         for (file, src) in [
             ("commands.rs", crate::commands::SOURCE),
             ("instances/rejoin.rs", include_str!("../instances/rejoin.rs")),
-            ("launcher/bulk.rs", include_str!("../launcher/bulk.rs")),
+            ("launcher/bulk.rs", crate::launcher::bulk::SOURCE),
         ] {
             let installer = src.matches("if s.update.installing()").count();
             let hold = src.matches("crate::update::hold::refusal()").count();
