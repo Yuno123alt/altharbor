@@ -171,4 +171,14 @@ pub(crate) mod tests {
             assert!(installer > 0 && hold >= installer, "{file}: {hold} hold checks for {installer} installer checks");
         }
     }
+
+    /// A move closes its old client first, so both holds are looked at before `close_all`.
+    #[test]
+    fn a_move_checks_the_holds_before_it_closes_the_old_client() {
+        let src = crate::commands::SOURCE;
+        let body = &src[src.find("pub async fn instance_move(").unwrap()..];
+        let before_close = &body[..body.find("close_all(").unwrap()];
+        assert!(before_close.contains("s.update.installing()"), "installer check missing before close");
+        assert!(before_close.contains("crate::update::hold::refusal()"), "update hold check missing before close");
+    }
 }
