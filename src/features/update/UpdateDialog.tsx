@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api, type UpdateNotes, type UpdateState } from "../../api";
-import { decideOffer } from "./offer";
+import { createOfferer } from "./offer";
 import { readLater } from "./later";
 import { hideUpdate } from "../settings/UpdateBanner";
 import { qk, useSettings } from "../../data";
@@ -39,12 +39,23 @@ export function useUpdateState() {
   return useQuery({ queryKey: qk.updateState, queryFn: api.selfUpdateState }).data;
 }
 
-/** Versions AltHarbor has offered by itself since it started: one offer each, whichever check found it. */
-const offered = new Set<string>();
 /** Another dialog is showing (What's New, a confirmation…) or you're typing in a field: the offer
  * waits rather than take the screen or the keyboard from you. */
 const otherDialogOpen = () =>
   !!document.querySelector("dialog[open]:not(.update-dialog)") || !!document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]");
+
+/** Versions AltHarbor has offered by itself since it started: one offer each, whichever check found it. */
+const offerer = createOfferer({
+  now: Date.now,
+  later: readLater,
+  blocked: otherDialogOpen,
+  dialogOpen: () => wanted,
+  open: openUpdate,
+  schedule: (fn, ms) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+});
 
 /** Closing an offered version (Later, Escape, ×) keeps AltHarbor from offering it by itself for 24 hours. */
 function dismiss(st: UpdateState | undefined) {
@@ -61,20 +72,7 @@ function dismiss(st: UpdateState | undefined) {
 export function useUpdateOffers(ready: boolean) {
   const st = useUpdateState();
   const version = st?.state === "available" ? st.version : null;
-  useEffect(() => {
-    if (!ready || !version) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const attempt = () => {
-      const d = decideOffer({ version, source: "auto", now: Date.now(), later: readLater(), offered, dialogOpen: wanted, blocked: otherDialogOpen() });
-      if (d === "open") {
-        offered.add(version);
-        openUpdate();
-      } else if (d === "wait") timer = setTimeout(attempt, 1000);
-      else if (wanted) offered.add(version);
-    };
-    attempt();
-    return () => clearTimeout(timer);
-  }, [ready, version]);
+  useEffect(() => (ready && version ? offerer.offerAuto(version) : undefined), [ready, version]);
 }
 
 /**
@@ -93,7 +91,7 @@ export async function checkNow(qc: QueryClient): Promise<string | null> {
     found = st.state === "available" || st.state === "ready" ? st.version : null;
   }
   if (found) {
-    offered.add(found);
+    offerer.markOffered(found);
     openUpdate();
   }
   return found;
