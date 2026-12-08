@@ -187,9 +187,13 @@ pub fn run(updates: &Path, args: &[OsString]) -> i32 {
         return 68;
     }
     log(&format!("watchdog for {} -> {} ({}), phase {:?}", j.old_version, j.new_version, if recover { "recover" } else { "install" }, j.phase));
+    let quiet = j.quiet;
     let launch_new = |exe: &Path| {
         let mut c = Command::new(exe);
         c.arg(super::probation::ARG).arg(&jarg);
+        if quiet {
+            c.arg(super::probation::QUIET);
+        }
         c
     };
     let how = Supervision { launch_new: &launch_new, stall: STALL, cap: CAP, log: &log };

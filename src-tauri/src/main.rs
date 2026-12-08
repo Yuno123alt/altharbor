@@ -18,6 +18,8 @@ mod rpc;
 mod news;
 mod online;
 mod rolimons;
+mod health;
+mod roblox_status;
 mod self_update;
 mod signup;
 mod splash;
@@ -277,6 +279,10 @@ fn main_window(app: &TauriApp, data_dir: &Path, skip_splash: bool) -> tauri::Res
     }
     let w = builder.build()?;
     webview::log_process_failures(&w);
+    // Installed as you quit (`probation::QUIET`): checked unseen, then gone.
+    if update::probation::quiet() {
+        return Ok(());
+    }
     splash::start(app.handle(), &w, skip_splash)
 }
 
@@ -540,7 +546,15 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
     // In a supervised start after an update, background work waits until the watchdog confirms
     // health: nothing may be written that a rollback would discard.
     let handle = app.handle().clone();
-    update::probation::defer(move || start_background(handle));
+    update::probation::defer(move || {
+        if update::probation::quiet() {
+            // Installed as you quit: it works, so it goes again without starting anything.
+            log::info!("update: installed at quit and confirmed healthy; quitting");
+            handle.exit(0);
+        } else {
+            start_background(handle);
+        }
+    });
     Ok(())
 }
 
@@ -555,6 +569,7 @@ fn start_background(handle: AppHandle) {
     launcher::flags::restore();
     launcher::client_settings::spawn(handle.clone());
     discord::spawn(handle.clone());
+    health::spawn(handle.clone());
     rpc::spawn(handle.clone());
     launcher::update::spawn(handle.clone());
     remind_bandwidth(handle);
@@ -760,6 +775,7 @@ fn main() {
             commands::target_parse,
             commands::user_lookup,
             commands::launch,
+            commands::launch_cancel,
             commands::favourites_list,
             commands::favourite_save,
             commands::favourite_remove,
@@ -824,6 +840,8 @@ fn main() {
             commands::self_update_install,
             commands::self_update_download,
             commands::self_update_cancel,
+            commands::self_update_postpone,
+            commands::roblox_status_check,
             commands::self_update_state,
             commands::self_update_token_set,
             commands::self_update_token_clear,
@@ -902,30 +920,50 @@ fn main() {
                     });
                     return;
                 }
+                // An explicit Quit (never close-to-tray, which doesn't exit) installs a downloaded
+                // update when automatic installation is on and nothing runs; asked once per quit.
+                static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
                 commands::clear_copied_cookie(app);
-            }
-            if let tauri::RunEvent::Exit = event {
-                log::info!("shutting down");
-                // The next start follows the running clients again (`Tracker::readopt`).
-                if let Some(s) = app.try_state::<App>() {
-                    // No more AFK input from here on.
-                    s.afk.shut_down();
-                    // Automatic sleep is allowed again before AltHarbor goes.
-                    s.awake.shut_down();
-                    s.tracker.persist(&s.db, true);
-                    // Time in a game counted since the last minute's write.
-                    let now = commands::now_ms();
-                    if let Err(e) = s.db.add_playtime(&s.tracker.take_playtime(now, true), now) {
-                        log::warn!("could not record playtime at exit: {e}");
-                    }
-                    s.limiter.release_all();
-                    launcher::client_settings::restore(&s.db);
-                    launcher::flags::restore();
-                    // Profiles left marked go at the next start (`init`): their browsers may still
-                    // be exiting now, and waiting for them here would hold up quitting.
+                if *code != Some(tauri::RESTART_EXIT_CODE)
+                    && !ASKED.swap(true, std::sync::atomic::Ordering::SeqCst)
+                    && self_update::install_at_quit(app, || shut_down(app))
+                {
+                    api.prevent_exit();
+                    return;
                 }
             }
+            if let tauri::RunEvent::Exit = event {
+                shut_down(app);
+            }
         });
+}
+
+/// What AltHarbor does as it goes: also before an install at quit, which exits without the Exit
+/// event (and before its snapshot, so nothing written here is left out of it).
+fn shut_down(app: &AppHandle) {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    log::info!("shutting down");
+    // The next start follows the running clients again (`Tracker::readopt`).
+    if let Some(s) = app.try_state::<App>() {
+        // No more AFK input from here on.
+        s.afk.shut_down();
+        // Automatic sleep is allowed again before AltHarbor goes.
+        s.awake.shut_down();
+        s.tracker.persist(&s.db, true);
+        // Time in a game counted since the last minute's write.
+        let now = commands::now_ms();
+        if let Err(e) = s.db.add_playtime(&s.tracker.take_playtime(now, true), now) {
+            log::warn!("could not record playtime at exit: {e}");
+        }
+        s.limiter.release_all();
+        launcher::client_settings::restore(&s.db);
+        launcher::flags::restore();
+        // Profiles left marked go at the next start (`init`): their browsers may still
+        // be exiting now, and waiting for them here would hold up quitting.
+    }
 }
 
 #[cfg(test)]

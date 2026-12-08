@@ -225,15 +225,22 @@ export function sourceSchema(root = REPO_ROOT) {
   return n;
 }
 
-/** The What's New entry for `version`, grouped the way the manifest carries notes. */
-export async function sourceNotes(version, root = REPO_ROOT) {
+/** The What's New entry for `version`: its notes, grouped the way the manifest carries them, and its date, which
+ * becomes the manifest's release date so the two always agree (a UTC "today" turned 2026-11-26 into -27 at 7 pm EST). */
+export async function sourceRelease(version, root = REPO_ROOT) {
   const { NOTES } = await import(pathToFileURL(join(root, "src", "features", "whatsnew", "notes.ts")).href);
   const entry = NOTES.find((n) => n.version === version);
   if (!entry) fail(`no What's New entry for ${version} in src/features/whatsnew/notes.ts`);
-  const out = Object.fromEntries(KINDS.map((k) => [k, []]));
-  for (const c of entry.changes) out[c.kind].push(c.text);
-  return out;
+  const date = entry.date;
+  const real = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
+  if (!real) fail(`the What's New entry for ${version} has no valid date (YYYY-MM-DD): ${JSON.stringify(date)}`);
+  const notes = Object.fromEntries(KINDS.map((k) => [k, []]));
+  for (const c of entry.changes) notes[c.kind].push(c.text);
+  return { notes, released: date };
 }
+
+/** The What's New entry for `version`, grouped the way the manifest carries notes. */
+export const sourceNotes = async (version, root = REPO_ROOT) => (await sourceRelease(version, root)).notes;
 
 /** Refuse mixed-case paths and unaligned UTF-16 strings anywhere in the PE. */
 export function checkBuildIdentity(bytes) {
@@ -289,6 +296,21 @@ export function signRelease({ exe, version, schema, notes, key, keyPurpose, keyI
 }
 
 /**
+ * `sign`: the exe signed as the source's version, with that version's What's New notes and date. Everything is read
+ * from the source before the key file is opened, so a missing entry or date stops before any passphrase is asked.
+ * `passphrase(test)` returns the key's passphrase; `test` is the key file's stated purpose.
+ */
+export async function signFromSource({ exe, keyPath, out, passphrase, root = REPO_ROOT }) {
+  const version = sourceVersion(root);
+  const { notes, released } = await sourceRelease(version, root);
+  const schema = sourceSchema(root);
+  // The file's stated purpose decides the prompt; unlockKey then proves it (it's bound into the encryption).
+  const stated = JSON.parse(readFileSync(resolve(keyPath), "utf8")).purpose;
+  const k = unlockKey(keyPath, await passphrase(stated === "test"));
+  return signRelease({ exe, version, schema, notes, released, key: k.key, keyPurpose: k.purpose, keyIdValue: k.key_id, publicHex: k.public, out });
+}
+
+/**
  * The manifest alone, as the app's `manifest::verify` judges it: size caps, signature over the
  * exact bytes, then every field. Returns the parsed manifest. Both this and the app's verifier are
  * run over docs/research/fixtures/manifest-cases.json by their tests, so they can't drift apart unseen.
@@ -323,7 +345,7 @@ export function verifyRelease({ dir, publicHex }) {
   if (exe.length !== m.file.size || exe.length > MAX_EXE) fail("the exe's size doesn't match the manifest");
   if (sha256(exe) !== m.file.sha256) fail("the exe's SHA-256 doesn't match the manifest");
   checkIdentity(exe, m.version);
-  return { version: m.version, schema: m.schema, key_id: m.key_id, key_purpose: purpose, file: m.file, notes: m.notes, dir: resolve(dir) };
+  return { version: m.version, schema: m.schema, released: m.released, key_id: m.key_id, key_purpose: purpose, file: m.file, notes: m.notes, dir: resolve(dir) };
 }
 
 /** The exe's own version resource must say it is AltHarbor `version` (product and file, text and numeric). */
@@ -462,12 +484,8 @@ async function main(argv) {
       return;
     }
     case "sign": {
-      // The file's stated purpose decides the prompt; unlockKey then proves it (it's bound into the encryption).
-      const stated = JSON.parse(readFileSync(resolve(need("key")), "utf8")).purpose;
-      const k = unlockKey(need("key"), await passphrase(false, stated === "test"));
-      const version = sourceVersion();
-      const r = signRelease({ exe: need("exe"), version, schema: sourceSchema(), notes: await sourceNotes(version), key: k.key, keyPurpose: k.purpose, keyIdValue: k.key_id, publicHex: k.public, out: need("out") });
-      console.log(`Signed and verified AltHarbor ${r.version} (schema ${r.schema}, ${r.key_purpose} key ${r.key_id})\n${r.file.name}: ${r.file.size} bytes, SHA-256 ${r.file.sha256}\nFolder: ${r.dir}`);
+      const r = await signFromSource({ exe: need("exe"), keyPath: need("key"), out: need("out"), passphrase: (test) => passphrase(false, test) });
+      console.log(`Signed and verified AltHarbor ${r.version} (schema ${r.schema}, ${r.key_purpose} key ${r.key_id}), released ${r.released}\n${r.file.name}: ${r.file.size} bytes, SHA-256 ${r.file.sha256}\nFolder: ${r.dir}`);
       return;
     }
     case "verify": {

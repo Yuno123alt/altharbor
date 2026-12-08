@@ -96,7 +96,7 @@ function Option({ id, label, hint, more, children, below }: { id: string; label:
 type Chip = { key: string; text: string; edit?: string };
 
 /** Play: who plays (left), where and the launch (right). Two columns when there is room, else stacked. */
-export function LaunchView({ accounts, picked, setPicked, sameServer, setSameServer, draft, setDraft, onAdd, onServers, onPickFavourite, onHome, onAccounts, onSettings, onSessions, staged = null }: {
+export function LaunchView({ accounts, picked, setPicked, sameServer, setSameServer, draft, setDraft, onAdd, onServers, onPickFavourite, onHome, onAccounts, onAccount, onSettings, onSessions, staged = null }: {
   accounts: AccountSummary[];
   picked: number[];
   setPicked: Dispatch<SetStateAction<number[]>>;
@@ -110,6 +110,8 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
   onPickFavourite: (f: Favourite) => void;
   onHome: () => void;
   onAccounts: () => void;
+  /** One account, opened in Accounts (its sign-in again lives there). */
+  onAccount: (id: number) => void;
   onSettings: () => void;
   onSessions: () => void;
   /** Sessions' failed accounts or Home's last launch, reviewed here before anything launches. */
@@ -339,7 +341,7 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
                 </div>
                 <FavouritesRow accounts={accounts} active={draft.favId} onPick={onPickFavourite} />
                 {fav ? (
-                  <ProfileReview title={t("review.title", { name: fav.name })} saved={fav.accountIds} target={fav.target} accounts={accounts} instances={instances} onAccounts={onAccounts} />
+                  <ProfileReview title={t("review.title", { name: fav.name })} saved={fav.accountIds} target={fav.target} accounts={accounts} instances={instances} onAccounts={onAccounts} onAccount={onAccount} />
                 ) : (
                   staged && (
                     <ProfileReview
@@ -351,6 +353,7 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
                       accounts={accounts}
                       instances={instances}
                       onAccounts={onAccounts}
+                      onAccount={onAccount}
                     />
                   )
                 )}

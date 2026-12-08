@@ -434,10 +434,28 @@ pub fn accounts_remove(app: AppHandle, s: State<'_, App>, ids: Vec<i64>) -> Resu
     Ok(())
 }
 
+/// Records the account's current ban, or clears an old one. A failed check leaves what was known:
+/// the ban answer's shape is unverified, so it must never break the sign-in check.
+async fn scan_ban(s: &App, id: i64, cookie: &Secret) {
+    match s.api.ban(id, cookie).await {
+        Ok(ban) => {
+            let ban = ban.map(|b| AccountBan { reason: b.reason, ends_at: b.ends_at });
+            if let Err(e) = s.db.set_ban(id, ban.as_ref()) {
+                log::warn!("could not store the ban state of account {id}: {e}");
+            }
+        }
+        Err(e) => log::debug!("ban check of account {id} failed: {e}"),
+    }
+}
+
 /// Checks each cookie with Roblox (one at a time; the API client throttles).
 /// `None` checks every account. Returns the full, updated list.
 #[tauri::command]
 pub async fn accounts_validate(app: AppHandle, s: State<'_, App>, ids: Option<Vec<i64>>) -> Result<Vec<AccountSummary>> {
+    validate_accounts(&app, &s, ids).await
+}
+
+pub(crate) async fn validate_accounts(app: &AppHandle, s: &App, ids: Option<Vec<i64>>) -> Result<Vec<AccountSummary>> {
     let ids = match ids {
         Some(ids) => ids,
         None => s.db.accounts()?.iter().map(|a| a.id).collect(),
@@ -449,13 +467,19 @@ pub async fn accounts_validate(app: AppHandle, s: State<'_, App>, ids: Option<Ve
             Err(AppError::NotFound) => continue,
             r => r?,
         };
-        let cookie = s
-            .vault
-            .decrypt_secret(&cookie_aad(user_id), &blob)
-            .inspect_err(|e| log::warn!("could not decrypt the cookie of account {id}: {e}"))?;
+        // One unreadable cookie must not stop the others from being checked; if none is, its error comes back.
+        let cookie = match s.vault.decrypt_secret(&cookie_aad(user_id), &blob) {
+            Ok(c) => c,
+            Err(e) => {
+                log::warn!("could not decrypt the cookie of account {id}: {e}");
+                last_err = Some(e);
+                continue;
+            }
+        };
         let now = now_ms();
         let stored = match s.api.authenticated_user(id, &cookie).await {
             Ok((u, _)) if u.id == user_id => {
+                scan_ban(s, id, &cookie).await;
                 s.db.set_status(id, AccountStatus::Valid, now, Some(&u.name), Some(&u.display_name))
             }
             // The cookie signs in as someone else (e.g. an account switch in a browser).
@@ -476,7 +500,7 @@ pub async fn accounts_validate(app: AppHandle, s: State<'_, App>, ids: Option<Ve
         }
         answered += 1;
     }
-    accounts_changed(&app);
+    accounts_changed(app);
     match last_err {
         Some(e) if answered == 0 => Err(e),
         _ => s.db.accounts(),
@@ -585,14 +609,16 @@ fn copy_secret(app: &AppHandle, s: &App, secret: Secret) -> Result<()> {
 /// Clears the clipboard if it still holds the last copied cookie.
 pub fn clear_copied_cookie(app: &AppHandle) {
     let s = app.state::<App>();
-    let Some(cookie) = s.copied.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+    let Some(cookie) = s.copied.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        log::debug!("clipboard: nothing copied to clear");
+        return;
+    };
     match app.clipboard().read_text() {
-        Ok(t) if t == cookie.expose() => {
-            if let Err(e) = app.clipboard().clear() {
-                log::warn!("could not clear the copied cookie from the clipboard: {e}");
-            }
-        }
-        Ok(_) => {}
+        Ok(t) if t == cookie.expose() => match app.clipboard().clear() {
+            Ok(()) => log::debug!("clipboard: cleared the copied secret"),
+            Err(e) => log::warn!("could not clear the copied cookie from the clipboard: {e}"),
+        },
+        Ok(_) => log::debug!("clipboard: holds other text; left as it is"),
         Err(e) => log::warn!("could not read the clipboard to clear the copied cookie: {e}"),
     }
 }
@@ -1071,8 +1097,22 @@ pub async fn launch(
     let fps_cap = launch_fps(fps_cap)?;
     // Launches go strictly one at a time.
     let _single = s.bulk.begin_single_launch()?;
-    let gate = Gate::plain(crate::instances::pressure::Entry::Manual);
-    Ok(launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await?.0)
+    // Cancel (`launch_cancel`) ends this launch's wait for its launch delay, before its client starts.
+    let asked = s.bulk.single_cancels();
+    let cancelled = || s.bulk.single_cancels() != asked;
+    let gate = Gate { entry: crate::instances::pressure::Entry::Manual, cancelled: &cancelled, paused: &quiet };
+    match launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await {
+        Ok((info, _)) => Ok(info),
+        Err(AppError::Invalid(_)) if cancelled() => Err(AppError::Cancelled),
+        Err(e) => Err(e),
+    }
+}
+
+/// Cancel on the launch queue of Play or Home: the launch waiting out its launch delay stops (a
+/// client already starting is not closed; Stop all does that).
+#[tauri::command]
+pub fn launch_cancel(s: State<'_, App>) {
+    s.bulk.cancel_single();
 }
 
 /// Why launches are refused while `roblox_install` runs.
@@ -1135,7 +1175,7 @@ pub(crate) async fn launch_tracked(
         let mut parked = None;
         let room = crate::instances::pressure::admit(
             gate.entry,
-            || s.pressure.launch_gate(),
+            || s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(s, gate.entry)),
             || s.bulk.kills() != kills || (gate.cancelled)(),
             |why| {
                 parked.get_or_insert_with(|| s.bulk.park());
@@ -1168,7 +1208,7 @@ pub(crate) async fn launch_tracked(
                     crate::launcher::update::publish(app);
                 }
                 // The holds took a moment: pressure that built up meanwhile is caught here too.
-                match s.pressure.launch_gate() {
+                match s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(s, gate.entry)) {
                     None => break (slot, busy),
                     Some(why) if !gate.entry.waits() => {
                         s.bulk.release(slot);
@@ -1327,6 +1367,18 @@ pub async fn self_update_install(app: AppHandle) -> Result<()> {
 #[tauri::command]
 pub async fn self_update_download(app: AppHandle) -> Result<()> {
     crate::self_update::download(&app).await
+}
+
+/// Asks Roblox's status page now (Settings > About > Check). Only when pressed: nothing polls it.
+#[tauri::command]
+pub async fn roblox_status_check() -> Result<crate::model::RobloxStatus> {
+    crate::roblox_status::check().await
+}
+
+/// Skip (`true`) or restore (`false`) installing the downloaded update when AltHarbor quits.
+#[tauri::command]
+pub fn self_update_postpone(app: AppHandle, postponed: bool) {
+    crate::self_update::postpone(&app, postponed);
 }
 
 /// Stops a running update download; the partial file is deleted.
@@ -2276,7 +2328,7 @@ pub async fn instance_move(
         return Err(AppError::Wait(why));
     }
     // Under resource pressure the client stays: it is never closed for a launch that would have to wait.
-    if let Some(why) = s.pressure.launch_gate() {
+    if let Some(why) = s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(&s, crate::instances::pressure::Entry::Move)) {
         return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
     }
     crate::launcher::launch_check(&s, inst.account_id, &target).await?;
@@ -3293,6 +3345,7 @@ pub async fn backup_export(
             fps_cap: a.fps_cap,
             full_quality: a.full_quality,
             main: a.main,
+            pinned: Some(a.pinned),
             custom_flags: Some(a.custom_flags),
         });
     }
@@ -3421,6 +3474,7 @@ pub async fn backup_import(app: AppHandle, s: State<'_, App>, path: String, pass
                 discord_muted: Some(a.discord_muted),
                 fps_cap: Some(a.fps_cap.unwrap_or(0)),
                 full_quality: Some(a.full_quality),
+                pinned: a.pinned,
                 custom_flags: a.custom_flags.clone(),
                 ..Default::default()
             }),
@@ -3687,6 +3741,9 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if let Some(c) = patch.close_to_tray { v.close_to_tray = c }
     if let Some(s) = patch.skip_splash { v.skip_splash = s }
     if let Some(p) = patch.protect_main { v.protect_main = p }
+    if let Some(h) = patch.hide_usernames { v.hide_usernames = h }
+    if let Some(m) = patch.startup_delay_min { v.startup_delay_min = m.min(30) }
+    if let Some(h) = patch.health_scan_hours { v.health_scan_hours = h.min(168) }
     if let Some(m) = patch.mute_on_launch { v.mute_on_launch = m }
     if let Some(k) = patch.keep_awake { v.keep_awake = k }
     if let Some(l) = patch.window_layout { v.window_layout = l }
@@ -3707,6 +3764,8 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     if let Some(a) = patch.auto_update { v.auto_update = a }
     let self_update = patch.self_update.filter(|&u| u != v.self_update);
     if let Some(u) = self_update { v.self_update = u }
+    let auto_install = patch.auto_install.filter(|&a| a != v.auto_install);
+    if let Some(a) = auto_install { v.auto_install = a }
     if let Some(p) = patch.discord_presence { v.discord_presence = p }
     if let Some(o) = patch.online_count { v.online_count = o }
     if let Some(r) = patch.rolimons_values { v.rolimons_values = r }
@@ -3763,6 +3822,9 @@ pub fn settings_set(app: AppHandle, s: State<'_, App>, patch: SettingsPatch) -> 
     }
     if let Some(u) = self_update {
         crate::self_update::switched(&app, u);
+    }
+    if auto_install.is_some() {
+        crate::self_update::auto_switched(&app);
     }
     Ok(v)
 }

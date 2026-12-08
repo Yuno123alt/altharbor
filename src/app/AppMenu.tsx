@@ -7,6 +7,7 @@ import { DISCORD_INVITE, SHOW_UPSTREAM_LINKS } from "../features/donate/links";
 import { Icon, Logo } from "../ui/Icon";
 import { MenuItem, MenuSeparator, Popover, useAnchor } from "../ui/Popover";
 import { toastError } from "../ui/Toast";
+import { pillLens } from "./glassLens";
 import { KillAllButton } from "./KillAll";
 import { requestNavigation } from "./navigation";
 
@@ -31,7 +32,7 @@ export function AppMenu({ unlocked, vaultMode, onRefresh, onDonate }: {
   const id = "app-menu";
   return (
     <>
-      <button type="button" className="app-menu-btn" popoverTarget={id} style={anchor.style} aria-label="AltHarbor" aria-haspopup="menu" aria-expanded={open}>
+      <button type="button" ref={pillLens} className="app-menu-btn" popoverTarget={id} style={anchor.style} aria-label="AltHarbor" aria-haspopup="menu" aria-expanded={open}>
         <Logo />
         <span className="wordmark">AltHarbor</span>
         <Icon name="chevron" size={12} className="app-menu-chevron" />

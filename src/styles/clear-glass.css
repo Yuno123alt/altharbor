@@ -1,3 +1,11 @@
+/* The pointer's glow and tilt belong to the element they are set on (glassLens.ts, Harbor.tsx). Not inherited, so
+   moving the pointer restyles one element rather than a panel's whole subtree, and the controls inside a lit panel
+   (or the Menu) keep their own glow and tilt instead of the panel's. "*" keeps each rule's var() fallback. */
+@property --glass-x { syntax: "*"; inherits: false; }
+@property --glass-y { syntax: "*"; inherits: false; }
+@property --glass-rx { syntax: "*"; inherits: false; }
+@property --glass-ry { syntax: "*"; inherits: false; }
+
 @layer views {
   .hb-menu-anchor {
     display: flex;
@@ -29,7 +37,16 @@
       --glass-scene: #1b4a80;
       --glass-arc: #85ccff5e;
       --glass-rim-fill: #1e4a8066;
-      --glass-frost: #142f55e0;
+      --glass-frost: #142f55bd;
+      /* Directional rim (as the approved design's): bright where the light comes from (top left), faint opposite, and a
+         hairline instead of an even outline. Tiles sit on the Menu's glass with a light fill, not a painted slab. */
+      --glass-spec: #f5fbffc7;
+      --glass-spec-lo: #9ccfff2e;
+      --glass-hair: #badeff1f;
+      --glass-sheen: #d6ecff1f;
+      --glass-tile-fill: #2a4a7a42;
+      --glass-link: #9fd0f7;
+      --glass-caustic: #8fd0ff59;
     }
 
     :root[data-skin="harbor"][data-material="glass"][data-theme="light"] {
@@ -44,7 +61,14 @@
       --glass-scene: #c3dcf4;
       --glass-arc: #5399d382;
       --glass-rim-fill: #e9f5ff8c;
-      --glass-frost: #e6f2fff0;
+      --glass-frost: #e6f2ffc4;
+      --glass-spec: #ffffff;
+      --glass-spec-lo: #2c5c9c3d;
+      --glass-hair: #284a8224;
+      --glass-sheen: #ffffffb3;
+      --glass-tile-fill: #ffffff52;
+      --glass-link: #2350d8;
+      --glass-caustic: #ffffffd9;
     }
 
     :root[data-skin="harbor"][data-material="glass"] {
@@ -55,24 +79,56 @@
           linear-gradient(145deg, var(--glass-scene), var(--ground) 82%);
       }
 
-      & :is(.hb-menu-btn, .menu.hb-menu) {
+      /* The Menu pill's face, also worn by the title bar's AltHarbor dropdown (same size, logo, name and chevron). */
+      & :is(.hb-menu-btn, .menu.hb-menu, .app-menu-btn) {
         color: var(--glass-ink);
         background:
           radial-gradient(ellipse 240px 150px at var(--glass-x, 25%) var(--glass-y, 0%), var(--glass-light), transparent),
           linear-gradient(148deg, transparent 42%, var(--glass-light) 47%, transparent 64%),
           var(--glass-fill);
-        box-shadow:
-          inset 0 1px 0 var(--glass-rim),
-          inset 0 0 0 1px var(--glass-edge),
-          inset 0 -2px 6px var(--glass-light),
-          var(--shadow-pop);
-        backdrop-filter: var(--glass-lens,) blur(var(--glass-blur, 16px)) saturate(140%);
+        box-shadow: var(--glass-rim-dir), var(--shadow-pop);
+        backdrop-filter: var(--glass-lens,) blur(var(--glass-blur, 16px)) saturate(160%);
       }
-      & .hb-menu-btn {
+      /* The large face: brightest along the top, dimmer down the left, faint at the bottom right. */
+      & .menu.hb-menu {
+        --glass-rim-dir:
+          inset 0 1.5px 0 var(--glass-spec),
+          inset 1.5px 0 0 color-mix(in srgb, var(--glass-spec) 40%, transparent),
+          inset -1px -1px 0 var(--glass-spec-lo),
+          inset 0 0 0 1px var(--glass-hair),
+          inset 0 18px 30px -24px var(--glass-spec);
+      }
+      /* Pills and tiles: the approved design's rim, a 1 px gradient border that catches light at the top left and fades
+         along each edge (not an even outline). The face itself keeps a hairline and a soft top glow. */
+      & :is(.hb-menu-btn, .app-menu-btn) {
+        --glass-rim-dir: inset 0 -7px 10px -8px var(--glass-caustic), inset 0 12px 16px -14px var(--glass-spec);
+        background-image:
+          radial-gradient(ellipse 240px 150px at var(--glass-x, 25%) var(--glass-y, 0%), var(--glass-light), transparent),
+          linear-gradient(180deg, var(--glass-sheen) 0%, transparent 52%),
+          linear-gradient(148deg, transparent 42%, var(--glass-light) 47%, transparent 64%);
+      }
+      & :is(.hb-menu-btn, .app-menu-btn, .hb-menu .hb-tile) {
+        position: relative;
+      }
+      & :is(.hb-menu-btn, .app-menu-btn, .hb-menu .hb-tile)::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        padding: 1px;
+        border-radius: inherit;
+        background: linear-gradient(150deg, var(--glass-spec) 0%, color-mix(in srgb, var(--glass-spec) 30%, transparent) 24%, transparent 48%, transparent 72%, var(--glass-spec-lo) 100%);
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        pointer-events: none;
+      }
+      & :is(.hb-menu-btn, .app-menu-btn) {
         --glass-blur: 2px;
       }
-      & .hb-menu-btn:not([aria-expanded="true"]) {
+      & :is(.hb-menu-btn, .app-menu-btn):not([aria-expanded="true"]) {
         --glass-fill: var(--glass-rim-fill);
+      }
+      & .app-menu-btn .app-menu-chevron {
+        color: var(--glass-muted);
       }
       /* As in the approved example: a clear rim where the lens bends the backdrop, a frosted centre for reading.
          The frost is painted (not a second backdrop filter, which would see nothing inside this one). */
@@ -109,22 +165,41 @@
         color: var(--glass-muted);
       }
       & .hb-menu .hb-tile {
+        --glass-rim-dir: inset 0 -6px 9px -8px color-mix(in srgb, var(--glass-caustic) 60%, transparent);
+      }
+      /* Small glass (the Esc keycap, the switch track, What's new's hover face): a lit top edge, no outline. */
+      & .hb-menu :is(kbd, .hb-menu-material .seg-group) {
+        --glass-rim-dir: inset 0 1px 0 color-mix(in srgb, var(--glass-spec) 65%, transparent), inset 0 -1px 0 var(--glass-spec-lo), inset 0 0 0 1px var(--glass-hair);
+      }
+      & .hb-menu .hb-tile {
         color: var(--glass-ink);
-        background: linear-gradient(155deg, var(--glass-tile-bright), var(--glass-tile) 70%);
-        box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge);
+        background: linear-gradient(155deg, var(--glass-sheen), transparent 55%), var(--glass-tile-fill);
+        box-shadow: var(--glass-rim-dir);
       }
       & .hb-menu .hb-tile:hover,
       & .hb-menu .hb-tile[aria-current="page"] {
-        background: linear-gradient(155deg, var(--glass-tile-bright), var(--glass-tile));
+        background: linear-gradient(155deg, var(--glass-sheen), transparent 75%), var(--glass-tile-fill);
       }
       & .hb-menu .hb-tile[data-tilting] {
         background:
-          radial-gradient(ellipse 90px 54px at var(--glass-x) var(--glass-y), var(--glass-light), transparent),
-          linear-gradient(155deg, var(--glass-tile-bright), var(--glass-tile));
+          radial-gradient(ellipse 110px 60px at var(--glass-x) var(--glass-y), var(--glass-light), transparent),
+          linear-gradient(155deg, var(--glass-sheen), transparent 75%),
+          var(--glass-tile-fill);
+      }
+      /* The Esc keycap: a small piece of the same glass, so it still reads as a key. */
+      & .hb-menu .hb-menu-head kbd {
+        color: var(--glass-ink);
+        background: var(--glass-tile-fill);
+        box-shadow: var(--glass-rim-dir);
+      }
+      /* What's new is a link: the link colour, and its hover face moves with it (the button box stays flat and clear). */
+      & #harbor-menu .hb-menu-foot .hb-link {
+        color: var(--glass-link);
+        background: none;
       }
       & .hb-menu-material .seg-group {
-        background: var(--glass-tile);
-        box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge);
+        background: var(--glass-tile-fill);
+        box-shadow: var(--glass-rim-dir);
       }
       & .hb-menu-material .seg {
         color: var(--glass-ink);
@@ -236,11 +311,21 @@
           inset 0 0 0 1px var(--glass-edge),
           0 10px 30px -18px #0009;
         backdrop-filter: var(--glass-lens,) blur(6px) saturate(130%);
+        /* The lens comes back only once a closing Menu or dialog has faded (260 ms): restoring it on every large panel at
+           once mid-fade dropped two frames per close over Lab (three lens panels, 1.25 M px), in WebView2. */
+        transition: backdrop-filter 0s 260ms allow-discrete;
       }
       /* Under an open Menu or dialog the panels keep blur only: a lens seen through another lens re-rendered every
          frame and halved the frame rate on Play (Chromium, Intel GPU). They sit behind frost then, so nothing shows. */
       &:has(#harbor-menu:popover-open, dialog[open]) .app :is(.hb-panel, .panel):not(#_) {
         backdrop-filter: blur(6px) saturate(130%);
+        transition-delay: 0s;
+      }
+      /* The queue's header band sits on the panel's own glass: a second translucent fill drew a hard seam across the
+         panel, the backdrop showing through two layers above the line and one below. (Sticky table heads keep theirs:
+         rows scroll under them.) */
+      & .app .hb-queue-head {
+        background: none;
       }
       & .app .hb-banner {
         background: color-mix(in srgb, var(--warn) 10%, var(--glass-solid));
@@ -249,7 +334,7 @@
          and a soft drop. Quiet controls (ghost buttons, icon keys, filter chips) take it on hover. Pressed, picked and
          disabled states keep their own look; the Menu styles its own controls. */
       & :where(:not(#harbor-menu *)):is(.btn:not(.btn-primary, .btn-ghost, [aria-pressed="true"], [aria-expanded="true"]), .preset, .seg-group),
-      & :where(:not(#harbor-menu *)):is(.btn-ghost, .wc, .app-menu-btn, .chip:not([aria-pressed="true"], [data-on]), .menu-item:not(:disabled)):is(:hover, [aria-expanded="true"], [data-glass-tilt]) {
+      & :where(:not(#harbor-menu *)):is(.btn-ghost, .wc, .chip:not([aria-pressed="true"], [data-on]), .menu-item:not(:disabled)):is(:hover, [aria-expanded="true"], [data-tilting]) {
         background:
           radial-gradient(ellipse 120px 70px at var(--glass-x, 30%) var(--glass-y, -20%), var(--glass-light), transparent 70%),
           linear-gradient(155deg, color-mix(in srgb, var(--glass-tile-bright) 65%, transparent), var(--glass-tile) 75%);
@@ -351,53 +436,214 @@
   @media (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
       :root[data-skin="harbor"][data-material="glass"]:not([data-rm]) {
-        & :is(.hb-menu-btn, .menu.hb-menu) {
-          transform: perspective(900px) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
+        /* The approved design's pill depth (420 px): at 900 px its corners moved about 1 px and the lean barely showed; at
+           420 px about 2 px. */
+        & .hb-menu-btn {
+          transform: perspective(420px) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
         }
-        /* Page panels and controls under the pointer (glassLens.ts sets data-glass-tilt until they are flat again).
-           The list keeps the controls' own transitions. */
-        & [data-glass-tilt] {
+        /* Keep the popover and its hit areas flat. Transform only the glass and the visible content. */
+        & .menu.hb-menu:not(#_) {
+          --menu-rx: var(--glass-rx, 0deg);
+          --menu-ry: var(--glass-ry, 0deg);
+          --menu-gx: var(--glass-x, 25%);
+          --menu-gy: var(--glass-y, 0%);
+          overflow: visible;
+          /* The body takes the Menu's padding, so the lean (whose pointer handlers are on the body, Harbor.tsx) covers
+             the whole face. Before, the 16-20 px band around it, just right of Monitor and Lab, dropped the lean, and
+             crossing those edges switched the whole Menu's lean off and on. */
+          padding: 0;
+          background: none;
+          box-shadow: none;
+          backdrop-filter: none;
+        }
+        & .menu.hb-menu > .hb-menu-body {
+          padding: 16px 20px 14px;
+        }
+        /* Only short windows need it to scroll (the Menu needs about 610 px); the body's own padding keeps room around
+           its leaning words and tiles inside the scroll clip. */
+        @media (max-height: 640px) {
+          & .menu.hb-menu > .hb-menu-body {
+            max-height: calc(100vh - 64px);
+            overflow-y: auto;
+          }
+        }
+        & .menu.hb-menu::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -2;
+          border-radius: inherit;
+          pointer-events: none;
+          background:
+            radial-gradient(ellipse 240px 150px at var(--menu-gx) var(--menu-gy), var(--glass-light), transparent),
+            linear-gradient(148deg, transparent 42%, var(--glass-light) 47%, transparent 64%),
+            var(--glass-fill);
+          box-shadow: var(--glass-rim-dir), var(--shadow-pop);
+          backdrop-filter: var(--glass-lens,) blur(var(--glass-blur, 16px)) saturate(160%);
+        }
+        & .menu.hb-menu::before,
+        & .menu.hb-menu::after {
+          transform: perspective(900px) rotateX(var(--menu-rx)) rotateY(var(--menu-ry));
+          /* Harbor.tsx eases the Menu's tilt once a frame; a transition here would hold still while the pointer moves. */
+          transition: none;
+        }
+        /* glassLens.ts eases the angle once a frame, following and settling alike, so `transform` never transitions
+           here: a transition restarted on every pointer move lagged and kept leaning the old way. Keep the other
+           control transitions. */
+        & [data-glass-tilt]:where(:not(.dlg, #app-menu)) {
           transform: perspective(var(--glass-persp, 600px)) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
           transition:
-            transform 200ms ease-out,
+            transform 0s,
             background-color var(--dur-fast) var(--ease-out),
             color var(--dur-fast) var(--ease-out),
             box-shadow var(--dur-fast) var(--ease-out),
             scale var(--dur-fast) var(--ease-out),
             opacity var(--dur-fast) var(--ease-out);
         }
-        & [data-glass-tilt][data-tilting] {
-          transition-duration: 90ms, var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
+        /* Icon keys press in 70 ms. */
+        & .wc[data-glass-tilt]:active {
+          transition-duration: 0s, var(--dur-fast), var(--dur-fast), var(--dur-fast), 70ms, var(--dur-fast);
+        }
+        /* An open dialog tilts on `transform` while its open and close animation keeps opacity, translate and scale
+           (overlays.css); closing drops the tilt, so the exit runs on the dialog's own transitions. */
+        & .dlg[open][data-glass-tilt] {
+          transform: perspective(1600px) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
+          transition:
+            opacity var(--dur-base) var(--ease-out),
+            translate var(--dur-spring) var(--spring),
+            scale var(--dur-spring) var(--spring),
+            overlay var(--dur-base) allow-discrete,
+            display var(--dur-base) allow-discrete;
+        }
+        /* The AltHarbor menu: its glass moves to a layer behind the items, and only that layer tilts (glassLens.ts), so
+           the items and their hit areas stay flat. Same frost, rim and shadow as the other floating surfaces. */
+        & #app-menu {
+          /* --glass-rx/ry don't inherit (registered), so hand them to the glass layer, as the Harbor Menu does. */
+          --app-menu-rx: var(--glass-rx, 0deg);
+          --app-menu-ry: var(--glass-ry, 0deg);
+          overflow: visible;
+          background: none;
+          box-shadow: none;
+          backdrop-filter: none;
+        }
+        & #app-menu::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          border-radius: inherit;
+          pointer-events: none;
+          background: var(--glass-float);
+          box-shadow:
+            inset 0 1px 0 var(--glass-panel-rim),
+            inset 0 0 0 1px var(--glass-edge),
+            var(--shadow-dialog);
+          backdrop-filter: blur(18px) saturate(140%);
+          transform: perspective(600px) rotateX(var(--app-menu-rx)) rotateY(var(--app-menu-ry));
+        }
+        /* Hold to stop all is a framed face on that glass: flat, it read as apart from the tilting glass around it. It
+           leans with the glass, on the same timing, and adds its own tilt under the pointer (glassLens.ts). */
+        & #app-menu .hold-btn {
+          transform:
+            perspective(600px) rotateX(var(--app-menu-rx)) rotateY(var(--app-menu-ry))
+            perspective(var(--glass-persp, 600px)) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
+          transition:
+            background-color var(--dur-fast) var(--ease-out),
+            color var(--dur-fast) var(--ease-out),
+            box-shadow var(--dur-fast) var(--ease-out),
+            scale var(--dur-fast) var(--ease-out),
+            opacity var(--dur-fast) var(--ease-out);
         }
         & :is(.hb-panel, .panel)[data-glass-tilt] {
           --glass-persp: 1600px;
         }
+        /* The AltHarbor pill is short: at the default depth its lean moved its ends under half a pixel (unseen), and at
+           400 px it still read as flat. At 320 px and 3.5° its ends differ 2.6 % in size, gentler than the Menu pill's 3.1 %.
+           glassLens.ts eases it once a frame. */
+        & .app-menu-btn[data-glass-tilt] {
+          --glass-persp: 320px;
+          transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+        }
         & .hb-menu-btn {
-          transition: transform 220ms ease-out;
+          transition: none;
         }
-        & .menu.hb-menu:popover-open {
+        /* Shared Menu lean first, then local tilt. Harbor.tsx eases both once a frame, for the glass and its visible content
+           alike, so nothing here transitions the transform. */
+        & #harbor-menu :is(.hb-menu-head, .hb-menu-sub, .hb-menu-foot > .hb-faint, .hb-tile, .hb-menu-face),
+        & #harbor-menu .hb-menu-material .seg-group::before {
+          transform:
+            translate(var(--lean-dx, 0px), var(--lean-dy, 0px))
+            perspective(900px) rotateX(var(--menu-rx)) rotateY(var(--menu-ry))
+            translate(calc(-1 * var(--lean-dx, 0px)), calc(-1 * var(--lean-dy, 0px)))
+            perspective(var(--tile-perspective, 600px)) rotateX(var(--glass-rx, 0deg)) rotateY(var(--glass-ry, 0deg));
+          transition: none;
+        }
+        /* One depth for every tile, so a short More tools tile leans as much as a tall Navigate one (350 and 450 px made
+           the short ones lean harder). The footer's faces are small: a nearer depth keeps their own tilt visible. */
+        & #harbor-menu .hb-menu-face {
+          --tile-perspective: 260px;
+        }
+        & #harbor-menu .hb-tile-hit > .hb-tile {
+          pointer-events: none;
+        }
+        & #harbor-menu .hb-tile-hit {
+          cursor: pointer;
+        }
+        & #harbor-menu .hb-tile-hit:hover > .hb-tile:not([aria-current="page"]) {
+          background: linear-gradient(155deg, var(--glass-tile-bright), var(--glass-tile));
+        }
+        /* Native button boxes stay flat, including the style options at the right edge of the Menu. */
+        & #harbor-menu .hb-menu-face {
+          display: inline-block;
+          pointer-events: none;
+        }
+        & #harbor-menu .hb-menu-material .seg-group {
+          background: none;
+          box-shadow: none;
+        }
+        & #harbor-menu .hb-menu-material .seg-group::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          background: var(--glass-tile-fill);
+          box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glass-spec) 65%, transparent), inset 0 -1px 0 var(--glass-spec-lo), inset 0 0 0 1px var(--glass-hair);
+          pointer-events: none;
+        }
+        & #harbor-menu .hb-menu-material .seg-thumb {
+          opacity: 0;
+        }
+        & #harbor-menu .hb-menu-material .seg:not(#_) {
+          padding: 0;
+          background: none;
+          box-shadow: none;
+        }
+        & #harbor-menu .hb-menu-material .hb-menu-face {
+          display: grid;
+          place-items: center;
+          min-height: inherit;
+          padding: 0 12px;
+          border-radius: var(--r-pill);
+        }
+        /* What's new: the padding and the hover face sit on the moving face, so the highlight tilts with the words. */
+        & #harbor-menu .hb-menu-foot .hb-link:not(#_) {
+          padding: 0;
+          background: none;
+        }
+        & #harbor-menu .hb-menu-foot .hb-link > .hb-menu-face {
+          padding: 4px 8px;
+          border-radius: var(--r-sm);
           transition:
-            opacity var(--dur-fast) var(--ease-out),
-            scale var(--dur-spring) var(--spring),
-            translate var(--dur-spring) var(--spring),
-            transform 220ms ease-out,
-            overlay var(--dur-fast) allow-discrete,
-            display var(--dur-fast) allow-discrete;
+            background-color var(--dur-fast) var(--ease-out),
+            box-shadow var(--dur-fast) var(--ease-out);
         }
-        & .menu.hb-menu[data-tilting]:popover-open {
-          transition-duration: var(--dur-fast), var(--dur-spring), var(--dur-spring), 100ms, var(--dur-fast), var(--dur-fast);
+        & #harbor-menu .hb-menu-foot .hb-link:hover > .hb-menu-face {
+          background-color: var(--glass-tile-fill);
+          box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glass-spec) 65%, transparent), inset 0 -1px 0 var(--glass-spec-lo), inset 0 0 0 1px var(--glass-hair);
         }
-        & .hb-menu-btn[data-tilting] {
-          transition-duration: 100ms;
-        }
-        & .hb-menu :is(.hb-tile-hit, .hb-menu-control-hit) > * {
-          --glass-rx: 0deg;
-          --glass-ry: 0deg;
-          transform: perspective(450px) rotateX(var(--glass-rx)) rotateY(var(--glass-ry));
-          transition: transform 200ms ease-out;
-        }
-        & .hb-menu :is(.hb-tile-hit, .hb-menu-control-hit) > [data-tilting] {
-          transition-duration: 90ms;
+        & #harbor-menu .hb-menu-material .seg[aria-pressed="true"] > .hb-menu-face {
+          background: var(--glass-primary-face);
+          box-shadow: inset 0 1px 0 var(--glass-primary-rim), inset 0 0 0 1px var(--glass-primary-edge);
         }
       }
     }

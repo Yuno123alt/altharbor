@@ -13,7 +13,7 @@ use rusqlite_migration::{M, Migrations};
 
 use crate::commands::now_ms;
 use crate::error::{AppError, Result};
-use crate::model::{AccountPatch, AccountStatus, AccountSummary, Crash, CrashKind, Group, GroupInput, PlaytimeRow, ServerVisit, Settings, VaultMode};
+use crate::model::{AccountBan, AccountPatch, AccountStatus, AccountSummary, Crash, CrashKind, Group, GroupInput, PlaytimeRow, ServerVisit, Settings, VaultMode};
 use crate::vault::{Kdf, RecoveryRecord, VaultRecord};
 
 /// What `upsert_account` writes. `cookie` is the encrypted blob.
@@ -94,6 +94,8 @@ pub struct FavouriteRow {
 const PUBLIC_GUARD_OFF_ONCE: &str = "public_guard_default_v2";
 /// Set once `Db::background_cover_once` has run.
 const BACKGROUND_COVER_ONCE: &str = "background_cover_v2";
+/// Set once `auto_install` has been decided for this profile (`auto_install_once`).
+const AUTO_INSTALL_ONCE: &str = "auto_install_v1";
 const MAX_ALIAS: usize = 64;
 const MAX_NOTES: usize = 2000;
 pub const MAX_GROUP_NAME: usize = 40;
@@ -119,7 +121,7 @@ const ACCOUNT_SELECT: &str = "SELECT a.id, a.user_id, a.username, a.display_name
      (SELECT group_concat(ag.group_id ORDER BY g.sort_order, g.id) \
         FROM account_groups ag JOIN groups g ON g.id = ag.group_id WHERE ag.account_id = a.id), \
      a.status, a.status_checked_at, a.created_at, a.allow_disconnect, a.launch_args, a.discord_muted, a.fps_cap, a.full_quality, a.is_main, \
-     a.custom_flags \
+     a.custom_flags, a.pinned, a.ban_reason, a.ban_end, COALESCE(a.cookie_at, a.created_at) \
      FROM accounts a";
 
 const GROUP_SELECT: &str = "SELECT id, name, color, sort_order FROM groups";
@@ -154,6 +156,8 @@ impl Db {
         conn.busy_timeout(Duration::from_secs(5))?;
         // secure_delete: freed pages (removed cookies, old key wraps) are zeroed, not left behind.
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;")?;
+        // Migrations set user_version: 0 means this profile is being created now.
+        let fresh = conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0;
         migrations()
             .to_latest(&mut conn)
             .map_err(|e| {
@@ -163,7 +167,33 @@ impl Db {
         let db = Db { conn: Mutex::new(conn), file };
         db.public_guard_off_once()?;
         db.background_cover_once()?;
+        db.auto_install_once(fresh)?;
         Ok(db)
+    }
+
+    /// Automatic installation is on by default only for profiles created with it. A profile from
+    /// before keeps what it chose: checking only (or not at all), never installing by itself.
+    fn auto_install_once(&self, fresh: bool) -> Result<()> {
+        if self.setting_value(AUTO_INSTALL_ONCE)?.is_some() {
+            return Ok(());
+        }
+        if fresh {
+            // New profiles check for updates and install them on quit; the defaults (also what
+            // unreadable settings fall back to) keep both off.
+            self.save_settings(&Settings { self_update: true, auto_install: true, ..Settings::default() })?;
+        } else {
+            let mut s = match self.setting_value("settings")? {
+                None => Settings::default(),
+                Some(j) => match serde_json::from_str::<Settings>(&j) {
+                    Ok(s) => s,
+                    // Corrupt settings are left for `settings` to report; decided on a later start.
+                    Err(_) => return Ok(()),
+                },
+            };
+            s.auto_install = false;
+            self.save_settings(&s)?;
+        }
+        self.set_setting_value(AUTO_INSTALL_ONCE, Some("1"))
     }
 
     /// The public-network guard is off by default now. A stored "guard on" can't be told apart
@@ -338,7 +368,7 @@ impl Db {
     pub fn accounts(&self) -> Result<Vec<AccountSummary>> {
         let c = self.conn();
         // The MAIN account first, everywhere accounts are listed.
-        let mut st = c.prepare(&format!("{ACCOUNT_SELECT} ORDER BY a.is_main DESC, a.sort_order, a.id"))?;
+        let mut st = c.prepare(&format!("{ACCOUNT_SELECT} ORDER BY a.is_main DESC, a.pinned DESC, a.sort_order, a.id"))?;
         Ok(st.query_map([], account_row)?.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -421,8 +451,14 @@ impl Db {
     }
 
     pub fn set_cookie(&self, id: i64, blob: &[u8]) -> Result<()> {
-        let sql = "UPDATE accounts SET cookie = ?2, updated_at = ?3 WHERE id = ?1";
+        let sql = "UPDATE accounts SET cookie = ?2, updated_at = ?3, cookie_at = ?3 WHERE id = ?1";
         found(self.conn().execute(sql, params![id, blob, now_ms()])?)
+    }
+
+    /// The ban Roblox reported for the account, or `None` once it has none.
+    pub fn set_ban(&self, id: i64, ban: Option<&AccountBan>) -> Result<()> {
+        let sql = "UPDATE accounts SET ban_reason = ?2, ban_end = ?3 WHERE id = ?1";
+        found(self.conn().execute(sql, params![id, ban.map(|b| b.reason.as_str()), ban.and_then(|b| b.ends_at)])?)
     }
 
     /// Also refreshes username / display name when given.
@@ -549,8 +585,9 @@ impl Db {
             if let Some(p) = &a.patch {
                 update_on(&tx, id, p)?;
             }
-            // Only ever marks: a backup's non-MAIN row doesn't unmark this PC's MAIN.
-            if a.main {
+            // Only ever marks, and only on a PC without a MAIN: a backup never takes MAIN away from this PC's.
+            let has_main: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM accounts WHERE is_main = 1)", [], |r| r.get(0))?;
+            if a.main && !has_main {
                 update_on(&tx, id, &AccountPatch { main: Some(true), ..Default::default() })?;
             }
             if existing.is_some() { n.updated += 1 } else { n.added += 1 }
@@ -841,6 +878,8 @@ fn migrations() -> Migrations<'static> {
         M::up(include_str!("migrations/013_custom_flags.sql")),
         M::up(include_str!("migrations/014_playtime.sql")),
         M::up(include_str!("migrations/015_account_passwords.sql")),
+        M::up(include_str!("migrations/016_pinned.sql")),
+        M::up(include_str!("migrations/017_ban_cookie_age.sql")),
     ])
 }
 
@@ -895,6 +934,9 @@ fn account_row(r: &Row) -> rusqlite::Result<AccountSummary> {
         fps_cap: r.get(16)?,
         full_quality: r.get(17)?,
         main: r.get(18)?,
+        pinned: r.get(20)?,
+        ban: r.get::<_, Option<String>>(21)?.map(|reason| AccountBan { reason, ends_at: r.get(22).ok().flatten() }),
+        cookie_at: r.get(23)?,
         custom_flags: {
             let json: Option<String> = r.get(19)?;
             json.and_then(|j| serde_json::from_str(&j).inspect_err(|e| log::warn!("account custom flags unreadable, none used: {e}")).ok()).unwrap_or_default()
@@ -920,7 +962,8 @@ fn upsert_on(c: &Connection, a: &NewAccount) -> Result<i64> {
                  ?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM accounts), ?7, ?7) \
          ON CONFLICT (user_id) DO UPDATE SET username = excluded.username, \
          display_name = excluded.display_name, cookie = excluded.cookie, status = excluded.status, \
-         status_checked_at = excluded.status_checked_at, updated_at = excluded.updated_at \
+         status_checked_at = excluded.status_checked_at, updated_at = excluded.updated_at, \
+         cookie_at = excluded.updated_at \
          RETURNING id";
     let p = params![a.user_id, a.username, a.display_name, a.cookie, a.status.as_str(), a.checked_at, now_ms()];
     Ok(c.query_row(sql, p, |r| r.get(0))?)
@@ -967,6 +1010,9 @@ fn update_on(tx: &Connection, id: i64, patch: &AccountPatch) -> Result<()> {
     if let Some(v) = &patch.custom_flags {
         let json = if v.is_empty() { None } else { Some(serde_json::to_string(v).map_err(|e| AppError::Internal(e.to_string()))?) };
         tx.execute("UPDATE accounts SET custom_flags = ?2 WHERE id = ?1", params![id, json])?;
+    }
+    if let Some(v) = patch.pinned {
+        tx.execute("UPDATE accounts SET pinned = ?2 WHERE id = ?1", params![id, v])?;
     }
     if let Some(v) = patch.main {
         // One MAIN: marking this one unmarks any other.
@@ -1129,6 +1175,10 @@ mod tests {
         let f = db.save_favourite(None, "f", b"t", &[a, b], false).unwrap();
         db.remove_accounts(&[b]).unwrap();
         assert_eq!(db.favourites().unwrap().iter().find(|x| x.id == f).unwrap().account_ids, [a]);
+        // Its last account gone, the profile stays: destination only, its destination kept.
+        db.remove_accounts(&[a]).unwrap();
+        let left = db.favourites().unwrap().into_iter().find(|x| x.id == f).unwrap();
+        assert_eq!((left.account_ids.len(), left.target.as_slice()), (0, &b"t"[..]));
         let c = add(3);
         assert!(c > b, "{c} after {b}");
         // The same user added again is new too, and an update keeps its id.
@@ -1172,6 +1222,44 @@ mod tests {
         assert!(db.accounts().unwrap().is_empty());
         assert!(db.groups().unwrap().is_empty());
         assert!(db.vault_record().unwrap().is_none());
+    }
+
+    #[test]
+    fn automatic_install_is_on_only_for_new_profiles_and_choices_stay() {
+        let dir = std::env::temp_dir().join(format!("roalt-test-{}", uuid::Uuid::new_v4()));
+        // A new profile: on, and still on after a restart.
+        let fresh = dir.join("fresh").join("roalt.db");
+        let new = Db::open(&fresh).unwrap().settings().unwrap();
+        assert!(new.self_update && new.auto_install, "new profile: checks and automatic installation on");
+        assert!(!Settings::default().self_update && !Settings::default().auto_install, "unreadable settings fall back to off");
+        assert!(Db::open(&fresh).unwrap().settings().unwrap().auto_install, "new profile after a restart: on");
+        // Profiles from before the switch, as an older AltHarbor stored them (no autoInstall key).
+        for (name, checks) in [("check-only", true), ("checks-off", false)] {
+            let path = dir.join(name).join("roalt.db");
+            {
+                let db = Db::open(&path).unwrap();
+                db.set_setting_value(AUTO_INSTALL_ONCE, None).unwrap();
+                let old = format!(r#"{{"selfUpdate":{checks},"autoLockMinutes":7}}"#);
+                db.set_setting_value("settings", Some(&old)).unwrap();
+            }
+            let s = Db::open(&path).unwrap().settings().unwrap();
+            assert!(!s.auto_install, "{name}: never becomes automatic by itself");
+            assert_eq!((s.self_update, s.auto_lock_minutes), (checks, 7), "{name}: its other choices stay");
+            // Turned on later: stays on (the change happens once).
+            let db = Db::open(&path).unwrap();
+            db.save_settings(&Settings { auto_install: true, ..s }).unwrap();
+            drop(db);
+            assert!(Db::open(&path).unwrap().settings().unwrap().auto_install, "{name}: a later choice stays");
+        }
+        // A profile from before that never saved settings checks only, too.
+        let bare = dir.join("bare").join("roalt.db");
+        {
+            let db = Db::open(&bare).unwrap();
+            db.set_setting_value(AUTO_INSTALL_ONCE, None).unwrap();
+            db.conn().execute("DELETE FROM settings WHERE key = 'settings'", []).unwrap();
+        }
+        assert!(!Db::open(&bare).unwrap().settings().unwrap().auto_install);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1323,6 +1411,55 @@ mod tests {
     }
 
     #[test]
+    fn pinned_accounts_list_after_main_and_before_the_rest() {
+        let db = Db::open_in_memory().unwrap();
+        let (a, b, c, d) = (add(&db, 1), add(&db, 2), add(&db, 3), add(&db, 4));
+        let patch = |main: Option<bool>, pinned: Option<bool>| AccountPatch { main, pinned, ..Default::default() };
+        let order = |db: &Db| db.accounts().unwrap().iter().map(|x| x.id).collect::<Vec<_>>();
+        assert_eq!(order(&db), [a, b, c, d], "nothing pinned: the user's order");
+        assert!(db.accounts().unwrap().iter().all(|x| !x.pinned), "new accounts aren't pinned");
+        db.update_account(c, &patch(None, Some(true))).unwrap();
+        db.update_account(b, &patch(None, Some(true))).unwrap();
+        assert_eq!(order(&db), [b, c, a, d], "pinned first, each group of accounts keeping the user's order");
+        db.update_account(d, &patch(Some(true), None)).unwrap();
+        assert_eq!(order(&db), [d, b, c, a], "MAIN still comes before the pinned");
+        db.update_account(b, &patch(None, Some(false))).unwrap();
+        assert_eq!(order(&db), [d, c, a, b], "unpinned: back among the rest in the user's order");
+        assert!(db.account(c).unwrap().pinned && !db.account(b).unwrap().pinned);
+    }
+
+    #[test]
+    fn ban_and_cookie_age_are_kept_per_account() {
+        let db = Db::open_in_memory().unwrap();
+        let id = add(&db, 1);
+        let a = db.account(id).unwrap();
+        assert!(a.ban.is_none(), "new accounts aren't banned");
+        assert_eq!(a.cookie_at, a.created_at, "a cookie is as old as the account until it rotates");
+
+        let ban = AccountBan { reason: "Harassment".into(), ends_at: Some(1_796_724_000_000) };
+        db.set_ban(id, Some(&ban)).unwrap();
+        assert_eq!(db.account(id).unwrap().ban, Some(ban));
+        let forever = AccountBan { reason: "Scamming".into(), ends_at: None };
+        db.set_ban(id, Some(&forever)).unwrap();
+        assert_eq!(db.account(id).unwrap().ban, Some(forever), "a permanent ban has no end");
+        db.set_ban(id, None).unwrap();
+        assert!(db.account(id).unwrap().ban.is_none());
+        assert!(matches!(db.set_ban(9999, None), Err(AppError::NotFound)));
+
+        db.set_cookie(id, b"new").unwrap();
+        assert!(db.account(id).unwrap().cookie_at >= a.created_at, "a new cookie restarts its age");
+    }
+
+    #[test]
+    fn signing_in_again_restarts_the_cookie_age() {
+        let db = Db::open_in_memory().unwrap();
+        let id = add(&db, 1);
+        db.conn().execute("UPDATE accounts SET cookie_at = 1000 WHERE id = ?1", [id]).unwrap();
+        add(&db, 1);
+        assert!(db.account(id).unwrap().cookie_at > 1000, "a new cookie is new");
+    }
+
+    #[test]
     fn upsert_updates_and_keeps_user_details() {
         let db = Db::open_in_memory().unwrap();
         let other = add(&db, 1);
@@ -1340,6 +1477,7 @@ mod tests {
             fps_cap: None,
             full_quality: None,
             main: None,
+            pinned: None,
             custom_flags: None,
         };
 
@@ -1415,6 +1553,30 @@ mod tests {
         // The same import without the bad entry goes through, so the rollback wasn't a broken database.
         assert!(db.import_backup(&groups, &accounts[..2], &favourites).is_ok());
         assert_ne!(snapshot(&db), before);
+    }
+
+    #[test]
+    fn a_backup_never_takes_main_from_this_pcs_main() {
+        let db = Db::open_in_memory().unwrap();
+        let main = add(&db, 9);
+        db.update_account(main, &AccountPatch { main: Some(true), ..Default::default() }).unwrap();
+        // Another PC's backup whose MAIN is an account this PC doesn't have, and one it does.
+        let mut theirs = import_account(2, false, &[]);
+        theirs.main = true;
+        let mut stored = import_account(3, false, &[]);
+        stored.main = true;
+        add(&db, 3);
+        stored.replaces = true;
+        db.import_backup(&[], &[theirs, stored], &[]).unwrap();
+        let mains: Vec<_> = db.accounts().unwrap().into_iter().filter(|a| a.main).map(|a| a.user_id).collect();
+        assert_eq!(mains, vec![9], "this PC's MAIN stays");
+        // A PC without a MAIN gets the backup's.
+        let fresh = Db::open_in_memory().unwrap();
+        let mut restored = import_account(2, false, &[]);
+        restored.main = true;
+        fresh.import_backup(&[], &[import_account(1, false, &[]), restored], &[]).unwrap();
+        let mains: Vec<_> = fresh.accounts().unwrap().into_iter().filter(|a| a.main).map(|a| a.user_id).collect();
+        assert_eq!(mains, vec![2], "restored onto a PC without a MAIN");
     }
 
     #[test]
@@ -1595,8 +1757,10 @@ mod tests {
     #[test]
     fn settings_default_and_round_trip() {
         let db = Db::open_in_memory().unwrap();
-        assert_eq!(db.settings().unwrap(), Settings::default());
-        let s = Settings { auto_lock_minutes: 3, clipboard_clear_seconds: 9, ..Settings::default() };
+        // A new profile stores update checks and automatic installation on; the rest is the default.
+        assert_eq!(db.settings().unwrap(), Settings { self_update: true, auto_install: true, ..Settings::default() });
+        assert!(!db.settings().unwrap().hide_usernames, "usernames show by default");
+        let s = Settings { auto_lock_minutes: 3, clipboard_clear_seconds: 9, hide_usernames: true, ..Settings::default() };
         db.save_settings(&s).unwrap();
         db.save_settings(&s).unwrap();
         assert_eq!(db.settings().unwrap(), s);

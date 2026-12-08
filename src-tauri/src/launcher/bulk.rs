@@ -102,6 +102,9 @@ pub struct Bulk {
     last_launch: Mutex<Option<Instant>>,
     /// Bumped by Kill all (`kill`): a launch or rejoin that saw another value stops.
     kills: AtomicU64,
+    /// Bumped by Cancel on a launch from Play or Home (`cancel_single`): the one launch still waiting
+    /// out its launch delay stops.
+    single_cancels: AtomicU64,
     /// Roblox's 403s since a client last reached a game, and the last one's time.
     refusals: Mutex<(u32, Option<Instant>)>,
 }
@@ -171,6 +174,7 @@ impl Bulk {
             rejoin_wait: Mutex::new(None),
             last_launch: Mutex::new(None),
             kills: AtomicU64::new(0),
+            single_cancels: AtomicU64::new(0),
             refusals: Mutex::new((0, None)),
         }
     }
@@ -230,6 +234,15 @@ impl Bulk {
     /// How many times Kill all was pressed.
     pub fn kills(&self) -> u64 {
         self.kills.load(Ordering::SeqCst)
+    }
+
+    /// Cancel on a single launch's queue (Play, Home): a launch waiting out its delay stops.
+    pub fn cancel_single(&self) {
+        self.single_cancels.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn single_cancels(&self) -> u64 {
+        self.single_cancels.load(Ordering::SeqCst)
     }
 
     /// A copy of the running or last batch.
@@ -543,6 +556,16 @@ fn pause_note(note: &mut Option<String>, before: &mut Option<Option<String>>, wh
     }
 }
 
+/// The batch's last progress (pure): a pause note goes (the batch isn't waiting any more), `stop`
+/// halts what hasn't launched, then it is done.
+fn end(p: &mut BulkProgress, before: &mut Option<Option<String>>, stop: Option<String>) {
+    pause_note(&mut p.note, before, None);
+    if let Some(why) = stop {
+        halt(p, why);
+    }
+    p.done = true;
+}
+
 impl Run {
     async fn run(self, req: BulkRequest) {
         let stop = match self.launch_all(&req).await {
@@ -555,12 +578,9 @@ impl Run {
         // Accounts that never started give their layout slots up; a Fit grid closes up. Before `done`:
         // a batch started after that must not have its own up-front slots cleared by this one.
         crate::instances::layout_batch_done(&self.app);
-        self.update(|p| {
-            if let Some(why) = stop {
-                halt(p, why);
-            }
-            p.done = true;
-        });
+        let mut before = self.before_pause.lock().unwrap_or_else(|e| e.into_inner());
+        self.update(|p| end(p, &mut before, stop));
+        drop(before);
         if let Some(p) = self.progress().filter(|p| p.batch_id == self.batch_id) {
             crate::discord::batch_done(&self.app, &p);
         }
@@ -921,7 +941,7 @@ impl Run {
             parked.get_or_insert_with(|| s.bulk.park());
             self.paused(i, name, why);
         };
-        let room = admit(Entry::Bulk, || s.pressure.launch_gate(), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
+        let room = admit(Entry::Bulk, || s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(&s, Entry::Bulk)), || self.cancel.load(Ordering::SeqCst), paused, TICK).await;
         drop(parked);
         match room {
             Room::Cancelled => Some(cancelled()),
@@ -1538,6 +1558,29 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_cancelled_while_paused_drops_the_pause_note() {
+        let req = BulkRequest {
+            account_ids: vec![1, 2],
+            target: LaunchTarget::Place { place_id: 1818, launch_data: None },
+            delay_ms: 6_000,
+            same_server: SameServer::Off,
+            favourite_id: None,
+            fps_cap: None,
+        };
+        let mut p = new_progress("b".into(), &req, &accounts(&req.account_ids));
+        p.note = Some("Launch delay raised to 8 s.".into());
+        let mut before = None;
+        // Paused for resources, then Cancel batch: the report must not still say it is paused.
+        pause_note(&mut p.note, &mut before, Some("Launches paused before Alt: memory low. … press Cancel batch.".into()));
+        end(&mut p, &mut before, Some(cancelled()));
+        assert_eq!((p.note.as_deref(), p.done, p.stopped.as_deref()), (Some("Launch delay raised to 8 s."), true, Some("Cancelled")));
+        // Without a pause, ending changes no note.
+        let mut q = new_progress("c".into(), &req, &accounts(&req.account_ids));
+        end(&mut q, &mut None, None);
+        assert_eq!((q.note, q.done), (None, true));
+    }
+
+    #[test]
     fn settled_once_every_started_client_is_in_game_or_ended() {
         let req = BulkRequest {
             account_ids: vec![1, 2],
@@ -1597,6 +1640,9 @@ mod tests {
             discord_muted: false,
             full_quality: false,
             main: false,
+            pinned: false,
+            ban: None,
+            cookie_at: 0,
             custom_flags: Default::default(),
             fps_cap: None,
 
@@ -1885,6 +1931,28 @@ mod tests {
         assert!(!wait_cooldown(Duration::from_secs(4), || b.kills() != kills).await, "stopped");
         assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
         assert!(wait_cooldown(Duration::from_millis(20), || false).await, "positive control: an undisturbed wait runs out");
+    }
+
+    /// Cancel on a queue of single launches (Home "Play with N", Play all again): the launch waiting out its
+    /// launch delay stops at once, as `commands::launch` waits (its `cancelled` gate), and the gate then
+    /// reports it cancelled. A Cancel from before this launch began doesn't count.
+    #[tokio::test]
+    async fn cancel_ends_a_single_launchs_delay_at_once() {
+        use crate::instances::pressure::{admit, Entry, Room};
+        let b = Arc::new(Bulk::new());
+        b.cancel_single();
+        let asked = b.single_cancels();
+        let cancelled = || b.single_cancels() != asked;
+        assert!(!cancelled(), "an earlier Cancel is not this launch's");
+        let (b2, t) = (b.clone(), Instant::now());
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            b2.cancel_single();
+        });
+        assert!(!wait_cooldown(Duration::from_secs(4), cancelled).await, "stopped");
+        assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
+        assert_eq!(admit(Entry::Manual, || None, cancelled, |_| {}, Duration::from_millis(5)).await, Room::Cancelled);
+        assert_eq!(b.kills(), 0, "Cancel is not Stop all");
     }
 
 }

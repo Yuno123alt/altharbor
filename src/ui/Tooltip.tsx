@@ -37,12 +37,19 @@ export function TooltipHost() {
       }
       tip.style.setProperty("position-anchor", lent ? "--tip" : own);
       tip.dataset.side = el.dataset.tipSide ?? "bottom";
-      text.textContent = el.dataset.tip;
-      kbd.textContent = el.dataset.tipKbd ?? "";
-      kbd.hidden = !el.dataset.tipKbd;
+      fill(el);
+      // A toggle renames itself while focused (Show on Home -> Remove from Home): the open tip follows.
+      watch.disconnect();
+      watch.observe(el, { attributeFilter: ["data-tip", "data-tip-kbd"] });
       if (!open()) tip.showPopover();
       flow();
     };
+    const fill = (el: HTMLElement) => {
+      text.textContent = el.dataset.tip ?? "";
+      kbd.textContent = el.dataset.tipKbd ?? "";
+      kbd.hidden = !el.dataset.tipKbd;
+    };
+    const watch = new MutationObserver(() => current && fill(current));
     // Moving from trigger to trigger, the tip flows from where it was instead of blinking there.
     let lastRect: DOMRect | null = null;
     let lastAt = 0;
@@ -64,6 +71,7 @@ export function TooltipHost() {
     };
     const hide = () => {
       clearTimeout(timer);
+      watch.disconnect();
       current = null;
       if (open()) {
         remember();
@@ -90,7 +98,11 @@ export function TooltipHost() {
     };
     const focus = (e: FocusEvent) => {
       const el = target(e);
-      if (el?.matches(":focus-visible")) show(el);
+      if (!el?.matches(":focus-visible")) return;
+      // Focus also arrives in the middle of a popover or dialog opening or closing (a closing menu hands
+      // it back to its trigger), where showPopover() throws: show the tip just after, if still focused.
+      clearTimeout(timer);
+      timer = window.setTimeout(() => el === document.activeElement && show(el));
     };
     const blur = (e: FocusEvent) => target(e) === current && hide();
     const key = (e: KeyboardEvent) => e.key === "Escape" && hide();

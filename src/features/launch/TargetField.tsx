@@ -97,7 +97,7 @@ export function TargetField({ draft, setDraft, id = "launch-target", autoFocus, 
               <span className="text-fg-2">{t("launch.reading")}</span>
             )}
           </span>
-          {draft.note && <span className="tag flex-none max-w-[30%] truncate">{draft.note}</span>}
+          {draft.note && <span className="tag flex-none max-w-[30%] truncate" title={draft.note}>{draft.note}</span>}
           {action}
         </div>
       </Collapse>

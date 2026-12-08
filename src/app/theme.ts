@@ -141,11 +141,11 @@ function crossFade(apply: () => void) {
   }
   root.dataset.vt = "theme";
   const vt = document.startViewTransition(apply);
+  // A hidden window (Windows switched theme while AltHarbor sat in the tray) skips the cross-fade; the theme still
+  // applies, so the skipped transition isn't an error for the log (main.tsx reports unhandled rejections).
   vt.ready.catch(() => {});
-  vt.finished
-    .catch(() => {})
-    .finally(() => {
-      delete root.dataset.vt;
-      settle();
-    });
+  vt.finished.finally(() => {
+    delete root.dataset.vt;
+    settle();
+  });
 }

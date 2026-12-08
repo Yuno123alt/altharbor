@@ -62,6 +62,35 @@ impl AccountStatus {
     }
 }
 
+/// What Roblox's status page says right now (`roblox_status`).
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RobloxStatus {
+    /// Everything is operational.
+    pub operational: bool,
+    /// The page's overall status, such as "Operational" or "Partial Service Disruption".
+    pub overall: String,
+    /// When the page last changed (ISO 8601, as the page gives it).
+    pub updated: String,
+    /// Each part that isn't operational: "Player > Avatar: Partial Service Disruption".
+    pub problems: Vec<String>,
+    pub incidents: Vec<String>,
+    /// Active and upcoming maintenance.
+    pub maintenance: Vec<String>,
+}
+
+/// A punishment Roblox reported for an account.
+#[derive(Serialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AccountBan {
+    /// What Roblox told the user.
+    pub reason: String,
+    /// Unix ms the ban ends; None: permanent.
+    pub ends_at: Option<i64>,
+}
+
 /// One stored account as the UI sees it. Never carries the cookie.
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -96,6 +125,12 @@ pub struct AccountSummary {
     /// The user's own account (at most one): listed first, left out of select-all while
     /// `Settings.protect_main`, and confirmed before removal or showing its cookie.
     pub main: bool,
+    /// Listed after MAIN and before the rest of its group.
+    pub pinned: bool,
+    /// The ban found by the last health scan; None: none known.
+    pub ban: Option<AccountBan>,
+    /// Unix ms its cookie was added or last replaced (Roblox rotates it on use).
+    pub cookie_at: i64,
     /// Its own FFlags (`launcher::flags`), used while `Settings.custom_flags_scope` is Account.
     pub custom_flags: BTreeMap<String, String>,
 }
@@ -131,6 +166,8 @@ pub struct AccountPatch {
     /// `Some(true)` also unmarks the previous MAIN.
     #[ts(optional)]
     pub main: Option<bool>,
+    #[ts(optional)]
+    pub pinned: Option<bool>,
     /// Replaces the account's own FFlags (`launcher::flags::check` rules); empty: none.
     #[ts(optional)]
     pub custom_flags: Option<BTreeMap<String, String>>,
@@ -265,6 +302,13 @@ pub struct Settings {
     pub skip_splash: bool,
     /// Select-all (accounts list, launch picker) leaves the MAIN account out.
     pub protect_main: bool,
+    /// Show Alt 1, Alt 2... instead of usernames and display names (for streaming and screenshots).
+    pub hide_usernames: bool,
+    /// Minutes after Windows starts during which AltHarbor makes no launch of its own (batches, rejoin,
+    /// restart); 0: no delay. A launch you start yourself is never held.
+    pub startup_delay_min: u32,
+    /// Hours between automatic checks of every account's sign-in and ban; 0: only when you ask.
+    pub health_scan_hours: u32,
     /// Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
     pub mute_on_launch: bool,
     /// Hold off automatic idle sleep while AltHarbor tracks a running client (`instances::awake`).
@@ -294,8 +338,13 @@ pub struct Settings {
     /// (never over a bootstrapper; the installer is signature-checked as always).
     pub auto_update: bool,
     /// Ask GitHub for a newer AltHarbor at start and every 6 hours (`self_update`); it is offered,
-    /// never installed without a click.
+    /// never installed without a click unless `auto_install` is on too.
     pub self_update: bool,
+    /// With `self_update` on: download and verify a newer AltHarbor in the background, then install
+    /// it when you quit AltHarbor (never on close to the tray, never while Roblox or a launch runs).
+    /// Off unless stored: a new profile stores it on, with `self_update` (`storage`); profiles from
+    /// before it existed, and settings read back without it, never install by themselves.
+    pub auto_install: bool,
     /// Discord rich presence through the Discord app on this PC (`rpc`): "Playing AltHarbor" with
     /// the game and how many alts run.
     pub discord_presence: bool,
@@ -638,6 +687,9 @@ impl Default for Settings {
             close_to_tray: false,
             skip_splash: false,
             protect_main: true,
+            hide_usernames: false,
+            startup_delay_min: 0,
+            health_scan_hours: 0,
             mute_on_launch: false,
             keep_awake: false,
             window_layout: WindowLayout::Off,
@@ -652,6 +704,7 @@ impl Default for Settings {
             discord: DiscordEvents::default(),
             auto_update: false,
             self_update: false,
+            auto_install: false,
             discord_presence: false,
             online_count: false,
             rolimons_values: false,
@@ -721,6 +774,12 @@ pub struct SettingsPatch {
     #[ts(optional)]
     pub protect_main: Option<bool>,
     #[ts(optional)]
+    pub hide_usernames: Option<bool>,
+    #[ts(optional)]
+    pub startup_delay_min: Option<u32>,
+    #[ts(optional)]
+    pub health_scan_hours: Option<u32>,
+    #[ts(optional)]
     pub mute_on_launch: Option<bool>,
     #[ts(optional)]
     pub keep_awake: Option<bool>,
@@ -746,6 +805,8 @@ pub struct SettingsPatch {
     pub auto_update: Option<bool>,
     #[ts(optional)]
     pub self_update: Option<bool>,
+    #[ts(optional)]
+    pub auto_install: Option<bool>,
     #[ts(optional)]
     pub discord_presence: Option<bool>,
     #[ts(optional)]

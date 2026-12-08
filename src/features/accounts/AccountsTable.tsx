@@ -8,6 +8,7 @@ import { announce } from "../../ui/a11y";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { riseIn, STAGGER } from "../../ui/motion";
+import { canDrop } from "./order";
 import { accountName, ago, Avatar, MainBadge, Status } from "./shared";
 
 /** What a row does. The rows read it when they act, so they can stay memoized while it changes. */
@@ -135,9 +136,8 @@ export function AccountsTable({ rows, ordered, groupById, presence, compact, now
   /** Moves `id` so it sits before rows[over] (or after the last row shown). */
   function dropAt(id: number, over: number) {
     const from = rows.findIndex((a) => a.id === id);
-    if (from < 0 || over < 0 || over > rows.length || over === from || over === from + 1) return false;
-    // The MAIN is pinned first: it doesn't move, and nothing goes above it.
-    if (rows[from].main || (over === 0 && rows[0]?.main)) return false;
+    // MAIN, then pinned accounts, then the rest: a row stays among its own kind.
+    if (!canDrop(rows, from, over)) return false;
     const ids = ordered.map((a) => a.id).filter((x) => x !== id);
     const at = over < rows.length ? ids.indexOf(rows[over].id) : ids.indexOf(rows[rows.length - 1].id) + 1;
     ids.splice(at, 0, id);

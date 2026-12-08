@@ -4,7 +4,7 @@ import { api, type UpdateNotes, type UpdateState } from "../../api";
 import { decideOffer } from "./offer";
 import { readLater } from "./later";
 import { hideUpdate } from "../settings/UpdateBanner";
-import { qk } from "../../data";
+import { qk, useSettings } from "../../data";
 import { fmtNum, t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogSteps } from "../../ui/Dialog";
@@ -176,12 +176,14 @@ export function UpdateDialog() {
   const st = useUpdateState();
   const open = useSyncExternalStore(subscribe, () => wanted);
   const act = useAction();
+  const settings = useSettings().data;
+  const auto = !!settings?.selfUpdate && !!settings.autoInstall;
   const shown = open && !!st && SHOWN.has(st.state);
   const title =
     st?.state === "downloading"
       ? t("update.downloading.title")
       : st?.state === "ready"
-        ? t("update.ready.title")
+        ? t(auto ? "update.ready.autoTitle" : "update.ready.title")
         : st?.state === "installing"
           ? t("update.installing.title")
           : st?.state === "failed"
@@ -189,12 +191,12 @@ export function UpdateDialog() {
             : t("update.available.title");
   return (
     <Dialog open={shown} onClose={() => dismiss(st)} title={title} kicker={t("update.kicker")} className="update-dialog" width={600}>
-      <DialogSteps step={st?.state ?? ""}>{st && <Body st={st} act={act} />}</DialogSteps>
+      <DialogSteps step={st?.state ?? ""}>{st && <Body st={st} act={act} auto={auto} />}</DialogSteps>
     </Dialog>
   );
 }
 
-function Body({ st, act }: { st: UpdateState; act: ReturnType<typeof useAction> }) {
+function Body({ st, act, auto }: { st: UpdateState; act: ReturnType<typeof useAction>; auto: boolean }) {
   switch (st.state) {
     case "available":
       return (
@@ -300,12 +302,23 @@ function Body({ st, act }: { st: UpdateState; act: ReturnType<typeof useAction> 
             <Icon name="info" size={18} />
             {t("update.checksAgain")}
           </p>
+          {auto && (
+            <p className="update-callout update-callout-plain" role="status">
+              <Icon name="clock" size={18} />
+              {t(st.installOnQuit ? "update.ready.onQuit" : "update.ready.postponed")}
+            </p>
+          )}
           <div className="update-foot">
             <span id="update-blocked" className="text-fg-2">
               {blocked ? t("update.blockedNote") : ""}
             </span>
             <span className="flex gap-2">
               <Button data-autofocus={blocked || undefined} onClick={closeUpdate}>{t("update.later")}</Button>
+              {auto && (
+                <Button busy={act.busy} onClick={() => void act.run(() => api.selfUpdatePostpone(st.installOnQuit))}>
+                  {t(st.installOnQuit ? "update.postpone" : "update.installOnQuit")}
+                </Button>
+              )}
               <Button
                 data-autofocus={!blocked || undefined}
                 variant="primary"

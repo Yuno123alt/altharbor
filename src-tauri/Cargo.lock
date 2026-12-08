@@ -71,7 +71,7 @@ dependencies = [
 
 [[package]]
 name = "altharbor"
-version = "0.1.5"
+version = "0.2.8"
 dependencies = [
  "aes-gcm",
  "argon2",

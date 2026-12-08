@@ -13,6 +13,7 @@ import { Num } from "../../../ui/motion";
 import { friendly } from "../../../ui/Toast";
 import { PasswordDialog, PasswordForm } from "../../vault/PasswordDialog";
 import { useOpenCount } from "../../vault/useOpenCount";
+import { checkAgainOnNextShow } from "../../accounts/checkOnce";
 import { ActionButton } from "../kit/ActionButton";
 import { useRow } from "../kit/rowError";
 import { SettingRow } from "../kit/SettingRow";
@@ -148,6 +149,8 @@ function ImportFlow({ path, onClose }: { path: string | null; onClose: () => voi
               wrongText={t("settings.importWrongPassword")}
               onSubmit={async ({ current }) => {
                 got.current = await api.backupImport(path, current, policy);
+                // Restored accounts come back unchecked: Accounts checks them when it next shows.
+                checkAgainOnNextShow();
               }}
               onDone={() => setReport(got.current)}
               onCancel={close}

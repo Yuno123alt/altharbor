@@ -1,6 +1,6 @@
 // Tests for release-tool.mjs with disposable test keys and synthetic exes only, all in a temp
 // folder that is removed afterwards. Nothing here calls gh, GitHub or the network.
-import { test, after } from "node:test";
+import { test, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -186,6 +186,45 @@ test("the source version, schema and What's New notes are read from the reposito
   const notes = await R.sourceNotes(v);
   assert.ok(R.KINDS.some((k) => notes[k].length));
   await assert.rejects(R.sourceNotes("99.0.0"), /no What's New entry/);
+});
+
+/** A throwaway source tree holding only what `signFromSource` reads: the version files, the migrations and one
+ * What's New entry for `version`. */
+function sourceTree(version, entry) {
+  const root = fresh("source");
+  mkdirSync(join(root, "src-tauri", "src", "storage"), { recursive: true });
+  mkdirSync(join(root, "src", "features", "whatsnew"), { recursive: true });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
+  writeFileSync(join(root, "src-tauri", "tauri.conf.json"), JSON.stringify({ version }));
+  writeFileSync(join(root, "src-tauri", "Cargo.toml"), `[package]\nversion = "${version}"\n`);
+  writeFileSync(join(root, "src-tauri", "src", "storage", "mod.rs"), `M::up("a"), M::up("b")`);
+  writeFileSync(join(root, "src", "features", "whatsnew", "notes.ts"), `export const NOTES = ${JSON.stringify([{ version, ...entry }])};\n`);
+  return root;
+}
+
+test("sign stamps the What's New date, not the UTC date it runs on (7 pm Eastern is already tomorrow in UTC)", async () => {
+  const root = sourceTree("0.2.2", { date: "2026-11-26", changes: [{ kind: "fixed", text: "Synthetic rollover note." }] });
+  mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-27T00:28:00Z") });
+  try {
+    assert.equal(new Date().toISOString().slice(0, 10), "2026-11-27", "the clock is past the UTC rollover");
+    const r = await R.signFromSource({ exe: fakeExe("0.2.2"), keyPath: K.path, out: fresh("rollover"), passphrase: async () => PASS, root });
+    assert.equal(r.released, "2026-11-26");
+    assert.equal(JSON.parse(readFileSync(join(r.dir, R.MANIFEST), "utf8")).released, "2026-11-26");
+    assert.deepEqual(r.notes.fixed, ["Synthetic rollover note."]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("sign stops before the key file when the version's What's New entry has no valid date", async () => {
+  for (const date of [undefined, "", "Nov 26, 2026", "2026-11-31", "2026-2-1"]) {
+    const root = sourceTree("0.2.2", { date, changes: [{ kind: "fixed", text: "Synthetic." }] });
+    const out = fresh("no-date");
+    let asked = false;
+    // The key path doesn't exist: reaching it would fail differently (ENOENT), so the date is checked first.
+    await assert.rejects(R.signFromSource({ exe: fakeExe("0.2.2"), keyPath: join(TMP, "no-such-key.json"), out, passphrase: async () => ((asked = true), PASS), root }), /has no valid date \(YYYY-MM-DD\)/);
+    assert.ok(!asked && !existsSync(out), `nothing asked or written for ${JSON.stringify(date)}`);
+  }
 });
 
 test("the command line never prints the private key or passphrase", () => {

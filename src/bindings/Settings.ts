@@ -88,6 +88,19 @@ skipSplash: boolean,
  */
 protectMain: boolean, 
 /**
+ * Show Alt 1, Alt 2... instead of usernames and display names (for streaming and screenshots).
+ */
+hideUsernames: boolean, 
+/**
+ * Minutes after Windows starts during which AltHarbor makes no launch of its own (batches, rejoin,
+ * restart); 0: no delay. A launch you start yourself is never held.
+ */
+startupDelayMin: number, 
+/**
+ * Hours between automatic checks of every account's sign-in and ban; 0: only when you ask.
+ */
+healthScanHours: number, 
+/**
  * Each client's own Windows audio session is muted once it reaches a game (`instances::audio`).
  */
 muteOnLaunch: boolean, 
@@ -137,9 +150,16 @@ discord: DiscordEvents,
 autoUpdate: boolean, 
 /**
  * Ask GitHub for a newer AltHarbor at start and every 6 hours (`self_update`); it is offered,
- * never installed without a click.
+ * never installed without a click unless `auto_install` is on too.
  */
 selfUpdate: boolean, 
+/**
+ * With `self_update` on: download and verify a newer AltHarbor in the background, then install
+ * it when you quit AltHarbor (never on close to the tray, never while Roblox or a launch runs).
+ * Off unless stored: a new profile stores it on, with `self_update` (`storage`); profiles from
+ * before it existed, and settings read back without it, never install by themselves.
+ */
+autoInstall: boolean, 
 /**
  * Discord rich presence through the Discord app on this PC (`rpc`): "Playing AltHarbor" with
  * the game and how many alts run.

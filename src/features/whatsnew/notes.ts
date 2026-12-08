@@ -7,8 +7,112 @@ export const CHANGE_KINDS = ["added", "improved", "fixed", "removed"] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export type ReleaseNote = { version: string; date: string; changes: { kind: ChangeKind; text: string }[] };
 
+/** The bugs a release fixes: from 0.2.3 on, each Fixed entry is one confirmed bug (the panel's count). */
+export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind === "fixed").length;
+
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
+  {
+    version: "0.2.8",
+    date: "2026-12-07",
+    changes: [
+      { kind: "improved", text: "The settings and messages added in the last releases (automatic update installs, Hide usernames, Startup delay, Roblox status, Pin to top, account checks) are now translated into every language." },
+      { kind: "fixed", text: "Hide usernames no longer shows or copies a real username in an account's details or in the \"added\" message." },
+      { kind: "fixed", text: "A backup now keeps which accounts are pinned, and a restore brings the pins back." },
+      { kind: "fixed", text: "Signing an account in again restarts its cookie's age. A cookie that passed a check in the last 7 days is no longer flagged as old, and a ban end date with a timezone or odd text is read correctly." },
+      { kind: "fixed", text: "One account whose cookie can't be read no longer stops the others from being checked. Dragging an account can no longer pass pinned accounts." },
+    ],
+  },
+  {
+    version: "0.2.7",
+    date: "2026-12-07",
+    changes: [
+      { kind: "added", text: "Hide usernames (Settings > Appearance) shows Alt 1, Alt 2 and so on instead of usernames and display names, for streams and screenshots. Aliases you set stay." },
+      { kind: "added", text: "Startup delay (Settings > Launching) holds AltHarbor's own launches (batches, auto-rejoin, auto-restart) for 2 to 30 minutes after Windows starts. A launch you start yourself is never held." },
+      { kind: "added", text: "Pin to top in an account's menu lists it after MAIN and before the rest of its group." },
+      { kind: "added", text: "Check Roblox status in Settings > About shows whether Roblox is up and which parts have problems." },
+      { kind: "added", text: "Checking an account now also looks for a ban and shows its reason and end date, and warns when a cookie is 30 days old. Automatic account check (Settings > Launching, off by default) repeats this every 6 to 48 hours." },
+    ],
+  },
+  {
+    version: "0.2.6",
+    date: "2026-12-07",
+    changes: [
+      { kind: "added", text: "AltHarbor can install its own updates. With Check for AltHarbor updates and Install AltHarbor updates automatically on (the default for new profiles), a verified download waits as Update ready, and your next Quit installs it. Nothing installs while Roblox, a launch or a sign-up is running." },
+    ],
+  },
+  {
+    version: "0.2.5",
+    date: "2026-12-06",
+    changes: [
+      { kind: "fixed", text: "The updater leaves old update files alone when it can't verify the cleanup folder." },
+    ],
+  },
+  {
+    version: "0.2.4",
+    date: "2026-11-28",
+    changes: [
+      { kind: "fixed", text: "Saving a backup, diagnostics or a recovery code no longer deletes another file in that folder whose name is the saved file's name plus .tmp, and saving over an existing file keeps that file's permissions." },
+      { kind: "fixed", text: "Play no longer lists an account as already in a private server after its client has teleported to another place. It shows as running elsewhere." },
+      { kind: "fixed", text: "When launch profiles can't be read, Launch profiles shows the error and Try again instead of saying you have none. If a later refresh fails, the profiles already shown stay on screen." },
+      { kind: "fixed", text: "The copied launch report no longer counts an account that disconnected with permission as in game. It is counted on its own." },
+    ],
+  },
+  {
+    version: "0.2.3",
+    date: "2026-11-27",
+    changes: [
+      { kind: "fixed", text: "A background picture chosen under Appearance now shows behind the window, in Harbor and in Clear Glass. Before, the window stayed plain." },
+      { kind: "fixed", text: "Copy diagnostics stays readable when an account has a short name or alias. Before, the masking hid those letters inside every word." },
+      { kind: "fixed", text: "After an update, AltHarbor deletes update downloads it can no longer install, instead of keeping them on disk." },
+      { kind: "fixed", text: "Accounts restored from a backup are checked the next time you open Accounts, so they can launch again without restarting AltHarbor." },
+      { kind: "fixed", text: "Restoring a backup from another PC no longer moves MAIN away from this PC's MAIN account." },
+      { kind: "fixed", text: "A launch batch you cancel while it waits for resources no longer keeps saying that launches are paused, in Sessions or in the copied report." },
+      { kind: "fixed", text: "After you delete a launch profile, a Home account tab that used it no longer marks a newly saved profile as its own." },
+    ],
+  },
+  {
+    version: "0.2.2",
+    date: "2026-11-26",
+    changes: [
+      { kind: "added", text: "In Play’s review, a signed-out account has Sign in again, which opens that account in Accounts. Accounts that are not checked yet or need a check keep their status. Nothing launches." },
+      { kind: "improved", text: "Performance names the limit that is holding launches, with its current reading and the limit you set, and a link to change it. When launches can go on, it says so." },
+      { kind: "improved", text: "Removing an account lists the launch profiles that lose it, and which of them keep only their destination." },
+      { kind: "improved", text: "Play now says launch profile when you save or edit one, matching the Launch profiles page." },
+      { kind: "fixed", text: "Clear Glass panels no longer flicker or jump as you move the pointer, and clicking near either edge of the Menu button opens the menu reliably." },
+      { kind: "removed", text: "The staged benchmark card on Performance. The benchmark is still in Lab." },
+    ],
+  },
+  {
+    version: "0.2.1",
+    date: "2026-11-24",
+    changes: [
+      { kind: "fixed", text: "What’s New now shows November 24, 2026 as the release date for AltHarbor 0.2.0." },
+    ],
+  },
+  {
+    version: "0.2.0",
+    date: "2026-11-24",
+    changes: [
+      { kind: "added", text: "Clear Glass: an optional translucent look with clear, rimmed panels and controls that tilt gently under the pointer. Choose Harbor or Clear Glass under Appearance in the menu. With reduced motion, nothing tilts; with reduced transparency or a high-contrast theme, surfaces stay solid." },
+      { kind: "added", text: "Launch profiles: your favourites, each with its destination and the accounts it picks, in one list. Choosing a profile opens Play for review, showing which accounts will launch, which are already there and which need attention. Nothing launches until you press Play." },
+      { kind: "added", text: "Home shortcuts: pin launch profiles to Home, review your last launch, or go to a batch that is still running. Shortcuts open Play or Sessions for review and never start, move or cancel a launch." },
+      { kind: "improved", text: "Sessions recovery: after a launch, each failed account shows one next step. Review failed accounts opens Play with only those accounts, and Copy diagnostic report shows the masked text before anything is copied." },
+      { kind: "improved", text: "Diagnostic reports and copied Debug text also hide any line that mentions a token." },
+    ],
+  },
+  {
+    version: "0.1.6",
+    date: "2026-11-19",
+    changes: [
+      { kind: "added", text: "Before a launch, Play shows which of the selected accounts will launch, which are already there, and why any others are skipped, with the fix for each. Sessions shows the launch's progress and its queue, and keeps failed accounts there with the reason." },
+      { kind: "improved", text: "Safer backups: AltHarbor refuses a backup file that asks for far more decryption work than it ever writes, and stops an export, naming the account, if a saved sign-in can't be read on this PC, instead of writing an incomplete file." },
+      { kind: "improved", text: "The Sessions activity log separates timestamps from messages in the text exposed to screen readers." },
+      { kind: "fixed", text: "Add account keeps a new sign-in you paste while the previous account is still being added." },
+      { kind: "fixed", text: "Sessions no longer repeats the same launch pause on every memory reading: one entry when launches pause, another only if the reason changes, and one when they resume." },
+      { kind: "fixed", text: "After a display scaling change, AltHarbor's window opens fully on the screen, with its title bar in reach." },
+    ],
+  },
   {
     version: "0.1.5",
     date: "2026-11-18",

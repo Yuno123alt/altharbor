@@ -59,6 +59,7 @@ export function AccountMenu({ at, account: a, selection, live, canLaunch, onClos
           <MenuItem icon="copy" onSelect={() => clip(String(a.userId), t("accounts.menu.userIdCopied"))}>{t("accounts.menu.copyUserId")}</MenuItem>
           <MenuSeparator />
           <MenuCheckItem checked={a.favourite} onChange={(favourite) => save({ favourite })}>{t("accounts.detail.favourite")}</MenuCheckItem>
+          <MenuCheckItem checked={a.pinned} onChange={(pinned) => save({ pinned })}>{t("accounts.menu.pin")}</MenuCheckItem>
           <MenuCheckItem checked={a.main} onChange={(main) => save({ main })}>{t("accounts.detail.main")}</MenuCheckItem>
           <MenuCheckItem checked={!a.allowDisconnect} onChange={(back) => save({ allowDisconnect: !back })}>{t("accounts.detail.bringBack")}</MenuCheckItem>
           {!many && (

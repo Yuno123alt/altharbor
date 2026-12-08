@@ -1,7 +1,7 @@
 {
   "name": "altharbor",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.2.8",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -17,13 +17,20 @@
     "bindings": "cargo test --manifest-path src-tauri/Cargo.toml export_bindings",
     "test:whatsnew": "node --experimental-strip-types scripts/test-whatsnew.mjs",
     "test:update-offer": "node --experimental-strip-types scripts/test-update-offer.mjs",
-    "test:sessions": "node --experimental-strip-types scripts/test-sessions.mjs",
+    "test:sessions": "node --experimental-strip-types scripts/test-sessions.mjs && node --experimental-strip-types scripts/test-bughunt-disconnected-report.mjs",
     "test:shortcuts": "node --experimental-strip-types scripts/test-home-shortcuts.mjs",
+    "test:importrefresh": "node --experimental-strip-types scripts/test-import-refresh.mjs",
     "test:presets": "node --experimental-strip-types scripts/test-presets.mjs",
     "test:signupfill": "node scripts/test-signup-fill.mjs",
     "test:privacy": "python -B scripts/test-privacy.py",
     "test:release": "node --test scripts/release/release-tool.test.mjs",
-    "test:launchplan": "node --experimental-strip-types scripts/test-launch-plan.mjs"
+    "test:launchplan": "node --experimental-strip-types scripts/test-launch-plan.mjs && node --experimental-strip-types --test scripts/test-bughunt-private-teleport.mjs",
+    "test:robloxstatus": "node --experimental-strip-types scripts/test-roblox-status.mjs",
+    "test:accountorder": "node --experimental-strip-types scripts/test-account-order.mjs",
+    "test:accounthealth": "node --experimental-strip-types scripts/test-account-health.mjs",
+    "test:hidenames": "node --experimental-strip-types scripts/test-hide-names.mjs",
+    "test:holding": "node --experimental-strip-types scripts/test-holding.mjs",
+    "test:profiles-ui": "playwright-cli run-code --filename=scripts/test-bughunt-profiles-error.cjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

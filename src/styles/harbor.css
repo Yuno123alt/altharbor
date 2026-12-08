@@ -8,8 +8,11 @@
       color: var(--fg);
     }
     body {
-      background: var(--ground);
       caret-color: var(--accent-text);
+    }
+    /* With a background picture, bg-image.css paints the body (this later layer would otherwise hide it). */
+    &:not([data-bg]) body {
+      background: var(--ground);
     }
 
     /* ---- Controls: rectangles, not pills ---- */

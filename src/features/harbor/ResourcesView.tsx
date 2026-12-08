@@ -1,13 +1,13 @@
 // Harbor › Performance: what the PC, AltHarbor (with WebView2) and the Roblox clients use, kept apart;
-// the memory reserve that pauses launches; the optional CPU limit and trimming; and the staged
-// benchmark's results. Nothing is estimated before it is measured. The classic Performance page
+// which limit holds launches now; the memory reserve that pauses launches; and the optional CPU
+// limit and trimming. Nothing is estimated before it is measured. The classic Performance page
 // (presets, fine-tuning) stays one click away.
 import "./pages.css";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, asError, type Instance, type PressureStatus, type ProcessGroup } from "../../api";
 import { useSetSettings, useSettings } from "../../data";
-import { t } from "../../i18n";
+import { fmtNum, t } from "../../i18n";
 import { requestNavigation } from "../../app/navigation";
 import { Button } from "../../ui/Button";
 import { NumberField, OffOrNumberField, Switch } from "../../ui/controls";
@@ -15,10 +15,9 @@ import { RANGES } from "../../ui/ranges";
 import { toastError } from "../../ui/Toast";
 import { isLive } from "../launch/Running";
 import { mb, NONE, one, pct } from "../monitor/format";
+import { holding } from "./holding";
 
 const STATUS_KEY = ["resources-status"];
-/** The benchmark's stages (`bench::DEFAULT_STAGES`), shown before anything is measured. */
-const STAGES = [1, 2, 4, 8, 12, 16, 20];
 const gb = (mbs: number) => t("monitor.gb", { n: one(mbs / 1024) });
 const sum = (a: ProcessGroup, b: ProcessGroup) => ({
   cpu: a.cpuPct === null || b.cpuPct === null ? null : a.cpuPct + b.cpuPct,
@@ -105,8 +104,6 @@ export function ResourcesView({ instances, onPresets }: { instances: Instance[];
         {status.data ? <Safeguards data={status.data} /> : <section className="hb-panel hb-panel-pad hb-muted">{t("harbor.status.reading")}</section>}
         <Optional />
       </div>
-
-      <Bench />
     </main>
   );
 }
@@ -125,7 +122,8 @@ function Safeguards({ data }: { data: PressureStatus }) {
   return (
     <section className="hb-panel hb-panel-pad" aria-labelledby="hb-safe" aria-busy={saving}>
       <h2 id="hb-safe" className="hb-h2" tabIndex={-1}>{t("harbor.perf.safeguards")}</h2>
-      <div className="hb-setting">
+      <Holding data={data} />
+      <div className="hb-setting" id="hb-reserve-row">
         <div>
           <b id="hb-reserve">{t("harbor.perf.reserve")}</b>
           <span className="hb-muted" id="hb-reserve-hint">{t("harbor.perf.reserveHint")}</span>
@@ -156,6 +154,37 @@ function Safeguards({ data }: { data: PressureStatus }) {
         <button type="button" className="hb-link" onClick={() => requestNavigation("lab")}>{t("app.nav.lab")}</button>
       </p>
     </section>
+  );
+}
+
+/** The limit holding launches now, its reading and its configured limit, with the way to change it.
+ * The memory reserve is set just below; the others in Lab. A live region, so a resume is heard. */
+function Holding({ data }: { data: PressureStatus }) {
+  const h = holding(data);
+  const show = (n: number | null) =>
+    n === null ? NONE : h!.limit === "memory" ? gb(n) : h!.limit === "pagesIn" ? t("harbor.perf.perSecond", { n: fmtNum(Math.round(n)) }) : pct(n);
+  const adjust = () =>
+    h!.limit === "memory" ? document.querySelector<HTMLInputElement>("#hb-reserve-row input")?.focus() : requestNavigation("lab");
+  return (
+    <div role="status" className="mb-3">
+      {h ? (
+        <p className="hb-alert">
+          <b>{t("harbor.perf.holding")}</b>{" "}
+          {t("harbor.perf.holdLine", {
+            name: t(`harbor.perf.limit.${h.limit}`),
+            now: show(h.now),
+            max: show(h.max),
+          })}{" "}
+          <button type="button" className="hb-link" onClick={adjust}>
+            {h.limit === "memory" ? t("harbor.perf.adjustReserve") : t("harbor.perf.adjustInLab")}
+          </button>
+        </p>
+      ) : data.gate ? (
+        <p className="hb-alert">{t("harbor.status.paused", { reason: data.gate })}</p>
+      ) : (
+        <p className="hb-muted">{data.latest ? t("harbor.perf.notHolding") : t("harbor.status.reading")}</p>
+      )}
+    </div>
   );
 }
 
@@ -208,52 +237,6 @@ function Optional() {
             describedBy="hb-trim-hint"
             onCommit={(n) => set.mutate({ trimEveryMin: n })}
           />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** The staged benchmark's last report. Starting one needs real clients, accounts and the user's
- * explicit go-ahead, which Lab asks for; this only shows what was measured and can stop a run. */
-function Bench() {
-  const report = useQuery({ queryKey: ["bench-status"], queryFn: api.benchStatus, refetchInterval: 3000 }).data;
-  const running = report?.status === "running";
-  const result = new Map(report?.stages.map((r) => [r.clients, r.healthy]));
-  const stages = report?.stagesPlanned.length ? report.stagesPlanned : STAGES;
-  return (
-    <section className="hb-panel hb-panel-pad" aria-labelledby="hb-bench">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="hb-bench" className="hb-h2 mb-1">{t("harbor.perf.bench")}</h2>
-          <p className="hb-muted">{t("harbor.perf.benchSub")}</p>
-        </div>
-        <span className="hb-count px-3" role="status">
-          {running ? t("harbor.perf.benchRunning") : report ? t(report.status === "done" ? "harbor.perf.benchDone" : report.status === "failed" ? "harbor.perf.benchFailed" : "harbor.perf.benchCancelled") : t("harbor.perf.benchNotStarted")}
-        </span>
-      </div>
-      <ul className="hb-stages my-3" aria-label={t("harbor.perf.stages")}>
-        {stages.map((n) => {
-          const healthy = result.get(n);
-          return (
-            <li key={n} data-state={healthy === undefined ? undefined : healthy ? "ok" : "bad"}>
-              {t("harbor.perf.stage", { count: n })}
-              {healthy !== undefined && <span className="sr-only"> · {healthy ? t("harbor.perf.healthy") : t("harbor.perf.unhealthy")}</span>}
-            </li>
-          );
-        })}
-      </ul>
-      <p>
-        {report?.highestStable
-          ? t("harbor.perf.highest", { count: report.highestStable })
-          : t("harbor.perf.unmeasured", { count: stages[stages.length - 1] })}
-        {report?.message && <span className="hb-muted"> · {report.message}</span>}
-      </p>
-      <div className="hb-foot mt-3">
-        <span className="hb-muted">{t("harbor.perf.benchNeeds")}</span>
-        <div className="hb-actions">
-          {running && <Button size="md" variant="danger" onClick={() => api.benchCancel().catch(toastError)}>{t("harbor.perf.stop")}</Button>}
-          <Button size="md" variant="primary" disabled={running} onClick={() => requestNavigation("lab")}>{t("harbor.perf.setUp")}</Button>
         </div>
       </div>
     </section>

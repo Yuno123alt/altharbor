@@ -457,5 +457,6 @@
     "other": "Önce {n} Roblox istemcisini kapatın: AltHarbor onları asla sizin yerinize kapatmaz."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor hâlâ bir güncellemeyi tamamlıyor. Bir dakika sonra yeniden başlatın.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Hiçbir şey dışa aktarılmadı: @{name} için kayıtlı oturum açma bu bilgisayarda okunamıyor. O hesabı kaldırın veya yeniden ekleyin, ardından dışa aktarın."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Hiçbir şey dışa aktarılmadı: @{name} için kayıtlı oturum açma bu bilgisayarda okunamıyor. O hesabı kaldırın veya yeniden ekleyin, ardından dışa aktarın.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows kısa süre önce başladı ve AltHarbor kendi kendine bir şey başlatmadan önce ardından {delay} dk bekliyor (Ayarlar'daki Başlangıç gecikmesi): {left} dk kaldı."
 }

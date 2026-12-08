@@ -469,5 +469,6 @@
     "one": "Сначала закройте клиент Roblox ({n}): AltHarbor никогда не закрывает его за вас."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor ещё завершает обновление. Запустите его снова через минуту.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Ничего не экспортировано: сохранённый вход @{name} не удаётся прочитать на этом ПК. Удалите этот аккаунт или добавьте его снова, затем выполните экспорт."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Ничего не экспортировано: сохранённый вход @{name} не удаётся прочитать на этом ПК. Удалите этот аккаунт или добавьте его снова, затем выполните экспорт.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows запустилась недавно, и AltHarbor ждёт после этого {delay} мин, прежде чем что-либо запускать сам («Задержка при запуске» в настройках): осталось {left} мин."
 }

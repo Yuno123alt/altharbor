@@ -113,6 +113,14 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
     id: "launchArgs", place: launching, label: "settings.launchArgs", hint: "settings.launchArgsShort", more: "settings.launchArgsHint", field: "launchArgs",
     control: { kind: "text", placeholder: "settings.placeholderNone", size: "lg" }, aliases: ["args", "bootstrapper", "command"],
   },
+  {
+    id: "startupDelay", place: launching, label: "settings.startupDelay", more: "settings.startupDelayHint", field: "startupDelayMin", aliases: ["boot", "windows start", "login", "wait", "autostart"],
+    control: { kind: "segmented", label: "settings.startupDelayLabel", mono: true, options: [0, 2, 5, 10, 15, 30].map((n) => ({ value: n, label: n ? { key: "settings.minutes", params: { n } } : "common.off" })) },
+  },
+  {
+    id: "healthScan", place: launching, label: "settings.healthScan", more: "settings.healthScanHint", field: "healthScanHours", aliases: ["ban", "banned", "check", "validate", "cookie", "scan"],
+    control: { kind: "segmented", label: "settings.healthScanLabel", mono: true, options: [0, 6, 12, 24, 48].map((n) => ({ value: n, label: n ? { key: "settings.hoursN", params: { n } } : "common.off" })) },
+  },
   { id: "protectMain", place: launching, label: "settings.protectMain", more: "settings.protectMainHint", field: "protectMain", control: SWITCH, aliases: ["select all"] },
   { id: "autoRejoin", place: launching, label: "settings.autoRejoin", hint: "settings.autoRejoinHint", field: "autoRejoin", control: SWITCH, aliases: ["reconnect", "disconnect", "kick"] },
   { id: "autoRestart", place: launching, label: "settings.autoRestart", hint: "settings.autoRestartShort", more: "settings.autoRestartHint", field: "autoRestartOnCrash", control: SWITCH, aliases: ["crash", "hang", "relaunch"] },
@@ -153,6 +161,7 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
     id: "theme", place: appearance, label: "settings.theme", hint: "settings.themeHint", field: "theme", aliases: ["dark", "light", "mode"],
     control: { kind: "segmented", options: [{ value: "dark", label: "settings.themeDark" }, { value: "light", label: "settings.themeLight" }, { value: "system", label: "settings.themeSystem" }] },
   },
+  { id: "hideUsernames", place: appearance, label: "settings.hideUsernames", more: "settings.hideUsernamesHint", field: "hideUsernames", control: SWITCH, aliases: ["streamer", "stream", "privacy", "names", "screenshot", "alt"] },
   { id: "accent", place: appearance, label: "settings.accentColour", hint: "settings.accentHint", field: "accent", control: CUSTOM, aliases: ["color", "colour", "highlight"] },
   { id: "background", place: appearance, label: "settings.background", more: "settings.backgroundHint", control: CUSTOM, aliases: ["wallpaper", "picture", "image"] },
   {
@@ -203,12 +212,14 @@ const SETTINGS_ENTRIES: readonly Entry[] = [
   { id: "cleanLogs", place: data, label: "settings.cleanLogs", more: "settings.cleanLogsHint", field: "cleanLogs", control: CUSTOM, aliases: ["logs", "disk", "space"] },
   { id: "browserData", place: data, label: "settings.browserData", hint: "settings.browserDataShort", more: "settings.browserDataHint", control: ACTION, aliases: ["captcha", "webview", "reset"] },
 
+  { id: "autoInstall", place: about, label: "settings.autoInstall", more: "settings.autoInstallHint", field: "autoInstall", control: CUSTOM, aliases: ["update", "automatic", "install", "quit"] },
   { id: "selfUpdate", place: about, label: "settings.selfUpdate", more: "settings.selfUpdateHint", field: "selfUpdate", control: CUSTOM, aliases: ["update", "github", "version"] },
   { id: "onlineCount", place: about, label: "settings.onlineCount", more: "settings.onlineCountHint", field: "onlineCount", control: SWITCH, aliases: ["online", "users", "counter", "telemetry", "privacy"] },
   {
     id: "rolimons", place: about, label: "settings.rolimons", hint: "settings.rolimonsShort", more: "settings.rolimonsHint", field: "rolimonsValues",
     control: SWITCH, invalidates: ["values"], aliases: ["rolimons", "value", "rap", "limiteds", "trading", "privacy"],
   },
+  { id: "robloxStatus", place: about, label: "settings.robloxStatus", more: "settings.robloxStatusHint", control: CUSTOM, aliases: ["down", "outage", "status", "incident", "maintenance"] },
   { id: "version", place: about, label: "settings.openReleases", hint: "settings.aboutShort", more: "settings.aboutHint", control: ACTION, aliases: ["version", "about", "changelog", "privacy"] },
   { id: "whatsNew", place: about, label: "whatsNew.settingsLabel", more: "whatsNew.settingsHint", control: ACTION, aliases: ["changelog", "release notes", "news", "version"] },
   { id: "support", place: about, label: "app.joinDiscord", control: ACTION, aliases: ["donate", "robux", "community", "help"] },

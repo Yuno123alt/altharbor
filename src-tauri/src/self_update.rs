@@ -87,7 +87,8 @@ pub enum UpdateState {
     UpToDate,
     Available { version: String, notes: Notes, size: u64 },
     Downloading { version: String, done: u64, total: u64 },
-    Ready { version: String, notes: Notes, roblox_clients: usize },
+    /// `install_on_quit`: automatic installation is on and not postponed, so quitting installs it.
+    Ready { version: String, notes: Notes, roblox_clients: usize, install_on_quit: bool },
     Installing { version: String },
     Failed { why: String },
 }
@@ -109,6 +110,8 @@ pub struct SelfUpdater {
     /// The UI has painted (`update_ui_mounted`); the first automatic check waits for it.
     ui_ready: AtomicBool,
     ui_notify: tokio::sync::Notify,
+    /// Postpone: the downloaded update isn't installed when AltHarbor quits this time.
+    postponed: AtomicBool,
 }
 
 impl Default for SelfUpdater {
@@ -127,6 +130,7 @@ impl SelfUpdater {
             busy: AtomicBool::new(false),
             ui_ready: AtomicBool::new(false),
             ui_notify: tokio::sync::Notify::new(),
+            postponed: AtomicBool::new(false),
         }
     }
 
@@ -192,6 +196,23 @@ fn public_key(ch: &Channel) -> Result<[u8; 64]> {
 fn set_state(app: &AppHandle, st: UpdateState) {
     *lock(&app.state::<App>().self_update.state) = st.clone();
     let _ = app.emit(STATE_EVENT, st);
+}
+
+/// Checks are on and so is automatic installation (both read now, never cached).
+fn auto_on(s: &App) -> bool {
+    s.db.settings().is_ok_and(|v| v.self_update && v.auto_install)
+}
+
+/// The last switch to `version` failed and was rolled back on this PC: AltHarbor doesn't try it
+/// again by itself (it is still offered, and Install still works), or every quit would repeat it.
+fn rolled_back(version: &str) -> bool {
+    matches!(swap::load(&crate::update::journal_path()), Ok(Some(j)) if j.phase == Phase::RolledBack && j.new_version == version)
+}
+
+/// "Ready" for `version`, with the Roblox count and whether quitting installs it as they are now.
+fn ready(s: &App, version: &str, notes: &Notes) -> UpdateState {
+    let install_on_quit = auto_on(s) && !s.self_update.postponed.load(Ordering::SeqCst) && !rolled_back(version);
+    UpdateState::Ready { version: version.into(), notes: notes.clone(), roblox_clients: roblox_clients(), install_on_quit }
 }
 
 pub fn state(s: &App) -> UpdateState {
@@ -307,7 +328,12 @@ pub async fn download(app: &AppHandle) -> Result<()> {
     let ch = configured(CHANNEL)?;
     let s = app.state::<App>();
     let found = lock(&s.self_update.found).clone().ok_or_else(|| AppError::Invalid(tr!("Check for updates first.")))?;
-    let token = token()?;
+    // Test builds only (`update-e2e`): the local release folder's exe instead of GitHub's.
+    #[cfg(feature = "update-e2e")]
+    let local = e2e::offer_dir();
+    #[cfg(not(feature = "update-e2e"))]
+    let local: Option<PathBuf> = None;
+    let token = if local.is_some() { None } else { Some(token()?) };
     let busy = begin(&s)?;
     std::mem::forget(busy);
     s.self_update.cancel.store(false, Ordering::SeqCst);
@@ -332,7 +358,14 @@ pub async fn download(app: &AppHandle) -> Result<()> {
                     set_state(&app, UpdateState::Downloading { version: version.clone(), done, total });
                 }
             };
-            channel::download(&http, &ep, repo, &token, found.exe_asset, m.size, &partial, &progress, &s.self_update.cancel).await?;
+            match (&local, &token) {
+                (Some(dir), _) => {
+                    std::fs::copy(dir.join(&m.file_name), &partial)?;
+                    progress(m.size, m.size);
+                }
+                (None, Some(token)) => channel::download(&http, &ep, repo, token, found.exe_asset, m.size, &partial, &progress, &s.self_update.cancel).await?,
+                (None, None) => return Err(AppError::Internal("no update token".into())),
+            }
             let (p, st, mm) = (partial.clone(), staged.clone(), m.clone());
             crate::launcher::update::blocking(move || channel::stage(&p, &st, &mm)).await
         }
@@ -340,7 +373,7 @@ pub async fn download(app: &AppHandle) -> Result<()> {
         s.self_update.busy.store(false, Ordering::SeqCst);
         match result {
             Ok(()) => {
-                set_state(&app, UpdateState::Ready { version: m.version.clone(), notes: m.notes.clone(), roblox_clients: roblox_clients() });
+                set_state(&app, ready(&s, &m.version, &m.notes));
                 watch_roblox(app.clone());
             }
             Err(AppError::Cancelled) => {
@@ -372,10 +405,10 @@ fn watch_roblox(app: AppHandle) {
         loop {
             tokio::time::sleep(Duration::from_secs(3)).await;
             let st = state(&app.state::<App>());
-            let UpdateState::Ready { version, notes, roblox_clients: was } = st else { return };
+            let UpdateState::Ready { version, notes, roblox_clients: was, install_on_quit } = st else { return };
             let now = roblox_clients();
             if now != was {
-                set_state(&app, UpdateState::Ready { version, notes, roblox_clients: now });
+                set_state(&app, UpdateState::Ready { version, notes, roblox_clients: now, install_on_quit });
             }
         }
     });
@@ -397,6 +430,8 @@ pub struct Places {
     pub exe: PathBuf,
     pub updates: PathBuf,
     pub db: PathBuf,
+    /// Installed as AltHarbor quits: the new version starts hidden and quits once healthy.
+    pub quiet: bool,
 }
 
 /// Steps 1–2 of the switch, in the old version. On success the watchdog runs and the caller quits.
@@ -439,6 +474,7 @@ pub fn begin_install(found: &Found, staged: &Path, places: &Places, io: &dyn Ins
             new_pid: None,
             restore_db: false,
             outcome: None,
+            quiet: places.quiet,
         };
         let jpath = places.updates.join("journal.json");
         if let Ok(Some(old)) = swap::load(&jpath)
@@ -497,17 +533,17 @@ impl InstallIo for RealInstall<'_> {
 /// Install and restart: refused before anything else while no channel is set up.
 pub async fn install(app: &AppHandle) -> Result<()> {
     let _ch = configured(CHANNEL)?;
-    install_found(app).await
+    install_found(app, false).await
 }
 
-/// The install after the channel check: from the release `check` found.
-async fn install_found(app: &AppHandle) -> Result<()> {
+/// The install after the channel check: from the release `check` found. `quiet`: at quit.
+async fn install_found(app: &AppHandle, quiet: bool) -> Result<()> {
     let s = app.state::<App>();
     let found = lock(&s.self_update.found).clone().ok_or_else(|| AppError::Invalid(tr!("Check for updates first.")))?;
     let _busy = begin(&s)?;
     let staged = staging_dir().join(&found.manifest.file_name);
     let db = s.data_dir.join(crate::DB_FILE);
-    let places = Places { exe: std::env::current_exe()?, updates: crate::update::updates_dir(), db };
+    let places = Places { exe: std::env::current_exe()?, updates: crate::update::updates_dir(), db, quiet };
     let io = RealInstall { s: &s, held: RefCell::new(None) };
     match begin_install(&found, &staged, &places, &io) {
         Ok(j) => {
@@ -521,9 +557,7 @@ async fn install_found(app: &AppHandle) -> Result<()> {
             drop(io);
             log::warn!("update: install refused or failed: {e}");
             match e {
-                AppError::Wait(_) | AppError::Busy(_) => {
-                    set_state(app, UpdateState::Ready { version: found.manifest.version.clone(), notes: found.manifest.notes.clone(), roblox_clients: roblox_clients() })
-                }
+                AppError::Wait(_) | AppError::Busy(_) => set_state(app, ready(&s, &found.manifest.version, &found.manifest.notes)),
                 _ => set_state(app, UpdateState::Failed { why: e.to_string() }),
             }
             Err(e)
@@ -542,6 +576,97 @@ fn idle(s: &App) -> Result<()> {
     s.signup.ensure_idle()
 }
 
+/// Postpone (`true`) skips installing the downloaded update when AltHarbor quits this time;
+/// `false` lets the next Quit install it again.
+pub fn postpone(app: &AppHandle, postponed: bool) {
+    let s = app.state::<App>();
+    s.self_update.postponed.store(postponed, Ordering::SeqCst);
+    if let UpdateState::Ready { version, notes, .. } = state(&s) {
+        set_state(app, ready(&s, &version, &notes));
+    }
+}
+
+/// Why quitting now leaves the downloaded update for later, or None when it may install.
+/// Only an explicit Quit asks: closing to the tray never gets here.
+fn quit_defer(state: &UpdateState, auto: bool, postponed: bool, failed_before: bool, roblox: usize, idle: &Result<()>) -> Option<&'static str> {
+    if !matches!(state, UpdateState::Ready { .. }) {
+        return Some("no downloaded update");
+    }
+    if failed_before {
+        return Some("this version rolled back before");
+    }
+    if !auto {
+        return Some("automatic installation is off");
+    }
+    if postponed {
+        return Some("postponed");
+    }
+    if roblox > 0 {
+        return Some("Roblox is running");
+    }
+    if idle.is_err() {
+        return Some("a launch, batch, Roblox install or signup is running");
+    }
+    None
+}
+
+/// AltHarbor is quitting: true when it installs the downloaded update instead (it exits itself;
+/// the new version starts hidden, checks it works and quits). False: quit as usual.
+/// `before` runs first: what quitting does anyway (the install exits without the Exit event).
+pub fn install_at_quit(app: &AppHandle, before: impl FnOnce()) -> bool {
+    let s = app.state::<App>();
+    if CHANNEL.is_none() || s.self_update.busy.load(Ordering::SeqCst) {
+        return false;
+    }
+    let st = state(&s);
+    let failed_before = matches!(&st, UpdateState::Ready { version, .. } if rolled_back(version));
+    if let Some(why) = quit_defer(&st, auto_on(&s), s.self_update.postponed.load(Ordering::SeqCst), failed_before, roblox_clients(), &idle(&s)) {
+        if matches!(st, UpdateState::Ready { .. }) {
+            log::info!("update: not installing at quit ({why}); it waits for a later quit");
+        }
+        return false;
+    }
+    log::info!("update: installing at quit");
+    before();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // On success the process exits inside; on a refusal it quits as asked.
+        if let Err(e) = install_found(&app, true).await {
+            log::warn!("update: install at quit didn't run ({e}); quitting");
+        }
+        app.exit(0);
+    });
+    true
+}
+
+/// Automatic installation switched: on starts downloading what is already offered; either way a
+/// downloaded update's "installs on quit" follows it.
+pub fn auto_switched(app: &AppHandle) {
+    let s = app.state::<App>();
+    if let UpdateState::Ready { version, notes, .. } = state(&s) {
+        set_state(app, ready(&s, &version, &notes));
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { auto_download(&app).await });
+}
+
+/// After a check AltHarbor ran by itself: with automatic installation on, an offered release
+/// downloads and verifies in the background (the dialog shows its progress, then "ready").
+async fn auto_download(app: &AppHandle) {
+    let s = app.state::<App>();
+    let UpdateState::Available { version, .. } = state(&s) else { return };
+    if !auto_on(&s) {
+        return;
+    }
+    if rolled_back(&version) {
+        log::info!("update: {version} rolled back on this PC before; offered only, not downloaded by itself");
+        return;
+    }
+    if let Err(e) = download(app).await {
+        log::info!("AltHarbor automatic download didn't start: {e}");
+    }
+}
+
 pub fn token_set(text: &str) -> Result<()> {
     configured(CHANNEL)?;
     channel::save_token(&token_path(), &Token::parse(text)?)
@@ -555,8 +680,13 @@ pub fn token_clear() -> Result<()> {
 /// After the switch changed: off forgets (and hides) what was found, on checks at once.
 pub fn switched(app: &AppHandle, on: bool) {
     if !on {
-        *lock(&app.state::<App>().self_update.available) = None;
-        let _ = app.emit(UPDATE_EVENT, status(&app.state::<App>()));
+        let s = app.state::<App>();
+        *lock(&s.self_update.available) = None;
+        let _ = app.emit(UPDATE_EVENT, status(&s));
+        // Checks off stops automatic installation too: a downloaded update no longer installs on quit.
+        if let UpdateState::Ready { version, notes, .. } = state(&s) {
+            set_state(app, ready(&s, &version, &notes));
+        }
         return;
     }
     if CHANNEL.is_none() {
@@ -567,6 +697,7 @@ pub fn switched(app: &AppHandle, on: bool) {
         match check(&app).await {
             Ok(u) => {
                 let _ = app.emit(UPDATE_EVENT, &u);
+                auto_download(&app).await;
             }
             Err(e) => log::info!("AltHarbor update check failed: {e}"),
         }
@@ -646,6 +777,7 @@ pub fn spawn(app: AppHandle) {
                 match check(&app).await {
                     Ok(u) if u.available.is_some() => {
                         let _ = app.emit(UPDATE_EVENT, &u);
+                        auto_download(&app).await;
                     }
                     Ok(_) => {}
                     Err(e) => log::info!("AltHarbor update check failed: {e}"),
@@ -716,7 +848,7 @@ pub mod e2e {
         crate::update::fsx::copy_flushed(&dir.join(&m.file_name), &staged)?;
         log::info!("e2e: release {} verified and staged; installing", m.version);
         *lock(&s.self_update.found) = Some(Found { manifest: m, exe_asset: 0 });
-        tauri::async_runtime::block_on(install_found(app))
+        tauri::async_runtime::block_on(install_found(app, false))
     }
 
     /// `ALTHARBOR_E2E_OFFER_DIR`: a signed release folder (throwaway key; `public.txt`, `key_id.txt`,
@@ -779,6 +911,21 @@ mod tests {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
     }
 
+    #[test]
+    fn quitting_installs_only_a_ready_update_with_automatic_install_on_and_nothing_running() {
+        let ready = UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0, install_on_quit: true };
+        let idle: Result<()> = Ok(());
+        let busy: Result<()> = Err(AppError::Invalid("batch".into()));
+        assert_eq!(quit_defer(&ready, true, false, false, 0, &idle), None);
+        assert_eq!(quit_defer(&UpdateState::Available { version: "0.1.1".into(), notes: Notes::default(), size: 1 }, true, false, false, 0, &idle), Some("no downloaded update"));
+        assert_eq!(quit_defer(&UpdateState::Downloading { version: "0.1.1".into(), done: 1, total: 2 }, true, false, false, 0, &idle), Some("no downloaded update"));
+        assert_eq!(quit_defer(&ready, false, false, false, 0, &idle), Some("automatic installation is off"));
+        assert_eq!(quit_defer(&ready, true, true, false, 0, &idle), Some("postponed"));
+        assert_eq!(quit_defer(&ready, true, false, false, 2, &idle), Some("Roblox is running"));
+        assert_eq!(quit_defer(&ready, true, false, true, 0, &idle), Some("this version rolled back before"));
+        assert!(quit_defer(&ready, true, false, false, 0, &busy).is_some());
+    }
+
     /// The first automatic check waits until the UI has painted, but never forever.
     #[test]
     fn discovery_first_check_waits_for_the_ui() {
@@ -809,7 +956,7 @@ mod tests {
         for s in [
             UpdateState::Checking,
             UpdateState::Downloading { version: "0.1.1".into(), done: 1, total: 2 },
-            UpdateState::Ready { version: "0.1.1".into(), notes: notes(), roblox_clients: 0 },
+            UpdateState::Ready { version: "0.1.1".into(), notes: notes(), roblox_clients: 0, install_on_quit: false },
             UpdateState::Installing { version: "0.1.1".into() },
         ] {
             assert!(!background_should_check(&s), "{s:?}");
@@ -822,7 +969,7 @@ mod tests {
     /// A check that finds the version already downloaded keeps it ready (no second download).
     #[test]
     fn discovery_a_check_keeps_a_downloaded_update_ready() {
-        let ready = UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0 };
+        let ready = UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0, install_on_quit: false };
         assert!(keeps_ready(&ready, "0.1.1"));
         assert!(!keeps_ready(&ready, "0.1.2"), "a newer release replaces it");
         assert!(!keeps_ready(&UpdateState::Available { version: "0.1.1".into(), notes: Notes::default(), size: 1 }, "0.1.1"));
@@ -833,7 +980,7 @@ mod tests {
     #[test]
     fn discovery_an_offer_on_screen_is_not_replaced_by_checking() {
         assert!(!announces_checking(&UpdateState::Available { version: "0.1.1".into(), notes: Notes::default(), size: 1 }));
-        assert!(!announces_checking(&UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0 }));
+        assert!(!announces_checking(&UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0, install_on_quit: false }));
         for s in [UpdateState::Idle, UpdateState::UpToDate, UpdateState::NoToken, UpdateState::Failed { why: "x".into() }] {
             assert!(announces_checking(&s), "{s:?}");
         }
@@ -986,7 +1133,7 @@ mod tests {
                 sha256: sha256(&exe),
             },
         };
-        let places = Places { exe: installed, updates, db: dir.join("roalt.db") };
+        let places = Places { exe: installed, updates, db: dir.join("roalt.db"), quiet: false };
         (dir, found, staged, places)
     }
 

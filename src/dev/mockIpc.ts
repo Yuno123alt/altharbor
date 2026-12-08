@@ -81,6 +81,9 @@ let accounts: AccountSummary[] = seed.map(([alias, displayName, username, userId
   // ?mainfq marks the fictional main Full quality; ?mainfq=60 also gives it its own FPS cap.
   fullQuality: i === 0 && new URLSearchParams(location.search).has("mainfq"),
   main: i === 0,
+  pinned: false,
+  ban: null,
+  cookieAt: now - 3 * DAY,
   customFlags: {},
 }));
 
@@ -97,7 +100,7 @@ let settings: Settings = {
   // Two of the fictional accounts start with Use AFK on (Harbor, Deck 1), for the AFK page's preview.
   antiAfk: { intervalMin: 15, action: "zoom", userIds: [] },
   discord: { crash: true, hang: true, memRestart: true, disconnect: true, restart: true, breaker: true, batchDone: true, launch: false, statusEveryMin: 0, ping: "" },
-  autoUpdate: false, selfUpdate: true, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
+  autoUpdate: false, selfUpdate: true, autoInstall: true, hideUsernames: false, startupDelayMin: 0, healthScanHours: 0, tabLayout: "top", discordPresence: true, onlineCount: true, minimizeOnLaunch: false, microWidth: 320, microHeight: 240, tinyOnLaunch: false, panicHotkey: "", cleanLogs: false, fpsCap: 0, lowGraphics: true, skipSplash: false, protectMain: true, muteOnLaunch: false, keepAwake: false, windowLayout: "off", lighterRendering: true, renderFlags: { msaa: "x1", texture: "lowest", mode: "default", graySky: false, noGrass: true, lowestFrm: true, pauseVoxelizer: false },
   customFlags: {}, customFlagsScope: "global", lockPurchases: true, rolimonsValues: false,
   allowPublicNetworks: true, language: new URLSearchParams(location.search).get("lang") ?? "",
 };
@@ -144,9 +147,9 @@ if (updateParam && !DEMO) {
     updateParam === "downloading"
       ? { state: "downloading", version: v, done: UPDATE_SIZE * 0.62, total: UPDATE_SIZE }
       : updateParam === "ready"
-        ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 0 }
+        ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 0, installOnQuit: true }
         : updateParam === "roblox"
-          ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 3 }
+          ? { state: "ready", version: v, notes: UPDATE_NOTES, robloxClients: 3, installOnQuit: true }
           : updateParam === "failed"
             ? { state: "failed", why: new URLSearchParams(location.search).has("worst") ? String.raw`An AltHarbor update didn't finish and its recovery copy is missing. Rename C:\Users\Aleksandra.Wisniewska-Kowalczyk\AppData\Local\Programs\AltHarbor\altharbor.exe.old back to C:\Users\Aleksandra.Wisniewska-Kowalczyk\AppData\Local\Programs\AltHarbor\altharbor.exe to return to the previous version.` : `AltHarbor ${v} couldn't start, so you're back on ${APP_VERSION}. Nothing you saved was lost. (exited before it was healthy (exit code: 3))` }
             : updateParam === "installing"
@@ -451,7 +454,7 @@ function addFake(username: string): AccountSummary {
   const a: AccountSummary = {
     id, userId: 6000000000 + id, username, displayName: username.replace(/_/g, " "), alias: "", notes: "", color: null,
     favourite: false, sortOrder: accounts.length, groupIds: [], status: "valid", statusCheckedAt: Date.now(), createdAt: Date.now(),
-    allowDisconnect: false, launchArgs: null, discordMuted: false, fpsCap: null, fullQuality: false, main: false, customFlags: {},
+    allowDisconnect: false, launchArgs: null, discordMuted: false, fpsCap: null, fullQuality: false, main: false, pinned: false, ban: null, cookieAt: Date.now(), customFlags: {},
   };
   accounts.push(a);
   changed();
@@ -613,6 +616,8 @@ const placeOfTarget = (t: LaunchTarget) => ("placeId" in t ? t.placeId : t.kind 
 const EXPIRED = "This cookie is not valid or has expired. Sign in again.";
 let batch: BulkProgress | null = null;
 let batchCancel = false;
+/** Bumped by launch_cancel, as Bulk::cancel_single. */
+let singleCancels = 0;
 function bulkChanged() {
   if (batch) void emit("bulk://progress", structuredClone(batch));
 }
@@ -1132,7 +1137,10 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (batch && !batch.done) return fail("invalid", "A batch is still running.");
       // As Bulk::rejoin_busy and pressure::refused_message under a closed gate.
       if (preview.get("gate") === "rejoin") return fail("invalid", `A rejoin is waiting for resources: ${GATE_WHY} Launch again once it has gone, or press Stop all.`);
-      await sleep(1200);
+      // As launch_tracked's cooldown: Cancel (launch_cancel) ends the wait.
+      const asked = singleCancels;
+      for (let waited = 0; waited < 1200 && singleCancels === asked; waited += 100) await sleep(100);
+      if (singleCancels !== asked) return fail("cancelled", "Cancelled.");
       if (gateClosed) return fail("invalid", `Not started: ${GATE_WHY} This launch won't retry by itself. Launch again once this eases.`);
       const a = find(args.accountId);
       if (!a) return fail("notFound", "Not found.");
@@ -1189,6 +1197,9 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
       if (installing) return fail("invalid", INSTALLING);
       await sleep(300);
       return startBatch(args.request);
+    case "launch_cancel":
+      singleCancels++;
+      return null;
     case "bulk_cancel":
       if (!batch || batch.batchId !== args.batchId) return fail("notFound", "That batch isn't running.");
       if (!batch.done) batchCancel = true;
@@ -1614,7 +1625,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         if (done < UPDATE_SIZE) return setUpdate({ state: "downloading", version: v, done, total: UPDATE_SIZE });
         clearInterval(downloadTimer);
         const robloxClients = instances.filter((i) => i.state !== "exited").length;
-        setUpdate({ state: "ready", version: v, notes: UPDATE_NOTES, robloxClients });
+        setUpdate({ state: "ready", version: v, notes: UPDATE_NOTES, robloxClients, installOnQuit: settings.selfUpdate && settings.autoInstall });
       }, 200);
       return null;
     }
@@ -1623,6 +1634,11 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         clearInterval(downloadTimer);
         setUpdate({ state: "available", version: updateState.version, notes: UPDATE_NOTES, size: UPDATE_SIZE });
       }
+      return null;
+    case "roblox_status_check":
+      return { operational: false, overall: "Partial Service Disruption", updated: "2026-12-06T10:00:00.000Z", problems: ["Player > Avatar: Partial Service Disruption"], incidents: ["Avatar loading is slow"], maintenance: [] };
+    case "self_update_postpone":
+      if (updateState.state === "ready") setUpdate({ ...updateState, installOnQuit: !args.postponed && settings.selfUpdate && settings.autoInstall });
       return null;
     case "self_update_token_set":
     case "self_update_token_clear":
@@ -1753,10 +1769,13 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     // AltHarbor Lab (dev mock only: canned numbers, nothing measured).
     case "resources_status": {
       const g = (n: number, ws: number, cpu: number) => ({ processes: n, privateWorkingSetMb: ws * 0.6, workingSetMb: ws, privateBytesMb: ws * 0.9, cpuPct: cpu });
-      const sample = { atMs: Date.now(), system: { availableMb: 18_200, totalMb: 32_412, commitUsedMb: 17_900, commitLimitMb: 37_300, cpuPct: 23.4, pagesInPerS: 12 },
-        manager: { main: g(1, 64, 0.3), webview: g(6, 310, 0.8) }, clients: { clients: 2, privateWorkingSetMb: 1300, workingSetMb: 1900, privateBytesMb: 2400, cpuPct: 14.2 }, loopLagMs: 3, gated: false };
-      // ?gate=1: launches paused (Sessions' banner).
-      return { latest: sample, gate: gateClosed || preview.get("gate") === "rejoin" ? GATE_WHY : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
+      // ?gate=1 (or rejoin): held by the memory reserve; ?gate=commit: by commit charge (97 % over 90 %).
+      const commit = preview.get("gate") === "commit";
+      const memory = gateClosed || preview.get("gate") === "rejoin";
+      const sample = { atMs: Date.now(), system: { availableMb: memory ? 2900 : 18_200, totalMb: 32_412, commitUsedMb: commit ? 36_200 : 17_900, commitLimitMb: 37_300, cpuPct: 23.4, pagesInPerS: 12 },
+        manager: { main: g(1, 64, 0.3), webview: g(6, 310, 0.8) }, clients: { clients: 2, privateWorkingSetMb: 1300, workingSetMb: 1900, privateBytesMb: 2400, cpuPct: 14.2 }, loopLagMs: 3, gated: memory || commit };
+      return { latest: sample, gate: memory ? GATE_WHY : commit ? "Commit charge at 97 % of the limit (36200 of 37300 MB; launches wait above 90 %)." : null,
+        gateLimit: memory ? "memory" : commit ? "commit" : null, policy: { minAvailableMb: 3072, maxCommitPct: 90, maxCpuPct: 92, maxPagesInPerS: 2000, sustainSamples: 3, clearSamples: 3, headroomMb: 4096 },
         advice: { running: 2, perClientWorkingSetMb: 950, perClientPrivateBytesMb: 1200, perClientCpuPct: 7.1, moreByMemory: 10, moreByCommit: 15, moreByCpu: 9, suggestedTotal: 11, limitedBy: "CPU" },
         history: [sample] };
     }

@@ -445,5 +445,6 @@
     "other": "Hãy đóng {n} client Roblox trước: AltHarbor không bao giờ đóng chúng thay bạn."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor vẫn đang hoàn tất bản cập nhật. Hãy mở lại sau một phút.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Không có gì được xuất: không thể đọc thông tin đăng nhập đã lưu của @{name} trên PC này. Hãy xóa tài khoản đó hoặc thêm lại, rồi xuất."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Không có gì được xuất: không thể đọc thông tin đăng nhập đã lưu của @{name} trên PC này. Hãy xóa tài khoản đó hoặc thêm lại, rồi xuất.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows vừa khởi động, và AltHarbor chờ thêm {delay} phút sau đó mới tự khởi chạy (Độ trễ khi khởi động trong Cài đặt): còn {left} phút."
 }

@@ -20,6 +20,10 @@ export type Draft = {
 
 export const EMPTY_DRAFT: Draft = { text: "", place: "", parsed: null, user: null, favId: null, note: null };
 
+/** A draft filled from a launch profile that was deleted keeps its target but no longer names that
+ * profile: a new profile can get the same id. */
+export const forgetProfiles = (d: Draft, gone: number[]): Draft => (d.favId !== null && gone.includes(d.favId) ? { ...d, favId: null, note: null } : d);
+
 const WEB = "https://www.roblox.com";
 
 /** Text the parser reads back as the same target. */

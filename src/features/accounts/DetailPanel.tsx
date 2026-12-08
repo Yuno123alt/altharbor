@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import { motion } from "motion/react";
 import type { AccountSummary, Group, Instance, VaultMode } from "../../api";
-import { useAccountInfo } from "../../data";
+import { useAccountInfo, useSettings } from "../../data";
 import { t } from "../../i18n";
 import { IconButton } from "../../ui/Button";
 import { EASE } from "../../ui/motion";
@@ -38,7 +38,8 @@ export function DetailPanel({ account: a, groups, vaultMode, clipboardSeconds, c
   const info = useAccountInfo(a.id);
   // Only info that belongs to this Roblox user (local ids can be reused after a removal).
   const d = info.data?.userId === a.userId ? info.data : undefined;
-  const username = d?.username || a.username;
+  // The server's own copy of the name is the real one: Hide usernames keeps to the masked one.
+  const username = useSettings().data?.hideUsernames ? a.username : d?.username || a.username;
   const panelId = useId();
   const body = useRef<HTMLDivElement>(null);
   const tabs: { value: DetailTab; label: string }[] = [

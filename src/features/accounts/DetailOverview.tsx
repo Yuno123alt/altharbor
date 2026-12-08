@@ -1,5 +1,5 @@
 import { harborSkin } from "../../app/Harbor";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -15,6 +15,7 @@ import { num, StatGrid, type Stat } from "../../ui/StatGrid";
 import { friendly, toast, toastError } from "../../ui/Toast";
 import { launchBlocked, launchOne, useLaunchStep } from "../launch/launchQueue";
 import { STATES } from "../launch/Running";
+import { healthNotes } from "./health";
 import { Limiteds } from "./Limiteds";
 import { accountAge, ago, formatDate, PresenceStatus, Status, SWATCHES } from "./shared";
 
@@ -71,6 +72,22 @@ export function StatusLine({ account: a, checking, onValidate }: { account: Acco
   );
 }
 
+/** What the last health scan found: a running ban (reason, end) and a cookie that has gone old. */
+export function HealthNotes({ account: a }: { account: AccountSummary }) {
+  const { ban, oldCookieDays } = healthNotes(a);
+  if (!ban && oldCookieDays === null) return null;
+  return (
+    <div className="flex flex-col gap-1 meta">
+      {ban && (
+        <span role="alert">
+          {t("accounts.health.banned", { reason: ban.reason })} {ban.permanent ? t("accounts.health.permanent") : t("accounts.health.until", { when: formatDate(ban.endsAt!) })}
+        </span>
+      )}
+      {oldCookieDays !== null && <span>{t("accounts.health.oldCookie", { days: oldCookieDays })}</span>}
+    </div>
+  );
+}
+
 /** The account's sign-in and what to do about it: Play, or the fix where Play can't run, or its
  * running client. Above the tabs, so it is there whichever tab is open. */
 export function DetailAction({ account: a, checking, instance, onValidate, onLaunch }: {
@@ -84,6 +101,7 @@ export function DetailAction({ account: a, checking, instance, onValidate, onLau
   return (
     <div className="acc-action flex flex-col gap-3">
       <StatusLine account={a} checking={checking} onValidate={a.status !== "unknown" ? onValidate : undefined} />
+      <HealthNotes account={a} />
       {instance ? (
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 min-w-0 text-fg-2">
@@ -271,6 +289,8 @@ function Organise({ account: a, groups }: { account: AccountSummary; groups: Gro
   const update = useUpdateAccount();
   const save = (patch: AccountPatch) => update.mutate({ id: a.id, patch });
   const [alias, setAlias] = useState(a.alias);
+  // Hide usernames changes what `a.alias` shows while this panel stays open: follow it, or leaving the field would save the shown name.
+  useEffect(() => setAlias(a.alias), [a.alias]);
   const [notes, setNotes] = useState(a.notes);
   const [hex, setHex] = useState(a.color ?? "");
   const groupsId = useId();

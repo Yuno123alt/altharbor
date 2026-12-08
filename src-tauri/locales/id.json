@@ -445,5 +445,6 @@
     "other": "Tutup {n} klien Roblox dulu: AltHarbor tidak pernah menutupnya untukmu."
   },
   "AltHarbor is still finishing an update. Start it again in a minute.": "AltHarbor masih menyelesaikan pembaruan. Mulai lagi dalam satu menit.",
-  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Tidak ada yang diekspor: login tersimpan milik @{name} tidak dapat dibaca di PC ini. Hapus akun itu atau tambahkan lagi, lalu ekspor."
+  "Nothing was exported: the saved sign-in of @{name} can't be read on this PC. Remove that account or add it again, then export.": "Tidak ada yang diekspor: login tersimpan milik @{name} tidak dapat dibaca di PC ini. Hapus akun itu atau tambahkan lagi, lalu ekspor.",
+  "Windows started a short while ago, and AltHarbor waits {delay} min after that before launching by itself (Startup delay in Settings): {left} min to go.": "Windows baru saja mulai, dan AltHarbor menunggu {delay} mnt setelah itu sebelum meluncurkan sesuatu sendiri (Jeda saat startup di Pengaturan): sisa {left} mnt."
 }

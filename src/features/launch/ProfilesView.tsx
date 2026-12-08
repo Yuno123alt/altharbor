@@ -1,7 +1,7 @@
 // Launch profiles: the saved favourites (a destination and the accounts it picks) as cards. Choosing one
 // opens Play with it filled in for review; nothing here launches, moves a client or skips Play's checks.
 import type { AccountSummary, Favourite, Instance, LaunchTarget } from "../../api";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useFavourites } from "../../data";
 import { t } from "../../i18n";
 import { Button, IconButton } from "../../ui/Button";
@@ -9,6 +9,7 @@ import { Icon } from "../../ui/Icon";
 import { readStored, useStored, writeStored } from "../../ui/stored";
 import { livePins, parsePins, PINS_KEY, togglePin } from "../dashboard/shortcuts";
 import { accountName } from "../accounts/shared";
+import { LoadError } from "../dashboard/DashboardView";
 import { profileReview } from "./plan";
 import { describeTarget } from "./target";
 import "./launch.css";
@@ -28,11 +29,11 @@ export function usePins(favs: Favourite[] | undefined): [number[], (id: number) 
 export const unpinDeleted = (id: number) => writeStored(PINS_KEY, JSON.stringify(parsePins(readStored(PINS_KEY)).filter((x) => x !== id)));
 
 /** Who a profile (or Home's last launch) would pick: ready, needing attention, no longer stored. */
-export function ProfileTags({ rv, missing = 0 }: { rv: ReturnType<typeof profileReview>; missing?: number }) {
+export function ProfileTags({ rv, missing = 0, id }: { rv: ReturnType<typeof profileReview>; missing?: number; id?: string }) {
   const ready = rv.launch.length + rv.already.length + rv.elsewhere.length;
   const gone = rv.missing + missing;
   return (
-    <span className="profile-card-tags">
+    <span className="profile-card-tags" id={id}>
       {rv.destinationOnly && !gone ? (
         <span className="tag">{t("profiles.destOnly")}</span>
       ) : (
@@ -59,15 +60,17 @@ export function ProfileCard({ f, accounts, instances, onReview, pinned, onPin }:
 }) {
   const look = describeTarget(f.target);
   const rv = profileReview(accounts, f.accountIds, instances, f.target);
+  // The short name says what the button does; the description reads the destination and who is ready.
+  const id = useId();
   return (
     <div className="profile-cell">
-      <button type="button" className="btn preset profile-card" aria-label={t("profiles.open", { name: f.name })} onClick={() => onReview(f)}>
+      <button type="button" className="btn preset profile-card" aria-label={t("profiles.open", { name: f.name })} aria-describedby={`${id}dest ${id}tags`} onClick={() => onReview(f)}>
         <span className="profile-card-name">{f.name}</span>
         <span className="profile-card-dest">
           <Icon name="globe" size={14} />
-          <span className="truncate">{look.kind} · {look.detail}</span>
+          <span className="truncate" id={`${id}dest`}>{look.kind} · {look.detail}</span>
         </span>
-        <ProfileTags rv={rv} />
+        <ProfileTags rv={rv} id={`${id}tags`} />
       </button>
       <IconButton icon="home" size="sm" className="profile-pin" data-pin={f.id} pressed={pinned} label={t(pinned ? "profiles.unpin" : "profiles.pin", { name: f.name })} onClick={() => onPin(f.id)} />
     </div>
@@ -83,6 +86,10 @@ export function ProfilesView({ accounts, instances, onReview, onPlay }: {
   const favs = useFavourites();
   const list = favs.data ?? [];
   const [pins, pin] = usePins(favs.data);
+  const retry = () => void favs.refetch();
+  // As Sessions: a failed first read is an error with Try again, never "no profiles"; a failed refresh
+  // keeps the profiles last read on screen, marked as not current.
+  const failed = favs.isError && !favs.data;
   return (
     <main className="@container scroll flex-1 min-w-0 page hb-page">
       <header className="hb-head">
@@ -91,7 +98,17 @@ export function ProfilesView({ accounts, instances, onReview, onPlay }: {
           <p className="page-sub">{t("profiles.sub")}</p>
         </div>
       </header>
-      {favs.isPending ? (
+      {favs.isError && favs.data && (
+        <div role="alert" className="notice" data-tone="attention">
+          <p className="alert flex-[1_1_240px] min-w-0">{t("profiles.stale")}</p>
+          <Button size="md" icon="refresh" busy={favs.isFetching} onClick={retry}>
+            {t("common.tryAgain")}
+          </Button>
+        </div>
+      )}
+      {failed ? (
+        <LoadError error={favs.error} busy={favs.isFetching} onRetry={retry} />
+      ) : favs.isPending ? (
         <p className="hb-empty" role="status">{t("common.loading")}</p>
       ) : list.length === 0 ? (
         <div className="empty max-w-md">
@@ -116,7 +133,7 @@ export function ProfilesView({ accounts, instances, onReview, onPlay }: {
 /** In Play, under the favourites: what the chosen profile (or a launch's failed accounts, from Sessions)
  * holds that Play's own launch summary doesn't show (accounts that can't be picked, ids no longer
  * stored, a destination-only profile, a destination that wasn't kept). */
-export function ProfileReview({ title, saved, target, note, missing = 0, accounts, instances, onAccounts }: {
+export function ProfileReview({ title, saved, target, note, missing = 0, accounts, instances, onAccounts, onAccount }: {
   title: string;
   saved: readonly number[];
   /** Null: the destination wasn't kept; the user enters it again. */
@@ -128,6 +145,8 @@ export function ProfileReview({ title, saved, target, note, missing = 0, account
   accounts: AccountSummary[];
   instances: Instance[];
   onAccounts: () => void;
+  /** Opens one account in Accounts, as Sessions' "Check account" does. Starts nothing. */
+  onAccount: (id: number) => void;
 }) {
   const rv = profileReview(accounts, saved, instances, target);
   const gone = rv.missing + missing;
@@ -144,6 +163,15 @@ export function ProfileReview({ title, saved, target, note, missing = 0, account
               <li key={account.id}>
                 <span className="font-medium">{accountName(account)}</span>
                 <span className="text-fg-2"> · {t(`accounts.status.${status}`)} · {t("review.notPicked")}</span>
+                {/* Confirmed signed out only: an unchecked or challenged account keeps its own status. */}
+                {status === "invalid" && (
+                  <>
+                    {" "}
+                    <Button size="sm" variant="ghost" aria-label={`${t("accounts.detail.signInAgain")}: ${accountName(account)}`} onClick={() => onAccount(account.id)}>
+                      {t("accounts.detail.signInAgain")}
+                    </Button>
+                  </>
+                )}
               </li>
             ))}
           </ul>

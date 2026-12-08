@@ -1,7 +1,7 @@
 // Home's shortcuts (src/features/dashboard/shortcuts.ts): pinned profiles by id, the last launch to
 // review, and whether a batch is active. Pure: no React, no storage.
 import assert from "node:assert/strict";
-import { batchActive, focusAfterUnpin, lastLaunch, livePins, parsePins, pinnedProfiles, togglePin } from "../src/features/dashboard/shortcuts.ts";
+import { allSignedOut, batchActive, focusAfterUnpin, lastLaunch, livePins, parsePins, pinnedProfiles, togglePin } from "../src/features/dashboard/shortcuts.ts";
 
 // Pins: what storage holds is checked, not trusted.
 assert.deepEqual(parsePins(null), [], "nothing stored: no pins");
@@ -51,4 +51,12 @@ assert.equal(focusAfterUnpin([1, 12, 11], 1), 12, "the first: the next one");
 assert.equal(focusAfterUnpin([1], 1), "heading", "the only one: the heading");
 assert.equal(focusAfterUnpin([1, 12], 7), "heading", "not among the pins: the heading");
 
-console.log("Home shortcut checks passed: pins by id, rename, delete and prune, last launch fallbacks, active batch, focus after unpin.");
+// Home's "sign in again" only for accounts confirmed signed out: restored (not checked) accounts are not.
+const st = (...xs) => xs.map((status) => ({ status }));
+assert.equal(allSignedOut(st("unknown", "unknown")), false, "not checked only (a restore): not signed out");
+assert.equal(allSignedOut(st("invalid", "challenged")), true, "signed out or needing a check: sign in again");
+assert.equal(allSignedOut(st("invalid", "unknown")), false, "mixed signed out and not checked: not all signed out");
+assert.equal(allSignedOut(st("invalid", "valid")), false, "one ready: not signed out");
+assert.equal(allSignedOut([]), false, "no accounts: not signed out");
+
+console.log("Home shortcut checks passed: pins by id, rename, delete and prune, last launch fallbacks, active batch, focus after unpin, signed-out wording.");

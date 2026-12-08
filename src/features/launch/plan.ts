@@ -31,10 +31,12 @@ export function isThere(i: Instance, target: LaunchTarget | null): boolean {
       return i.placeId === target.placeId && i.jobId === target.jobId;
     case "place":
       return i.placeId === target.placeId;
+    // The launch target says which private server it joined; the observed place says it is still there
+    // (a teleport to another place keeps the launch target but changes placeId).
     case "privateLink":
-      return i.target.kind === "privateLink" && i.target.placeId === target.placeId && i.target.linkCode === target.linkCode;
+      return i.placeId === target.placeId && i.target.kind === "privateLink" && i.target.placeId === target.placeId && i.target.linkCode === target.linkCode;
     case "privateAccess":
-      return i.target.kind === "privateAccess" && i.target.placeId === target.placeId && i.target.accessCode === target.accessCode;
+      return i.placeId === target.placeId && i.target.kind === "privateAccess" && i.target.placeId === target.placeId && i.target.accessCode === target.accessCode;
     default:
       return false;
   }

@@ -19,6 +19,7 @@ import { isLive } from "../launch/Running";
 import { AccountMenu, type MenuAt } from "./AccountMenu";
 import { AccountsTable } from "./AccountsTable";
 import { AccountsToolbar, Counted } from "./AccountsToolbar";
+import { firstCheckDue, markChecked } from "./checkOnce";
 import { DetailPanel, type DetailTab } from "./DetailPanel";
 import { ExportCookies } from "./ExportCookies";
 import { GroupChips } from "./GroupsNav";
@@ -52,8 +53,6 @@ const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.matches("textarea, select, input:not([type=checkbox]):not([type=radio])") || el.isContentEditable);
 /** Main narrower than this: the details become a sheet over the list. */
 const SHEET = 760;
-// Cookies are checked once per app session, when the list first shows (after unlock in master mode).
-let validatedThisSession = false;
 
 export function AccountsView({ accounts, groups, density, vaultMode, clipboardSeconds, group, setGroup, selected, setSelected, onAdd, onLaunch }: {
   accounts: AccountSummary[];
@@ -168,8 +167,8 @@ export function AccountsView({ accounts, groups, density, vaultMode, clipboardSe
     },
   });
   useEffect(() => {
-    if (validatedThisSession || !accounts.length) return;
-    validatedThisSession = true;
+    if (!firstCheckDue() || !accounts.length) return;
+    markChecked();
     validate.mutate(undefined);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const checking = validate.isPending ? (validate.variables ?? null) : undefined;
