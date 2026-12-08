@@ -95,3 +95,11 @@ export function profileReview(accounts: AccountSummary[], saved: readonly number
     preselect: plan.selected.filter((a) => a.status === "valid").map((a) => a.id),
   };
 }
+
+/** The place a "place" field holds: digits, or a game link on roblox.com (its hosts are the ones the
+ * backend's link parser accepts: another site's `/games/<id>` path is not a place). */
+export function placeOf(s: string): number | null {
+  const m = /^\s*(\d{1,19})\s*$/.exec(s) ?? /^[\s<"']*(?:https?:\/\/)?(?:www\.|web\.|m\.)?roblox\.com\/(?:[a-z]{2}(?:-[a-z0-9]{2,4})?\/)?games\/(\d{1,19})/i.exec(s);
+  const n = m ? Number(m[1]) : 0;
+  return n > 0 && Number.isSafeInteger(n) ? n : null;
+}

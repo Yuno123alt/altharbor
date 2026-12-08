@@ -1,6 +1,6 @@
 // Who a launch would start (src/features/launch/plan.ts), with fictional accounts and clients.
 import assert from "node:assert/strict";
-import { isThere, planKey, planLaunch } from "../src/features/launch/plan.ts";
+import { isThere, placeOf, planKey, planLaunch } from "../src/features/launch/plan.ts";
 
 const acc = (id, status = "valid") => ({ id, status, alias: `acc${id}`, username: `fixture_${id}`, displayName: `Fixture ${id}` });
 const inst = (accountId, placeId, jobId, state = "inGame", target = { kind: "place", placeId, launchData: null }) => ({ id: `i${accountId}`, accountId, placeId, jobId, state, target });
@@ -74,3 +74,24 @@ assert.equal(rv.missing, 2);
 assert.deepEqual(rv.preselect, []);
 assert.equal(rv.destinationOnly, false, "it had accounts; the review says they are gone rather than calling it destination-only");
 console.log("Profile review checks passed: launch, already there, elsewhere, attention, no longer stored, destination-only, preselect.");
+
+// The place field reads the same links the backend's parser (launcher/target.rs) does: the recorded cases
+// it is tested with, for the ones that carry a place.
+import { readFileSync } from "node:fs";
+const cases = JSON.parse(readFileSync(new URL("../docs/research/fixtures/links-parse-cases.json", import.meta.url), "utf8")).cases;
+let checked = 0;
+for (const c of cases) {
+  const want = c.expected.placeId ?? null;
+  if (want !== null && typeof c.input === "string" && /roblox\.com\/(?:[a-z]{2}(?:-[a-z0-9]{2,4})?\/)?games\/\d/i.test(c.input)) {
+    assert.equal(placeOf(c.input), want, `place of ${c.input}`);
+    checked++;
+  }
+  if (c.expected.kind === "Invalid" && c.expected.reason === "host") assert.equal(placeOf(c.input), null, `not roblox.com: ${c.input}`);
+}
+assert.ok(checked >= 5, `only ${checked} link cases checked`);
+assert.equal(placeOf("920587237"), 920587237);
+assert.equal(placeOf("  42  "), 42);
+assert.equal(placeOf("0"), null);
+assert.equal(placeOf("https://notroblox.com/games/42"), null, "another site's /games/ path");
+assert.equal(placeOf("https://evil.example/roblox.com/games/42"), null, "roblox.com in a path");
+console.log(`Place field checks passed: ${checked} backend link cases, bare ids, other sites.`);
