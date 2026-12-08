@@ -5,6 +5,7 @@ import type { AccountStatus } from "../../bindings/AccountStatus";
 import type { AccountSummary } from "../../bindings/AccountSummary";
 import type { Instance } from "../../bindings/Instance";
 import type { LaunchTarget } from "../../bindings/LaunchTarget";
+import type { MultiInstanceStatus } from "../../bindings/MultiInstanceStatus";
 
 export type LaunchPlan = {
   /** Every picked account that exists, in list order (the batch's order). */
@@ -94,4 +95,11 @@ export function profileReview(accounts: AccountSummary[], saved: readonly number
     destinationOnly: saved.length === 0,
     preselect: plan.selected.filter((a) => a.status === "valid").map((a) => a.id),
   };
+}
+
+/** Whether a launch needs multi-instance on to work: it starts several accounts, or `replacing`: it
+ * ends the client that runs, which only matters once multi-instance is turned on. Only a known
+ * status decides: before it's read (or when reading it failed) the backend does. */
+export function needsMulti(several: boolean, replacing: boolean, multi: MultiInstanceStatus | undefined): boolean {
+  return (several || (replacing && !!multi?.enabled)) && !!multi && !multi.active;
 }
