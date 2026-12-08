@@ -162,7 +162,7 @@ pub(crate) mod tests {
     #[test]
     fn launches_batches_and_rejoins_check_the_hold() {
         for (file, src) in [
-            ("commands.rs", include_str!("../commands.rs")),
+            ("commands.rs", crate::commands::SOURCE),
             ("instances/rejoin.rs", include_str!("../instances/rejoin.rs")),
             ("launcher/bulk.rs", include_str!("../launcher/bulk.rs")),
         ] {

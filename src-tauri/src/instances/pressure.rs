@@ -868,7 +868,7 @@ mod tests {
         let code = |src: &str| src.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("
 ");
         let files = [
-            ("commands.rs", code(include_str!("../commands.rs")), &["Entry::Manual", "Entry::Move"][..], 2),
+            ("commands.rs", code(crate::commands::SOURCE), &["Entry::Manual", "Entry::Move"][..], 2),
             ("tray.rs", code(include_str!("../tray.rs")), &["Entry::Tray"][..], 1),
             ("rejoin.rs", code(include_str!("rejoin.rs")), &["Entry::Rejoin"][..], 1),
             ("bulk.rs", code(include_str!("../launcher/bulk.rs")), &["Entry::Bulk"][..], 1),
