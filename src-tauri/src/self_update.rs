@@ -1257,7 +1257,7 @@ mod tests {
         }
         let spawn = &src[src.find("pub fn spawn(").unwrap()..];
         assert!(spawn[..spawn.find("loop {").unwrap()].contains("if CHANNEL.is_none()"));
-        let commands = include_str!("commands.rs");
+        let commands = crate::commands::SOURCE;
         for (cmd, call) in [
             ("self_update_check", "crate::self_update::check(&app).await"),
             ("self_update_download", "crate::self_update::download(&app).await"),

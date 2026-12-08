@@ -1050,10 +1050,10 @@ mod tests {
     fn one_log_file_for_the_logger_debug_tab_reports_and_fatal() {
         assert_eq!(log_file(Path::new(r"C:\d")), Path::new(r"C:\d\logs\altharbor.log"));
         let old = concat!("\"roalt", ".log\"");
-        for (name, code) in [("main.rs", include_str!("main.rs")), ("commands.rs", include_str!("commands.rs")), ("diagnostics.rs", include_str!("diagnostics.rs"))] {
+        for (name, code) in [("main.rs", include_str!("main.rs")), ("commands.rs", crate::commands::SOURCE), ("diagnostics.rs", include_str!("diagnostics.rs"))] {
             assert!(!code.contains(old), "{name} still names the old log file");
         }
-        let commands = include_str!("commands.rs");
+        let commands = crate::commands::SOURCE;
         assert_eq!(commands.matches("crate::log_file(&s.data_dir)").count(), 2, "debug_tail and the diagnostics report");
     }
 
