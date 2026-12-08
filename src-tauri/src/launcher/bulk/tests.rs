@@ -477,10 +477,10 @@ fn accounts_are_named_and_checked_like_the_ui() {
 // ---- A launch parked for resources holds nothing others must wait for (behavioural) ----
 //
 // `Waiter` waits as `commands::launch_tracked` does: it holds the account's claim (duplicate
-// protection), parks (`Bulk::park`) when `pressure::admit` pauses, and takes the launch guard only
+// protection), parks (`Bulk::park`) when `admission::admit` pauses, and takes the launch guard only
 // after the wait. These tests run it on another task and act on the shared state meanwhile.
 
-use crate::instances::pressure::{admit, Entry, Room};
+use crate::instances::admission::{admit, Entry, Room};
 use crate::instances::Tracker;
 use std::sync::atomic::AtomicBool as Flag;
 
@@ -754,7 +754,7 @@ async fn audit_stop_all_ends_a_cooldown_wait_at_once() {
 /// reports it cancelled. A Cancel from before this launch began doesn't count.
 #[tokio::test]
 async fn cancel_ends_a_single_launchs_delay_at_once() {
-    use crate::instances::pressure::{admit, Entry, Room};
+    use crate::instances::admission::{admit, Entry, Room};
     let b = Arc::new(Bulk::new());
     b.cancel_single();
     let asked = b.single_cancels();

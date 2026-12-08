@@ -68,8 +68,8 @@ pub async fn instance_move(
         return Err(AppError::Wait(why));
     }
     // Under resource pressure the client stays: it is never closed for a launch that would have to wait.
-    if let Some(why) = s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(&s, crate::instances::pressure::Entry::Move)) {
-        return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
+    if let Some(why) = s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(&s, crate::instances::admission::Entry::Move)) {
+        return Err(AppError::Wait(crate::instances::admission::refused_message(&why)));
     }
     crate::launcher::launch_check(&s, inst.account_id, &target).await?;
     s.tracker.end_relaunch(&id);
@@ -91,7 +91,7 @@ pub async fn instance_move(
     log::info!("moving account {} from instance {id}", inst.account_id);
     // Its old client is gone: should pressure build up since the check above, it waits (Stop all cancels).
     let told = |why: &str| notice(&app, false, tr!("Moving this account waits for resources: {why}", why = why));
-    let gate = Gate { entry: crate::instances::pressure::Entry::Move, cancelled: &never, paused: &told };
+    let gate = Gate { entry: crate::instances::admission::Entry::Move, cancelled: &never, paused: &told };
     Ok(launch_tracked(&app, &s, inst.account_id, target, favourite_id, None, fps_cap.or(inst.fps_cap), false, gate).await?.0)
 }
 

@@ -39,7 +39,7 @@ pub async fn launch(
     // Cancel (`launch_cancel`) ends this launch's wait for its launch delay, before its client starts.
     let asked = s.bulk.single_cancels();
     let cancelled = || s.bulk.single_cancels() != asked;
-    let gate = Gate { entry: crate::instances::pressure::Entry::Manual, cancelled: &cancelled, paused: &quiet };
+    let gate = Gate { entry: crate::instances::admission::Entry::Manual, cancelled: &cancelled, paused: &quiet };
     match launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await {
         Ok((info, _)) => Ok(info),
         Err(AppError::Invalid(_)) if cancelled() => Err(AppError::Cancelled),
@@ -69,7 +69,7 @@ pub(crate) fn installing() -> String {
 /// still running is refused (a second client would sign it out of the first).
 /// `hold`: refuse when an update would close running clients (a relaunch that already checked
 /// that before closing its client doesn't ask again). `gate`: what the resource launch gate does to
-/// this launch (`pressure::admit`), looked at after the cooldown, right before the client starts.
+/// this launch (`admission::admit`), looked at after the cooldown, right before the client starts.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn launch_tracked(
     app: &AppHandle,
@@ -112,21 +112,21 @@ pub(crate) async fn launch_tracked(
         }
         // Pressure may have built up during the cooldown: looked at now, before the client starts.
         let mut parked = None;
-        let room = crate::instances::pressure::admit(
+        let room = crate::instances::admission::admit(
             gate.entry,
-            || s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(s, gate.entry)),
+            || s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(s, gate.entry)),
             || s.bulk.kills() != kills || (gate.cancelled)(),
             |why| {
                 parked.get_or_insert_with(|| s.bulk.park());
                 log::info!("launch of account {account_id} ({:?}) paused: {why}", gate.entry);
                 (gate.paused)(why);
             },
-            crate::instances::pressure::ADMIT_TICK,
+            crate::instances::admission::ADMIT_TICK,
         )
         .await;
         drop(parked);
         match room {
-            crate::instances::pressure::Room::Free => {
+            crate::instances::admission::Room::Free => {
                 let busy = s.bulk.begin_launch();
                 // After `busy`: an install starting now sees this launch, one already running is seen here.
                 if s.update.installing() {
@@ -147,25 +147,25 @@ pub(crate) async fn launch_tracked(
                     crate::launcher::update::publish(app);
                 }
                 // The holds took a moment: pressure that built up meanwhile is caught here too.
-                match s.pressure.launch_gate().or_else(|| crate::instances::pressure::startup_hold_now(s, gate.entry)) {
+                match s.pressure.launch_gate().or_else(|| crate::instances::admission::startup_hold_now(s, gate.entry)) {
                     None => break (slot, busy),
                     Some(why) if !gate.entry.waits() => {
                         s.bulk.release(slot);
-                        return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
+                        return Err(AppError::Wait(crate::instances::admission::refused_message(&why)));
                     }
                     Some(_) => s.bulk.release(slot),
                 }
             }
             // A fresh cooldown and a fresh look: other launches may have gone meanwhile.
-            crate::instances::pressure::Room::Waited => {
+            crate::instances::admission::Room::Waited => {
                 s.bulk.release(slot);
                 log::info!("launch of account {account_id}: resources recovered");
             }
-            crate::instances::pressure::Room::Refused(why) => {
+            crate::instances::admission::Room::Refused(why) => {
                 s.bulk.release(slot);
-                return Err(AppError::Wait(crate::instances::pressure::refused_message(&why)));
+                return Err(AppError::Wait(crate::instances::admission::refused_message(&why)));
             }
-            crate::instances::pressure::Room::Cancelled => {
+            crate::instances::admission::Room::Cancelled => {
                 s.bulk.release(slot);
                 return Err(if s.bulk.kills() != kills { killed() } else { AppError::Invalid(tr!("Cancelled")) });
             }
@@ -216,11 +216,11 @@ pub(crate) async fn launch_tracked(
     Ok((info, instance))
 }
 
-/// What a launch does while the resource launch gate is closed (`pressure::admit`): where it comes
+/// What a launch does while the resource launch gate is closed (`admission::admit`): where it comes
 /// from, what else cancels a wait (Stop all always does), and who hears once that it paused.
 #[derive(Clone, Copy)]
 pub(crate) struct Gate<'a> {
-    pub entry: crate::instances::pressure::Entry,
+    pub entry: crate::instances::admission::Entry,
     pub cancelled: &'a (dyn Fn() -> bool + Sync),
     pub paused: &'a (dyn Fn(&str) + Sync),
 }
@@ -232,7 +232,7 @@ fn quiet(_: &str) {}
 
 impl Gate<'static> {
     /// Cancelled only by Stop all; a pause is logged only (an entry that doesn't wait is refused instead).
-    pub fn plain(entry: crate::instances::pressure::Entry) -> Self {
+    pub fn plain(entry: crate::instances::admission::Entry) -> Self {
         Gate { entry, cancelled: &never, paused: &quiet }
     }
 }

@@ -227,7 +227,7 @@ async fn launch(app: &AppHandle, id: i64) -> Result<()> {
                 return Ok(());
             }
             let _single = s.bulk.begin_single_launch()?;
-            let gate = commands::Gate::plain(crate::instances::pressure::Entry::Tray);
+            let gate = commands::Gate::plain(crate::instances::admission::Entry::Tray);
             commands::launch_tracked(app, &s, ids[0], fav.target, Some(fav.id), None, None, true, gate).await?;
         }
         _ => {
