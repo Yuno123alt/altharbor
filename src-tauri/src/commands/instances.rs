@@ -77,7 +77,7 @@ pub async fn instance_move(
     }
     // Kill all pressed while the old client closed: no new one.
     if s.bulk.kills() != kills {
-        return Err(AppError::Invalid(tr!("Launch cancelled by Stop all.")));
+        return Err(AppError::Refused(tr!("Launch cancelled by Stop all.")));
     }
     log::info!("moving account {} from instance {id}", inst.account_id);
     // Its old client is gone: should pressure build up since the check above, it waits (Stop all cancels).

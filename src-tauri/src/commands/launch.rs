@@ -42,7 +42,7 @@ pub async fn launch(
     let gate = Gate { entry: crate::instances::admission::Entry::Manual, cancelled: &cancelled, paused: &quiet };
     match launch_tracked(&app, &s, account_id, target, favourite_id, None, fps_cap, true, gate).await {
         Ok((info, _)) => Ok(info),
-        Err(AppError::Invalid(_)) if cancelled() => Err(AppError::Cancelled),
+        Err(AppError::Invalid(_) | AppError::Refused(_)) if cancelled() => Err(AppError::Cancelled),
         Err(e) => Err(e),
     }
 }
@@ -83,7 +83,7 @@ pub(crate) async fn launch_tracked(
     gate: Gate<'_>,
 ) -> Result<(LaunchInfo, Instance)> {
     let kills = s.bulk.kills();
-    let killed = || AppError::Invalid(tr!("Launch cancelled by Stop all."));
+    let killed = || AppError::Refused(tr!("Launch cancelled by Stop all."));
     // Claimed until the client is tracked, so a launch from another path (rejoin, tray,
     // batch) can't start the same account meanwhile.
     let Some(_claim) = s.tracker.claim(account_id) else {

@@ -941,7 +941,7 @@ function startBatch(r: BulkRequest) {
     const live = instances.some((i) => i.accountId === id && (i.state === "starting" || i.state === "joining" || i.state === "inGame"));
     if (live) return fail("invalid", `${a.alias || a.displayName} is already running. Untick it or close its client first.`);
   }
-  if (batch && !batch.done) return fail("invalid", "A batch is already running.");
+  if (batch && !batch.done) return fail("refused", "A batch is already running.");
   retakeLock();
   if (ids.length > 1 && !lockHeld) return fail("invalid", multiStatus().message ?? "Turn on multi-instance to launch several accounts.");
   batchCancel = false;
@@ -1134,9 +1134,9 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
         : { userId: 7000000000 + name.length * 7919, username: name, displayName: name.replace(/_/g, " ") };
     }
     case "launch": {
-      if (installing) return fail("invalid", INSTALLING);
+      if (installing) return fail("refused", INSTALLING);
       if (args.fpsCap && args.fpsCap < 5) return fail("invalid", "The FPS cap must be 0 (off) or 5 to 360.");
-      if (batch && !batch.done) return fail("invalid", "A batch is still running.");
+      if (batch && !batch.done) return fail("refused", "A batch is still running.");
       // As Bulk::rejoin_busy and pressure::refused_message under a closed gate.
       if (preview.get("gate") === "rejoin") return fail("invalid", `A rejoin is waiting for resources: ${GATE_WHY} Launch again once it has gone, or press Stop all.`);
       // As launch_tracked's cooldown: Cancel (launch_cancel) ends the wait.
@@ -1196,7 +1196,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     }
 
     case "bulk_launch":
-      if (installing) return fail("invalid", INSTALLING);
+      if (installing) return fail("refused", INSTALLING);
       await sleep(300);
       return startBatch(args.request);
     case "launch_cancel":

@@ -122,12 +122,10 @@ async function runLocal(jobs: Job[]) {
       }
       setRow(id, n, { stage: { kind: "ticket" } });
       step(t("launch.step.ticket"));
-      let asked = false;
       let timer = 0;
       try {
         const target = "draft" in where ? await resolveTarget(where.draft, where.setDraft, (name) => step(t("launch.step.lookup", { name }))) : where;
         if (!current()) return;
-        asked = true;
         if (jobs.length === 1) patchLocal(id, () => ({ target }));
         step(t("launch.step.ticket"));
         timer = window.setTimeout(() => step(t("launch.step.starting")), 800);
@@ -143,7 +141,7 @@ async function runLocal(jobs: Job[]) {
         if (!current()) return;
         launchFailed(e);
         const { kind } = asError(e);
-        const after = afterFailure(kind, asked);
+        const after = afterFailure(kind);
         setRow(id, n, { stage: kind === "cancelled" ? { kind: "cancelled" } : { kind: "failed", message: failText(e) } });
         if (after !== "next") {
           stopRest(id, n + 1, after === "stopQuietly" ? null : failText(e));

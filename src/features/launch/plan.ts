@@ -106,13 +106,13 @@ export function placeOf(s: string): number | null {
 }
 
 /** What a failed launch does to the ones queued after it: `next` goes on, `stop` ends the rest with the
- * failure's words, `stopQuietly` ends them with none (the person cancelled). `asked`: the launch reached
- * the backend. The backend refusing (Kill all, an auto-rejoin or another launch under way) has no error
- * kind of its own: it is `invalid` once asked, and the rest must not go on starting. A dead share link
- * reads the same, so it stops the rest too; its toast says why. */
-export function afterFailure(kind: string, asked: boolean): "next" | "stop" | "stopQuietly" {
+ * failure's words, `stopQuietly` ends them with none (the person cancelled). The backend refusing the
+ * launch as a whole (Stop all, an auto-rejoin, another launch or a batch under way, an install, the
+ * resource gate) is its own kind, `refused`: the rest must not go on starting. A bad input, a dead share
+ * link or a busy account (`invalid`) only fails that one. */
+export function afterFailure(kind: string): "next" | "stop" | "stopQuietly" {
   if (kind === "cancelled") return "stopQuietly";
-  return kind === "locked" || (asked && kind === "invalid") ? "stop" : "next";
+  return kind === "locked" || kind === "refused" ? "stop" : "next";
 }
 
 /** Whether the queue stops before starting its next launch: `batch`: a backend batch started meanwhile
