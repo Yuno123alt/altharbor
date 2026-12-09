@@ -113,6 +113,7 @@ export function afterFailure(kind: string, asked: boolean): "next" | "stop" | "s
 export function stopBefore(i: { replaced: boolean; cancelled: boolean; batchRunning: boolean; accountGone: boolean }): "batch" | "quietly" | null {
   if (i.batchRunning) return "batch";
   return i.replaced || i.cancelled || i.accountGone ? "quietly" : null;
+}
 
 /** Whether a launch needs multi-instance on to work: it starts several accounts, or `replacing`: it
  * ends the client that runs, which only matters once multi-instance is turned on. Only a known
