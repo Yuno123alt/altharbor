@@ -3,6 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { api, type ErrorPayload, type LaunchTarget, type ParsedInput, type UserRef } from "../../api";
 import { t } from "../../i18n";
+import { placeOf } from "./plan";
 
 export type Draft = {
   text: string;
@@ -63,13 +64,6 @@ export function draftFor(target: LaunchTarget, favId: number | null = null, note
 export function draftForUser(ref: UserRef): Draft {
   const text = `@${ref.username}`;
   return { ...EMPTY_DRAFT, text, parsed: { text, value: { kind: "username", name: ref.username } }, user: { name: ref.username, ref } };
-}
-
-/** Digits, or a roblox.com game link. */
-export function placeOf(s: string): number | null {
-  const m = /^\s*(\d{1,19})\s*$/.exec(s) ?? /roblox\.com\/(?:[a-z]{2}(?:-[a-z0-9]{2,4})?\/)?games\/(\d{1,19})/i.exec(s);
-  const n = m ? Number(m[1]) : 0;
-  return n > 0 && Number.isSafeInteger(n) ? n : null;
 }
 
 export type Tone = "ok" | "info" | "bad";
