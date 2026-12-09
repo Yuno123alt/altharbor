@@ -1,6 +1,6 @@
 // Who a launch would start (src/features/launch/plan.ts), with fictional accounts and clients.
 import assert from "node:assert/strict";
-import { isThere, planKey, planLaunch } from "../src/features/launch/plan.ts";
+import { isThere, needsMulti, planKey, planLaunch } from "../src/features/launch/plan.ts";
 
 const acc = (id, status = "valid") => ({ id, status, alias: `acc${id}`, username: `fixture_${id}`, displayName: `Fixture ${id}` });
 const inst = (accountId, placeId, jobId, state = "inGame", target = { kind: "place", placeId, launchData: null }) => ({ id: `i${accountId}`, accountId, placeId, jobId, state, target });
@@ -74,3 +74,14 @@ assert.equal(rv.missing, 2);
 assert.deepEqual(rv.preselect, []);
 assert.equal(rv.destinationOnly, false, "it had accounts; the review says they are gone rather than calling it destination-only");
 console.log("Profile review checks passed: launch, already there, elsewhere, attention, no longer stored, destination-only, preselect.");
+
+// Multi-instance: several accounts need it on and active; replacing a running client only once it is
+// turned on; an unread status never blocks (the backend decides).
+const multi = (enabled, active) => ({ enabled, active, message: null });
+assert.equal(needsMulti(true, false, multi(false, false)), true, "several, multi off");
+assert.equal(needsMulti(true, false, multi(true, true)), false, "several, multi active");
+assert.equal(needsMulti(false, true, multi(false, false)), false, "replacing with multi off just replaces");
+assert.equal(needsMulti(false, true, multi(true, false)), true, "replacing with multi on but not active yet");
+assert.equal(needsMulti(false, false, multi(true, false)), false, "one account, nothing running");
+assert.equal(needsMulti(true, true, undefined), false, "status not read: the backend decides");
+console.log("Multi-instance checks passed: several, replacing, unread.");

@@ -175,7 +175,7 @@ export function AccountTabs({ accounts, home, onAdd, children }: { accounts: Acc
   // With multi-instance off, one more client ends the one that runs.
   const replaces = (tab: HomeTab) => instances.some((i) => isRunning(i) && i.accountId !== tab.accountId);
   const allReplace = ready.some(replaces);
-  const blockFor = (several: boolean, replacing: boolean) => publicBlock(network, settings) ?? launchBlocked(several || (replacing && !!multi?.enabled), multi, batch);
+  const blockFor = (several: boolean, replacing: boolean) => publicBlock(network, settings) ?? launchBlocked(several, multi, batch, replacing);
   const allBlock = blockFor(ready.length > 1, allReplace);
   // The multi-instance notice under the strip says that one, with its ways out: not again.
   const multiWhy = launchBlocked(true, multi, null);
