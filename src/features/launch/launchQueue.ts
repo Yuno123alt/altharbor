@@ -9,6 +9,7 @@ import { signal } from "../../ui/signal";
 import { readStored, writeStored } from "../../ui/stored";
 import { friendly, toast, toastError } from "../../ui/Toast";
 import { accountName } from "../accounts/shared";
+import { afterFailure, needsMulti, stopBefore } from "./plan";
 import { describeTarget, resolveTarget, type Draft } from "./target";
 
 const LAST_KEY = "roalt.lastLaunchAccount";
@@ -25,11 +26,12 @@ export function lastLaunchAccount() {
 const remember = (id: number) => writeStored(LAST_KEY, String(id));
 
 /** Why a launch can't start now: launches go one at a time (a running batch blocks single
- * launches too), and several accounts need multi-instance. Null when it can. */
-export function launchBlocked(several: boolean, multi: MultiInstanceStatus | undefined, batch: BulkProgress | null | undefined) {
+ * launches too), and several accounts need multi-instance. `replacing`: the launch ends the client
+ * that runs, which only multi-instance turned on makes a second one. Null when it can. */
+export function launchBlocked(several: boolean, multi: MultiInstanceStatus | undefined, batch: BulkProgress | null | undefined, replacing = false) {
   if (batch && !batch.done) return t("launch.batchRunning");
   // Only a known status blocks: before it's read (or when reading it failed) the backend decides.
-  if (several && multi && !multi.active) return (multi.enabled && multi.message) || t("launch.needMulti");
+  if (needsMulti(several, replacing, multi)) return (multi?.enabled && multi.message) || t("launch.needMulti");
   return null;
 }
 
@@ -112,9 +114,10 @@ async function runLocal(jobs: Job[]) {
       const busy = !!running && !running.done;
       const list = queryClient.getQueryData<AccountSummary[]>(qk.accounts);
       const gone = !!list && !list.some((x) => x.id === a.id && x.userId === a.userId);
-      if (state.local?.id !== id || state.local.cancel || busy || gone) {
-        if (busy) toast(t("launch.batchRunning"), "error");
-        stopRest(id, n, busy ? t("launch.batchRunning") : null);
+      const stop = stopBefore({ replaced: state.local?.id !== id, cancelled: !!state.local?.cancel, batchRunning: busy, accountGone: gone });
+      if (stop) {
+        if (stop === "batch") toast(t("launch.batchRunning"), "error");
+        stopRest(id, n, stop === "batch" ? t("launch.batchRunning") : null);
         return;
       }
       setRow(id, n, { stage: { kind: "ticket" } });
@@ -140,13 +143,10 @@ async function runLocal(jobs: Job[]) {
         if (!current()) return;
         launchFailed(e);
         const { kind } = asError(e);
-        // The backend refusing: mostly Kill all, or an auto-rejoin or another launch under way. They
-        // have no kind of their own, and the rest must not go on starting. A dead share link reads
-        // the same, so it stops the rest too; its toast says why.
-        const refused = asked && kind === "invalid";
+        const after = afterFailure(kind, asked);
         setRow(id, n, { stage: kind === "cancelled" ? { kind: "cancelled" } : { kind: "failed", message: failText(e) } });
-        if (refused || kind === "cancelled" || kind === "locked") {
-          stopRest(id, n + 1, kind === "cancelled" ? null : failText(e));
+        if (after !== "next") {
+          stopRest(id, n + 1, after === "stopQuietly" ? null : failText(e));
           return;
         }
       } finally {

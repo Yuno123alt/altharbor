@@ -64,7 +64,7 @@ export function ServersView({ accounts, picked, setPicked, place, setPlace }: {
   // The private list told the asker it can't join, and only the asker goes.
   const refused = restricted && n > 0 && !others;
   const pub = publicBlock(network, settings);
-  const multiBlock = launchBlocked(n > 1 || (replaces && !!multi?.enabled), multi, batch);
+  const multiBlock = launchBlocked(n > 1, multi, batch, replaces);
   const blocked = !target || !n || refused || !!(pub ?? multiBlock);
   // Multi-instance has its own notice, with the way out; no valid account, its own line.
   const reason =

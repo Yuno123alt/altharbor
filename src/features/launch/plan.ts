@@ -5,6 +5,7 @@ import type { AccountStatus } from "../../bindings/AccountStatus";
 import type { AccountSummary } from "../../bindings/AccountSummary";
 import type { Instance } from "../../bindings/Instance";
 import type { LaunchTarget } from "../../bindings/LaunchTarget";
+import type { MultiInstanceStatus } from "../../bindings/MultiInstanceStatus";
 
 export type LaunchPlan = {
   /** Every picked account that exists, in list order (the batch's order). */
@@ -102,4 +103,29 @@ export function placeOf(s: string): number | null {
   const m = /^\s*(\d{1,19})\s*$/.exec(s) ?? /^[\s<"']*(?:https?:\/\/)?(?:www\.|web\.|m\.)?roblox\.com\/(?:[a-z]{2}(?:-[a-z0-9]{2,4})?\/)?games\/(\d{1,19})/i.exec(s);
   const n = m ? Number(m[1]) : 0;
   return n > 0 && Number.isSafeInteger(n) ? n : null;
+}
+
+/** What a failed launch does to the ones queued after it: `next` goes on, `stop` ends the rest with the
+ * failure's words, `stopQuietly` ends them with none (the person cancelled). `asked`: the launch reached
+ * the backend. The backend refusing (Kill all, an auto-rejoin or another launch under way) has no error
+ * kind of its own: it is `invalid` once asked, and the rest must not go on starting. A dead share link
+ * reads the same, so it stops the rest too; its toast says why. */
+export function afterFailure(kind: string, asked: boolean): "next" | "stop" | "stopQuietly" {
+  if (kind === "cancelled") return "stopQuietly";
+  return kind === "locked" || (asked && kind === "invalid") ? "stop" : "next";
+}
+
+/** Whether the queue stops before starting its next launch: `batch`: a backend batch started meanwhile
+ * (the tray starts them), said aloud; `quietly`: another launch took its place, Cancel was pressed, or the
+ * account is gone (ids are reused: it must still be this account). Null: go on. */
+export function stopBefore(i: { replaced: boolean; cancelled: boolean; batchRunning: boolean; accountGone: boolean }): "batch" | "quietly" | null {
+  if (i.batchRunning) return "batch";
+  return i.replaced || i.cancelled || i.accountGone ? "quietly" : null;
+}
+
+/** Whether a launch needs multi-instance on to work: it starts several accounts, or `replacing`: it
+ * ends the client that runs, which only matters once multi-instance is turned on. Only a known
+ * status decides: before it's read (or when reading it failed) the backend does. */
+export function needsMulti(several: boolean, replacing: boolean, multi: MultiInstanceStatus | undefined): boolean {
+  return (several || (replacing && !!multi?.enabled)) && !!multi && !multi.active;
 }

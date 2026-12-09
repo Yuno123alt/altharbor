@@ -1,6 +1,6 @@
 // Who a launch would start (src/features/launch/plan.ts), with fictional accounts and clients.
 import assert from "node:assert/strict";
-import { isThere, placeOf, planKey, planLaunch } from "../src/features/launch/plan.ts";
+import { afterFailure, isThere, needsMulti, placeOf, planKey, planLaunch, stopBefore } from "../src/features/launch/plan.ts";
 
 const acc = (id, status = "valid") => ({ id, status, alias: `acc${id}`, username: `fixture_${id}`, displayName: `Fixture ${id}` });
 const inst = (accountId, placeId, jobId, state = "inGame", target = { kind: "place", placeId, launchData: null }) => ({ id: `i${accountId}`, accountId, placeId, jobId, state, target });
@@ -95,3 +95,26 @@ assert.equal(placeOf("0"), null);
 assert.equal(placeOf("https://notroblox.com/games/42"), null, "another site's /games/ path");
 assert.equal(placeOf("https://evil.example/roblox.com/games/42"), null, "roblox.com in a path");
 console.log(`Place field checks passed: ${checked} backend link cases, bare ids, other sites.`);
+
+// A queue of launches: what a failure does to the rest, and when it stops before the next one.
+assert.equal(afterFailure("cancelled", true), "stopQuietly");
+assert.equal(afterFailure("locked", false), "stop");
+assert.equal(afterFailure("invalid", true), "stop", "the backend refused: Kill all, a rejoin, another launch");
+assert.equal(afterFailure("invalid", false), "next", "a bad draft before anything was asked just fails that one");
+assert.equal(afterFailure("network", true), "next");
+const go = { replaced: false, cancelled: false, batchRunning: false, accountGone: false };
+assert.equal(stopBefore(go), null);
+assert.equal(stopBefore({ ...go, batchRunning: true, cancelled: true }), "batch", "a batch is said aloud even when also cancelled");
+for (const k of ["replaced", "cancelled", "accountGone"]) assert.equal(stopBefore({ ...go, [k]: true }), "quietly", k);
+console.log("Launch queue checks passed: after a failure, before the next launch.");
+
+// Multi-instance: several accounts need it on and active; replacing a running client only once it is
+// turned on; an unread status never blocks (the backend decides).
+const multi = (enabled, active) => ({ enabled, active, message: null });
+assert.equal(needsMulti(true, false, multi(false, false)), true, "several, multi off");
+assert.equal(needsMulti(true, false, multi(true, true)), false, "several, multi active");
+assert.equal(needsMulti(false, true, multi(false, false)), false, "replacing with multi off just replaces");
+assert.equal(needsMulti(false, true, multi(true, false)), true, "replacing with multi on but not active yet");
+assert.equal(needsMulti(false, false, multi(true, false)), false, "one account, nothing running");
+assert.equal(needsMulti(true, true, undefined), false, "status not read: the backend decides");
+console.log("Multi-instance checks passed: several, replacing, unread.");

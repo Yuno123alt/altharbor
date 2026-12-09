@@ -203,7 +203,7 @@ export function LaunchView({ accounts, picked, setPicked, sameServer, setSameSer
   const fav = draft.favId === null ? undefined : favourites.data?.find((f) => f.id === draft.favId);
   const pub = publicBlock(network, settings);
   // Turned on but held up by a Roblox already running: another client would still replace it.
-  const blocked = pub ?? launchBlocked(bulk || (replaces && !!multi?.enabled), multi, batch);
+  const blocked = pub ?? launchBlocked(bulk, multi, batch, replaces);
   // The button's own line says what no notice beside it already does (multi-instance and playing
   // accounts have their notices, with the way out); pressing it says that too.
   const reason = pub ?? (batch && !batch.done ? t("launch.batchRunning") : null);
