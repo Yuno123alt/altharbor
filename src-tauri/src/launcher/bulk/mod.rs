@@ -316,14 +316,14 @@ impl Bulk {
     fn begin_batch(&self, new: Batch, veto: impl FnOnce() -> Option<AppError>) -> Result<()> {
         let mut batch = self.batch();
         if batch.as_ref().is_some_and(|b| !b.progress.done) {
-            return Err(AppError::Invalid(tr!("A batch is already running.")));
+            return Err(AppError::Refused(tr!("A batch is already running.")));
         }
         if self.rejoining.load(Ordering::SeqCst) > 0 {
-            return Err(AppError::Invalid(self.rejoin_busy()));
+            return Err(AppError::Refused(self.rejoin_busy()));
         }
         // A batch's own launches start after this, so any launch in flight now is another path's.
         if self.launches.load(Ordering::SeqCst) > 0 {
-            return Err(AppError::Invalid(launching()));
+            return Err(AppError::Refused(launching()));
         }
         let last = batch.replace(new);
         if let Some(e) = veto() {
@@ -345,9 +345,9 @@ impl Bulk {
 
     fn single_refusal(&self, batch: &Option<Batch>) -> Result<()> {
         if batch.as_ref().is_some_and(|b| !b.progress.done) {
-            Err(AppError::Invalid(tr!("A batch is still running.")))
+            Err(AppError::Refused(tr!("A batch is still running.")))
         } else if self.rejoining.load(Ordering::SeqCst) > 0 {
-            Err(AppError::Invalid(self.rejoin_busy()))
+            Err(AppError::Refused(self.rejoin_busy()))
         } else {
             Ok(())
         }
@@ -360,7 +360,7 @@ impl Bulk {
         // launch asked for at once can't both start; the swap keeps two single launches apart.
         let batch = self.batch();
         self.single_refusal(&batch)?;
-        self.launches.compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst).map_err(|_| AppError::Invalid(launching()))?;
+        self.launches.compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst).map_err(|_| AppError::Refused(launching()))?;
         Ok(Busy(&self.launches))
     }
 

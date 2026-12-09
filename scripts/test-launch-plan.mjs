@@ -97,11 +97,11 @@ assert.equal(placeOf("https://evil.example/roblox.com/games/42"), null, "roblox.
 console.log(`Place field checks passed: ${checked} backend link cases, bare ids, other sites.`);
 
 // A queue of launches: what a failure does to the rest, and when it stops before the next one.
-assert.equal(afterFailure("cancelled", true), "stopQuietly");
-assert.equal(afterFailure("locked", false), "stop");
-assert.equal(afterFailure("invalid", true), "stop", "the backend refused: Kill all, a rejoin, another launch");
-assert.equal(afterFailure("invalid", false), "next", "a bad draft before anything was asked just fails that one");
-assert.equal(afterFailure("network", true), "next");
+assert.equal(afterFailure("cancelled"), "stopQuietly");
+assert.equal(afterFailure("locked"), "stop");
+assert.equal(afterFailure("refused"), "stop", "the backend refused the launch: Stop all, a rejoin, another launch, a hold, the gate");
+assert.equal(afterFailure("invalid"), "next", "a bad input, a dead share link or a busy account only fails that one");
+assert.equal(afterFailure("network"), "next");
 const go = { replaced: false, cancelled: false, batchRunning: false, accountGone: false };
 assert.equal(stopBefore(go), null);
 assert.equal(stopBefore({ ...go, batchRunning: true, cancelled: true }), "batch", "a batch is said aloud even when also cancelled");

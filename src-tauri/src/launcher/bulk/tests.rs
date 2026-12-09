@@ -267,13 +267,13 @@ fn a_rejoin_holds_off_single_launches_and_waits_for_a_batch() {
     assert!(b.check_single_launch().is_ok() && !b.any_busy());
     let launch = b.begin_launch();
     assert!(b.any_busy() && b.check_single_launch().is_ok());
-    assert!(matches!(b.begin_single_launch(), Err(AppError::Invalid(m)) if m == launching()));
+    assert!(matches!(b.begin_single_launch(), Err(AppError::Refused(m)) if m == launching()));
     drop(launch);
     let single = b.begin_single_launch().unwrap();
     assert!(b.begin_single_launch().is_err());
     drop(single);
     let rejoin = b.begin_rejoin().unwrap();
-    assert!(matches!(b.check_single_launch(), Err(AppError::Invalid(m)) if m == rejoining()));
+    assert!(matches!(b.check_single_launch(), Err(AppError::Refused(m)) if m == rejoining()));
     assert!(b.any_busy());
     drop(rejoin);
     assert!(b.check_single_launch().is_ok() && !b.any_busy());
@@ -605,12 +605,12 @@ async fn a_parked_rejoin_says_why_and_close_all_ends_it() {
     // One at a time: a launch is still held off, and now told what the rejoin waits for.
     let refused = x.bulk.begin_single_launch().err().expect("held off");
     assert!(refused.message().contains(WHY), "{}", refused.message());
-    assert!(matches!(x.bulk.check_single_launch(), Err(AppError::Invalid(m)) if m.contains("waiting for resources")));
+    assert!(matches!(x.bulk.check_single_launch(), Err(AppError::Refused(m)) if m.contains("waiting for resources")));
     assert!(!x.bulk.any_busy(), "a parked rejoin doesn't hold updates or installs off");
     x.called_off.store(true, Ordering::SeqCst);
     assert_eq!(ends(h).await, Some(Room::Cancelled));
     // The reason goes with the wait.
-    assert!(matches!(x.bulk.check_single_launch(), Err(AppError::Invalid(m)) if m == rejoining()));
+    assert!(matches!(x.bulk.check_single_launch(), Err(AppError::Refused(m)) if m == rejoining()));
     drop(rejoin);
     assert!(x.bulk.check_single_launch().is_ok());
 }

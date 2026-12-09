@@ -154,7 +154,7 @@ fn fps_for(launch: Option<u32>, own: Option<u32>, full_quality: bool, default: u
 /// `stopped`: Stop all was pressed since this launch began; looked at while waiting for `LOCK` and
 /// once more right before the client would start, so a stopped launch never starts one.
 pub async fn launch(s: &App, account_id: i64, target: &LaunchTarget, fps_cap: Option<u32>, stopped: &(dyn Fn() -> bool + Sync)) -> Result<LaunchInfo> {
-    let cancelled = || AppError::Invalid(tr!("Launch cancelled by Stop all."));
+    let cancelled = || AppError::Refused(tr!("Launch cancelled by Stop all."));
     // First: the previous launch's client may still be reading the settings file, and this
     // launch's exe, ticket and start time should come after that wait, not before it.
     let held = client_settings::lock_unless(&client_settings::LOCK, stopped).await.ok_or_else(cancelled)?;

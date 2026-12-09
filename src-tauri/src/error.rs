@@ -27,9 +27,14 @@ pub enum AppError {
     Cancelled,
     #[error("{0}")]
     Invalid(String),
-    /// Refused for now, for a reason that may pass by itself (`temporary`); to the UI, `Invalid`.
+    /// Refused for now, for a reason that may pass by itself (`temporary`); to the UI, `refused`.
     #[error("{0}")]
     Wait(String),
+    /// AltHarbor refused to start this launch because of what else is going on, not because of it: another
+    /// launch, a batch or a rejoin under way, or Stop all. The UI's `refused` kind, like `Wait`, so a queue of
+    /// launches knows to stop. Not `temporary`: a rejoin that meets it does not retry, as before.
+    #[error("{0}")]
+    Refused(String),
     /// This one account is busy (its client runs, or another launch has it): temporary like
     /// `Wait`, but about that account only, so a batch goes on with the others.
     #[error("{0}")]
@@ -55,7 +60,8 @@ impl AppError {
             Self::Network(_) => "network",
             Self::NotFound => "notFound",
             Self::Cancelled => "cancelled",
-            Self::Invalid(_) | Self::Wait(_) | Self::Busy(_) => "invalid",
+            Self::Wait(_) | Self::Refused(_) => "refused",
+            Self::Invalid(_) | Self::Busy(_) => "invalid",
             Self::Storage(_) => "storage",
             Self::Crypto => "crypto",
             Self::Internal(_) => "internal",
@@ -81,7 +87,7 @@ impl AppError {
     /// Logs this error (English, secret-free like every message) at a level fit for its kind.
     pub fn log(&self) {
         let level = match self {
-            Self::Cancelled | Self::Invalid(_) | Self::Wait(_) | Self::Busy(_) | Self::Locked | Self::WrongPassword | Self::NotFound => log::Level::Debug,
+            Self::Cancelled | Self::Invalid(_) | Self::Wait(_) | Self::Refused(_) | Self::Busy(_) | Self::Locked | Self::WrongPassword | Self::NotFound => log::Level::Debug,
             Self::Internal(_) | Self::Storage(_) | Self::Crypto => log::Level::Error,
             _ => log::Level::Warn,
         };
@@ -103,7 +109,7 @@ impl AppError {
             Self::Network(why) => tr!("Network error: {why}", why = why),
             Self::NotFound => tr!("Not found."),
             Self::Cancelled => tr!("Cancelled."),
-            Self::Invalid(m) | Self::Wait(m) | Self::Busy(m) | Self::Internal(m) => m.clone(),
+            Self::Invalid(m) | Self::Wait(m) | Self::Refused(m) | Self::Busy(m) | Self::Internal(m) => m.clone(),
             Self::Storage(why) => tr!("Storage error: {why}", why = why),
             Self::Crypto => tr!("Encryption failed."),
         }
@@ -148,3 +154,22 @@ impl From<tauri::Error> for AppError {
 }
 
 pub type Result<T, E = AppError> = std::result::Result<T, E>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A launch queue (src/features/launch/plan.ts `afterFailure`) stops on `refused` and goes on after
+    /// `invalid`: what makes a launch refused for the whole launch, not for one account or input.
+    #[test]
+    fn launch_refusals_have_their_own_kind_and_a_busy_account_or_bad_input_does_not() {
+        for e in [AppError::Wait("w".into()), AppError::Refused("r".into())] {
+            assert_eq!(e.kind(), "refused", "{e}");
+        }
+        for e in [AppError::Invalid("i".into()), AppError::Busy("b".into())] {
+            assert_eq!(e.kind(), "invalid", "{e}");
+        }
+        assert!(AppError::Wait("w".into()).temporary());
+        assert!(!AppError::Refused("r".into()).temporary(), "a rejoin that meets it does not retry, as before");
+    }
+}
