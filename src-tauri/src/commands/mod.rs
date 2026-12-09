@@ -28,6 +28,7 @@ pub(crate) fn accounts_changed(app: &AppHandle) {
 
 mod accounts;
 mod backups;
+mod befriend;
 mod instances;
 mod launch;
 mod servers;
@@ -36,6 +37,7 @@ mod vault;
 
 pub use accounts::*;
 pub use backups::*;
+pub use befriend::*;
 pub use instances::*;
 pub use launch::*;
 pub use servers::*;

@@ -986,3 +986,17 @@ pub(super) fn lock_vault_now(app: &AppHandle) {
     let _ = app.emit("vault://locked", ());
     crate::tray::refresh(app);
 }
+
+/// The shared resource monitor: system, manager (main + WebView2), clients, gate, advice, history.
+#[tauri::command]
+pub fn resources_status(s: State<'_, App>) -> crate::instances::pressure::PressureStatus {
+    let policy = s.pressure.policy(&s);
+    s.pressure.status(policy)
+}
+
+#[tauri::command]
+pub fn resources_policy_set(s: State<'_, App>, policy: crate::instances::pressure::PressurePolicy) -> Result<crate::instances::pressure::PressureStatus> {
+    s.pressure.set_policy(&s, policy)?;
+    let policy = s.pressure.policy(&s);
+    Ok(s.pressure.status(policy))
+}
