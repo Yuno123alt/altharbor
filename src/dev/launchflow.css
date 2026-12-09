@@ -1,0 +1,455 @@
+/* Dev only: the ?launchflow preview. Harbor tokens throughout; nothing here reaches the app's views. */
+.lf-page {
+  min-height: 100vh;
+  background: #070b11;
+  color: var(--fg);
+  padding: 12px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+.lf-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lf-controls select.field {
+  height: var(--h-sm);
+  min-width: 150px;
+}
+.lf-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+.lf-note {
+  color: var(--fg-3);
+}
+
+.lf-frame {
+  width: 1280px;
+  max-width: 100%;
+  height: 800px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: 52px 1fr 32px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.lf-frame.is-narrow {
+  width: 760px;
+}
+.lf-titlebar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 16px;
+}
+.lf-brand {
+  font-weight: 600;
+}
+.lf-menu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  font-size: 14px;
+}
+.lf-menu button {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  color: var(--fg-2);
+  font-weight: 500;
+}
+.lf-menu button[aria-current="page"] {
+  background: var(--nav-current);
+  color: var(--accent-text);
+}
+
+.lf-main {
+  overflow: auto;
+  padding: 16px 32px 24px;
+}
+.lf-main h1 {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  margin: 8px 0 18px;
+}
+.lf-main h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.lf-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: start;
+}
+.lf-cols-ses {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+.is-narrow .lf-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+.is-narrow .lf-main {
+  padding-inline: 16px;
+}
+/* Stacked, the summary and Launch come first so the action stays in the first view. */
+.is-narrow .lf-where {
+  order: -1;
+}
+.lf-panel {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.lf-meta,
+.lf-empty {
+  color: var(--fg-3);
+  font-size: 13px;
+}
+
+.lf-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.lf-acc {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.lf-acc:hover {
+  background: var(--hover);
+}
+.lf-acc:has(input:checked) {
+  border-color: var(--pick-ring);
+  background: var(--sel);
+}
+.lf-acc input {
+  grid-row: span 2;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.lf-acc input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.lf-acc-name {
+  font-weight: 600;
+}
+.lf-acc-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+.lf-acc.is-dim .lf-acc-name {
+  color: var(--fg-2);
+}
+
+.lf-favs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lf-favs .chip[aria-pressed="true"] {
+  background: var(--pick);
+  box-shadow: inset 0 0 0 1px var(--pick-ring);
+  color: var(--fg);
+}
+.lf-server {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+.lf-link {
+  color: var(--accent-text);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+.lf-link:hover {
+  text-decoration: underline;
+}
+.lf-link:focus-visible,
+.lf-status-link:focus-visible,
+.lf-menu button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+/* The summary sits on the action: what Launch will do, before it does it. */
+.lf-summary {
+  margin-top: 4px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lf-tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.lf-tally strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+.lf-tally .is-go {
+  color: var(--fg);
+}
+.lf-tally .is-skip {
+  color: var(--attention);
+}
+.lf-summary dl {
+  display: grid;
+  gap: 8px;
+}
+.lf-summary dl > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+}
+.lf-summary dt {
+  color: var(--fg-3);
+}
+.lf-summary .is-warn dd {
+  color: var(--warn);
+}
+.lf-skips {
+  display: grid;
+  gap: 4px;
+}
+.lf-skips li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--attention);
+}
+.lf-go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lf-keys {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--fg-3);
+}
+
+.lf-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+.lf-progress-head,
+.lf-queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lf-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.lf-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lf-warn {
+  color: var(--warn);
+  font-size: 13px;
+}
+.lf-fail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.lf-banner {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface-1));
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-size: 14px;
+}
+.lf-banner > svg {
+  color: var(--warn);
+  flex: none;
+  margin-top: 2px;
+}
+.lf-banner-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.lf-table th {
+  text-align: start;
+  font-weight: 500;
+  color: var(--fg-3);
+  padding: 8px 10px;
+  background: var(--surface-head);
+}
+.lf-table td {
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.lf-table td:last-child {
+  white-space: nowrap;
+}
+.lf-table tr.is-new td {
+  animation: lf-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes lf-in {
+  from {
+    background: var(--sel);
+  }
+}
+
+.lf-queue {
+  display: flex;
+  flex-direction: column;
+}
+.lf-queue li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.lf-queue li[data-stage="cancelled"] {
+  color: var(--fg-3);
+}
+.lf-q-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.lf-q-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+.lf-q-why {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--err);
+}
+.lf-q-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lf-status {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 16px;
+  background: var(--nav-ground);
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.lf-status strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+.lf-status-link {
+  color: var(--fg-2);
+  text-underline-offset: 3px;
+}
+.lf-status-link:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+.lf-status-link.is-warn {
+  color: var(--warn);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-bar span,
+  .lf-table tr.is-new td {
+    transition: none;
+    animation: none;
+  }
+}
+.lf-acc-state > span {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lf-acc-state > span > .status-mark {
+  flex: none;
+  margin-top: 0.45em;
+}
+.lf-acc-state .is-skip {
+  color: var(--attention);
+}
+.lf-link:disabled {
+  color: var(--fg-disabled);
+  text-decoration: none;
+  cursor: default;
+}

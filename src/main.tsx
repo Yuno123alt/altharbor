@@ -112,12 +112,16 @@ if (!preview) watchPanels();
 
 // Dev only (?gallery): every primitive in its states. Dead code in production builds.
 const gallery = import.meta.env.DEV && new URLSearchParams(location.search).has("gallery") ? await import("./dev/GalleryRoot") : null;
+// Dev only (?launchflow): the Play and Sessions launch-flow proposal, for review. Dead code in production builds.
+const launchFlow = import.meta.env.DEV && new URLSearchParams(location.search).has("launchflow") ? await import("./dev/LaunchFlowPreview") : null;
 
 await loadLastLang();
 
 createRoot(document.getElementById("root")!).render(
   preview ? (
     <LayoutPreview data={preview} />
+  ) : launchFlow ? (
+    <launchFlow.LaunchFlowRoot />
   ) : gallery ? (
     <gallery.GalleryRoot />
   ) : (
