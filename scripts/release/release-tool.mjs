@@ -9,7 +9,7 @@
 // Everything runs on this PC. The private key is stored encrypted (scrypt + AES-256-GCM) with a
 // passphrase typed at a masked prompt in a real terminal (ALTHARBOR_SIGNING_PASSPHRASE works for
 // test keys only, for automated tests); it is never printed, logged or passed on a command line. `publish` is a dry run unless --yes is given, refuses test
-// keys, a release not signed with the key compiled into the app (`CHANNEL` in src-tauri/src/self_update.rs),
+// keys, a release not signed with the key compiled into the app (`CHANNEL` in src-tauri/src/self_update/mod.rs),
 // and a repository that isn't private.
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, scryptSync, sign, verify } from "node:crypto";
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, writeSync } from "node:fs";
@@ -195,15 +195,15 @@ function checkManifestShape(m) {
 }
 
 /**
- * The release channel compiled into the app (`CHANNEL` in src-tauri/src/self_update.rs): the only
+ * The release channel compiled into the app (`CHANNEL` in src-tauri/src/self_update/mod.rs): the only
  * key an installed AltHarbor accepts, and the repository it reads.
  */
 export function sourceChannel(root = REPO_ROOT) {
-  const src = readFileSync(join(root, "src-tauri", "src", "self_update.rs"), "utf8");
+  const src = readFileSync(join(root, "src-tauri", "src", "self_update", "mod.rs"), "utf8");
   const block = /const CHANNEL: Option<&Channel> = Some\(&Channel \{([\s\S]*?)\n\}\);/.exec(src)?.[1];
   const get = (re) => re.exec(block ?? "")?.[1];
   const ch = { public: get(/public_key: "([0-9a-f]{128})"/), key_id: get(/key_id: "([^"]+)"/), repo: `${get(/owner: "([^"]+)"/)}/${get(/name: "([^"]+)" \}/)}` };
-  if (!ch.public || !ch.key_id || ch.repo.includes("undefined")) fail("no release channel found in src-tauri/src/self_update.rs");
+  if (!ch.public || !ch.key_id || ch.repo.includes("undefined")) fail("no release channel found in src-tauri/src/self_update/mod.rs");
   if (ch.key_id !== keyId(ch.public, "release")) fail("the app's channel key id isn't its public key's");
   return ch;
 }
