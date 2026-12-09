@@ -13,6 +13,18 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.9",
+    date: "2026-12-08",
+    changes: [
+      { kind: "improved", text: "Truncated account names, group chips and menu items show their full text on hover." },
+      { kind: "improved", text: "When both resource pressure and the Startup delay hold an auto-rejoin, it names the resource pressure first, like Play, batches and moves do." },
+      { kind: "fixed", text: "Moving a running account to another game no longer closes its client while Roblox's installer or an AltHarbor update is running. The move is refused first and the client stays open." },
+      { kind: "fixed", text: "A queue of launches (Play, Play with N) no longer stops at the first bad input, dead share link or busy account: only that launch fails and the rest go on. It still stops when AltHarbor itself refuses to launch, such as for Stop all, a batch or rejoin under way, an install or update hold, or resource pressure." },
+      { kind: "fixed", text: "The place field no longer reads a game link from another site, such as notroblox.com/games/5. It takes digits or a game link on roblox.com." },
+      { kind: "fixed", text: "In a narrow window the status bar wraps instead of cutting off Available and the version." },
+    ],
+  },
+  {
     version: "0.2.8",
     date: "2026-12-07",
     changes: [
