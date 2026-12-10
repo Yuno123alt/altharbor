@@ -13,6 +13,14 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.10",
+    date: "2026-12-09",
+    changes: [
+      { kind: "improved", text: "Updates no longer need a token. AltHarbor checks the releases page directly; a token you saved earlier still works." },
+      { kind: "removed", text: "The Join Discord button on the Discord activity (rich presence) was removed. It linked to another project's server." },
+    ],
+  },
+  {
     version: "0.2.9",
     date: "2026-12-08",
     changes: [
