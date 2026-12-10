@@ -17,7 +17,7 @@ import { Input } from "../../../ui/Field";
 import { checkNow, openUpdate, useUpdateState } from "../../update/UpdateDialog";
 import { statusDetail } from "../robloxStatus";
 
-const RELEASES = "https://github.com/inspectsoftware/RoALT/releases";
+const RELEASES = "https://github.com/Yuno123alt/altharbor-releases/releases";
 
 /** Check now (and what it found) beside the switch for the background checks. A found update shows
  * in the island again, even one Later hid. */

@@ -292,7 +292,7 @@ pub async fn self_update_check(app: AppHandle) -> Result<AppUpdate> {
 
 /// Install and restart (`self_update::install`): waits for Roblox clients to close, then hands the
 /// switch to the old version's watchdog and quits. Refused before any network or file access while
-/// no channel is set up: upstream RoALT's releases never install.
+/// no channel is set up: the upstream project's releases never install.
 #[tauri::command]
 pub async fn self_update_install(app: AppHandle) -> Result<()> {
     crate::self_update::install(&app).await

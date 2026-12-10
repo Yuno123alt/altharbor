@@ -1,7 +1,7 @@
 //! How many people use AltHarbor now, and how many accounts they're playing, shown beside the Discord
 //! button while `settings.online_count` is on. Each ping sends only a random id made once per
-//! launch and how many Roblox clients AltHarbor is running to AltHarbor's counter (a Cloudflare Worker,
-//! `server/online-counter`), which answers how many ids it saw in the last 5 minutes and their
+//! launch and how many Roblox clients AltHarbor is running to AltHarbor's counter (switched off in this
+//! build; see `COUNTER_ENABLED`), which answers how many ids it saw in the last 5 minutes and their
 //! clients added up.
 
 use std::sync::LazyLock;

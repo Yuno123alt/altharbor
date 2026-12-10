@@ -177,7 +177,7 @@ export const NOTES: ReleaseNote[] = [
       { kind: "added", text: "Private updates: AltHarbor checks its own private release channel and verifies each release's signature. Nothing downloads or installs until you click, and it waits for you to close Roblox clients instead of closing them." },
       { kind: "added", text: "If an updated version doesn't start properly, AltHarbor puts the previous version and its database back and starts it again." },
       { kind: "improved", text: "The update dialog reads download progress out to screen readers and works with the keyboard alone." },
-      { kind: "removed", text: "The update channel inherited from RoALT: its releases never install over AltHarbor." },
+      { kind: "removed", text: "The inherited update channel: its releases never install over AltHarbor." },
     ],
   },
   {

@@ -535,7 +535,7 @@ mod tests {
     fn kdf_cost_stays_near_what_backups_are_written_with() {
         let k = |m_kib, t, p| Kdf { m_kib, t, p, salt: vec![0; 16] };
         let d = master::DEFAULT_M_KIB;
-        // Every AltHarbor and RoALT backup is written at the default cost, and the test cost is cheaper still.
+        // Every backup is written at the default cost, and the test cost is cheaper still.
         assert!(cost_ok(&k(d, master::DEFAULT_T, master::DEFAULT_P)));
         let test = master::new_kdf();
         assert!(cost_ok(&test));

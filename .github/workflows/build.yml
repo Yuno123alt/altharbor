@@ -102,7 +102,7 @@ jobs:
           if (-not (Test-Path $exe)) { throw "missing $exe" }
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item $exe out\
-          Copy-Item LICENSE, NOTICE.md, ALTHARBOR.md, BUILD.md out\
+          Copy-Item LICENSE, NOTICE.md, BUILD.md out\
           $hash = (Get-FileHash out\altharbor.exe -Algorithm SHA256).Hash
           "$hash  altharbor.exe" | Out-File out\SHA256SUMS.txt -Encoding ascii
           @(

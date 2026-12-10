@@ -1,7 +1,7 @@
 [package]
 name = "altharbor"
 version = "0.2.9"
-description = "AltHarbor: local-only Roblox account manager (fork of RoALT by inspectsoftware, MIT)"
+description = "AltHarbor: local-only Roblox account manager (MIT)"
 authors = ["inspectsoftware", "AltHarbor contributors"]
 license = "MIT"
 edition = "2024"
@@ -16,7 +16,7 @@ tauri-build = { version = "2.7", features = [] }
 update-e2e = []
 
 [dependencies]
-# unstable: child webviews (`Window::add_child`), for Roblox inside the RoALT window (`browse`).
+# unstable: child webviews (`Window::add_child`), for Roblox inside the AltHarbor window (`browse`).
 tauri = { version = "2.12", features = ["tray-icon", "unstable"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-opener = "2"
