@@ -4,6 +4,7 @@ import { useOnline, useSettings } from "../data";
 import { fmtNum, t } from "../i18n";
 import { SHOW_UPSTREAM_LINKS } from "../features/donate/links";
 import { Icon, Logo } from "../ui/Icon";
+import { showTour } from "../features/tour/Tour";
 import { MenuItem, MenuSeparator, Popover, useAnchor } from "../ui/Popover";
 import { pillLens } from "./glassLens";
 import { KillAllButton } from "./KillAll";
@@ -65,6 +66,11 @@ export function AppMenu({ unlocked, vaultMode, onRefresh, onDonate }: {
         {unlocked && (
           <MenuItem icon="keyboard" onSelect={() => requestNavigation("settings", "shortcuts")}>
             {t("settings.section.shortcuts")}
+          </MenuItem>
+        )}
+        {unlocked && (
+          <MenuItem icon="info" onSelect={showTour}>
+            {t("tour.title")}
           </MenuItem>
         )}
         {SHOW_UPSTREAM_LINKS && (

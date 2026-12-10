@@ -245,7 +245,7 @@
   "That folder already has a AltHarbor database. Pick another one.": "该文件夹已有 AltHarbor 数据库。请换一个。",
   "AltHarbor can't open its database {path}: {why}": "AltHarbor 无法打开数据库 {path}：{why}",
   "Windows can't unlock AltHarbor's database on this account. This happens after a Windows password reset or reinstall, or with a data folder copied from another PC.\n\nStart with an empty database? The old files are kept in {path}.": "Windows 无法在此账户上解锁 AltHarbor 的数据库。这会在重置 Windows 密码、重装系统后，或使用从其他电脑复制的数据文件夹时发生。\n\n要以空数据库开始吗？旧文件保留在 {path}。",
-  "AltHarbor can't open its vault on this Windows account ({why}).\n\nIf this data folder came from another PC or Windows account, rename {path} and import a .roalt backup.": "AltHarbor 无法在此 Windows 账户上打开保险库（{why}）。\n\n如果此数据文件夹来自其他电脑或 Windows 账户，请重命名 {path} 并导入 .roalt 备份。",
+  "AltHarbor can't open its vault on this Windows account ({why}).\n\nIf this data folder came from another PC or Windows account, rename {path} and import an .altharbor backup.": "AltHarbor 无法在此 Windows 账户上打开保险库（{why}）。\n\n如果此数据文件夹来自其他电脑或 Windows 账户，请重命名 {path} 并导入 .altharbor 备份。",
   "{why} The panic hotkey is off; change it in Settings, Automation.": "{why} 紧急热键已关闭；可在“设置 > 自动化”中更改。",
   "AltHarbor can't open its window ({why}).\n\nIf this PC was very busy, start AltHarbor again. Otherwise it needs the Microsoft Edge WebView2 Runtime: https://go.microsoft.com/fwlink/p/?LinkId=2124703": "AltHarbor 无法打开窗口（{why}）。\n\n如果这台电脑当时非常繁忙，请重新启动 AltHarbor。否则需要安装 Microsoft Edge WebView2 Runtime：https://go.microsoft.com/fwlink/p/?LinkId=2124703",
   "The Roblox bandwidth limit is off: Windows clears it when it restarts. Apply it again in Performance > More settings.": "Roblox 带宽限制已失效：Windows 重启时会清除它。请在“性能 > 更多设置”中重新应用。",

@@ -1,4 +1,4 @@
-//! Password-protected `.roalt` backup files (portable: no DPAPI).
+//! Password-protected `.altharbor` backup files (portable: no DPAPI). Older `.roalt` files open too: the name is not checked.
 //!
 //! Layout: `b"ROALTBK1" | m_kib u32le | t u32le | p u32le | salt[16] | seal(key, header, json)`
 //! where `header` is every byte before the sealed part and `key = Argon2id(password, salt)`.
