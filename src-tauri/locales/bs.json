@@ -444,7 +444,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "Najnovije izdanje nema potpisane AltHarbor informacije o izdanju, pa je zanemareno. Ništa nije preuzeto.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Datoteka najnovijeg izdanja ne odgovara potpisanim informacijama, pa je zanemarena. Ništa nije preuzeto.",
   "An AltHarbor update step is already running.": "Korak ažuriranja AltHarbora već je u toku.",
-  "Add your update token first (Settings, About).": "Prvo dodajte token za ažuriranja (Postavke, O programu).",
   "Check for updates first.": "Prvo provjerite ažuriranja.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Ranije ažuriranje AltHarbora nije završeno. Prvo ponovo pokrenite AltHarbor.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor nije mogao pokrenuti pomoćnik za ažuriranje ({why}). Ništa nije promijenjeno.",

@@ -422,7 +422,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "รุ่นล่าสุดไม่มีข้อมูลรุ่นของ AltHarbor ที่ลงนาม จึงถูกข้าม ไม่มีการดาวน์โหลด",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "ไฟล์ของรุ่นล่าสุดไม่ตรงกับข้อมูลรุ่นที่ลงนาม จึงถูกข้าม ไม่มีการดาวน์โหลด",
   "An AltHarbor update step is already running.": "มีขั้นตอนอัปเดต AltHarbor กำลังทำงานอยู่แล้ว",
-  "Add your update token first (Settings, About).": "เพิ่มโทเค็นอัปเดตก่อน (การตั้งค่า, เกี่ยวกับ)",
   "Check for updates first.": "ตรวจหาอัปเดตก่อน",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "การอัปเดต AltHarbor ครั้งก่อนยังไม่เสร็จ รีสตาร์ท AltHarbor ก่อน",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor เริ่มตัวช่วยอัปเดตไม่ได้ ({why}) ไม่มีการเปลี่ยนแปลง",

@@ -422,7 +422,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "최신 릴리스에 서명된 AltHarbor 릴리스 정보가 없어 무시했어요. 아무것도 다운로드하지 않았어요.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "최신 릴리스의 파일이 서명된 릴리스 정보와 맞지 않아 무시했어요. 아무것도 다운로드하지 않았어요.",
   "An AltHarbor update step is already running.": "AltHarbor 업데이트 단계가 이미 실행 중이에요.",
-  "Add your update token first (Settings, About).": "먼저 업데이트 토큰을 추가하세요(설정, 정보).",
   "Check for updates first.": "먼저 업데이트를 확인하세요.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "이전 AltHarbor 업데이트가 끝나지 않았어요. 먼저 AltHarbor를 다시 시작하세요.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor가 업데이트 도우미를 시작하지 못했어요({why}). 아무것도 바뀌지 않았어요.",

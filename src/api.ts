@@ -432,7 +432,7 @@ export const api = {
 export type UpdateNotes = { added: string[]; improved: string[]; fixed: string[]; removed: string[] };
 /** `self_update::UpdateState`, tagged by `state`. */
 export type UpdateState =
-  | { state: "notConfigured" | "noToken" | "idle" | "checking" | "upToDate" }
+  | { state: "notConfigured" | "idle" | "checking" | "upToDate" }
   | { state: "available"; version: string; notes: UpdateNotes; size: number }
   | { state: "downloading"; version: string; done: number; total: number }
   | { state: "ready"; version: string; notes: UpdateNotes; robloxClients: number; installOnQuit: boolean }

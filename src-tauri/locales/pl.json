@@ -444,7 +444,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "Najnowsze wydanie nie ma podpisanych informacji o wydaniu AltHarbor, więc zostało pominięte. Nic nie pobrano.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Plik najnowszego wydania nie pasuje do podpisanych informacji, więc został pominięty. Nic nie pobrano.",
   "An AltHarbor update step is already running.": "Krok aktualizacji AltHarbor już trwa.",
-  "Add your update token first (Settings, About).": "Najpierw dodaj token aktualizacji (Ustawienia, O programie).",
   "Check for updates first.": "Najpierw sprawdź aktualizacje.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Wcześniejsza aktualizacja AltHarbor nie została ukończona. Najpierw uruchom ponownie AltHarbor.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor nie mógł uruchomić pomocnika aktualizacji ({why}). Nic nie zmieniono.",

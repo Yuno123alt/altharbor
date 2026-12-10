@@ -422,7 +422,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "Bản phát hành mới nhất không có thông tin phát hành AltHarbor đã ký nên bị bỏ qua. Không tải xuống gì.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Tệp của bản phát hành mới nhất không khớp với thông tin đã ký nên bị bỏ qua. Không tải xuống gì.",
   "An AltHarbor update step is already running.": "Một bước cập nhật AltHarbor đang chạy.",
-  "Add your update token first (Settings, About).": "Hãy thêm token cập nhật trước (Cài đặt, Giới thiệu).",
   "Check for updates first.": "Hãy kiểm tra cập nhật trước.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Một bản cập nhật AltHarbor trước đó chưa hoàn tất. Hãy khởi động lại AltHarbor trước.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor không khởi động được trình hỗ trợ cập nhật ({why}). Không có gì thay đổi.",

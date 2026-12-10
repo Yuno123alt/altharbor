@@ -422,7 +422,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "最新版本没有已签名的 AltHarbor 发布信息，因此已忽略。未下载任何内容。",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "最新版本的文件与其已签名的发布信息不符，因此已忽略。未下载任何内容。",
   "An AltHarbor update step is already running.": "已有一个 AltHarbor 更新步骤正在运行。",
-  "Add your update token first (Settings, About).": "请先添加更新令牌（设置，关于）。",
   "Check for updates first.": "请先检查更新。",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "之前的 AltHarbor 更新尚未完成。请先重启 AltHarbor。",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor 无法启动其更新助手（{why}）。未做任何更改。",

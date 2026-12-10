@@ -422,7 +422,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "最新リリースに署名付きの AltHarbor リリース情報がないため、無視しました。何もダウンロードしていません。",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "最新リリースのファイルが署名付きリリース情報と一致しないため、無視しました。何もダウンロードしていません。",
   "An AltHarbor update step is already running.": "AltHarbor の更新処理がすでに実行中です。",
-  "Add your update token first (Settings, About).": "先に更新用トークンを追加してください (設定、情報)。",
   "Check for updates first.": "先に更新を確認してください。",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "以前の AltHarbor の更新が完了していません。先に AltHarbor を再起動してください。",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor が更新ヘルパーを起動できませんでした ({why})。何も変更していません。",

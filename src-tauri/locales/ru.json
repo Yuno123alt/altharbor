@@ -444,7 +444,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "У последнего выпуска нет подписанных данных о выпуске AltHarbor, поэтому он пропущен. Ничего не скачано.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Файл последнего выпуска не совпадает с его подписанными данными, поэтому он пропущен. Ничего не скачано.",
   "An AltHarbor update step is already running.": "Шаг обновления AltHarbor уже выполняется.",
-  "Add your update token first (Settings, About).": "Сначала добавьте токен обновлений (Настройки, О программе).",
   "Check for updates first.": "Сначала проверьте обновления.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Предыдущее обновление AltHarbor не завершилось. Сначала перезапустите AltHarbor.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor не смог запустить помощник обновления ({why}). Ничего не изменено.",

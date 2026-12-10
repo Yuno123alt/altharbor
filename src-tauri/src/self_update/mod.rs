@@ -1,14 +1,14 @@
 //! AltHarbor's own updates (Roblox's are `launcher::update`): the app-facing state machine and
 //! commands. The parts are in `update`.
 //!
-//! **Channel:** `CHANNEL` names AltHarbor's private releases repository and release key (public
-//! half only). Set it to None to switch updates off: every entry point (`check`, `download`, `install`, the token commands and the start-up
+//! **Channel:** `CHANNEL` names AltHarbor's releases repository and release key (public half
+//! only). Set it to None to switch updates off: every entry point (`check`, `download`, `install`, the token commands and the start-up
 //! loop) refuses at `configured` before any network or file access. The upstream project's release
 //! address, key and installer are gone on purpose: its releases never install over AltHarbor.
 //!
 //! With a channel:
 //! 1. **Check** (automatic every 6 hours while `settings.self_update` is on, or Check now): the
-//!    latest release's signed manifest is fetched with the token and verified; only a strictly
+//!    latest release's signed manifest is fetched (with the token if one is saved) and verified; only a strictly
 //!    newer version is offered. Nothing else downloads.
 //! 2. **Download** (only when you ask): streamed with progress and cancel, capped at the signed
 //!    size, then size, SHA-256 and the exe's own version resource are checked before it is staged.
@@ -62,9 +62,9 @@ pub struct Channel {
     pub allow_test_key: bool,
 }
 
-/// AltHarbor's private release channel (2026-11-15): the release repository and the public half
-/// of the release signing key. Nothing is fetched until you save a read-only token in Settings ›
-/// About, and nothing downloads or installs without your click. With `None`, every update entry
+/// AltHarbor's release channel: the release repository and the public half of the release signing
+/// key. While the repository is private, a read-only token saved in Settings › About is needed;
+/// once it is public none is. Nothing downloads or installs without your click. With `None`, every update entry
 /// point refuses (`configured`) before any network or file access.
 const CHANNEL: Option<&Channel> = Some(&Channel {
     repo: Repo { owner: "Yuno123alt", name: "altharbor-releases" },
@@ -85,7 +85,6 @@ fn configured(ch: Option<&Channel>) -> Result<&Channel> {
 #[serde(tag = "state", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum UpdateState {
     NotConfigured,
-    NoToken,
     Idle,
     Checking,
     UpToDate,
@@ -230,7 +229,7 @@ pub fn status(s: &App) -> AppUpdate {
 
 /// The latest release on `repo`: its signed manifest verified; the exe asset named and sized as
 /// the manifest says. None when nothing newer is signed.
-pub async fn find(http: &reqwest::Client, ep: &Endpoints, repo: Repo, token: &Token, t: &Trust<'_>) -> Result<Option<Found>> {
+pub async fn find(http: &reqwest::Client, ep: &Endpoints, repo: Repo, token: Option<&Token>, t: &Trust<'_>) -> Result<Option<Found>> {
     let assets = channel::latest(http, ep, repo, token).await?;
     let one = |name: &str| assets.iter().find(|a| a.name == name);
     let (Some(m), Some(sig)) = (one(MANIFEST_ASSET), one(SIGNATURE_ASSET)) else {
@@ -267,8 +266,9 @@ impl Drop for BusyGuard<'_> {
     }
 }
 
-fn token() -> Result<Token> {
-    channel::load_token(&token_path())?.ok_or_else(|| AppError::Invalid(tr!("Add your update token first (Settings, About).")))
+/// The saved token, if any. A public releases repository needs none.
+fn token() -> Result<Option<Token>> {
+    channel::load_token(&token_path())
 }
 
 /// Asks the channel now; refused (no network) while there is none.
@@ -282,29 +282,19 @@ pub async fn check(app: &AppHandle) -> Result<AppUpdate> {
     let local = e2e::offer_dir();
     #[cfg(not(feature = "update-e2e"))]
     let local: Option<PathBuf> = None;
-    let token = match local {
-        Some(_) => None,
-        None => match token() {
-            Ok(t) => Some(t),
-            Err(e) => {
-                set_state(app, UpdateState::NoToken);
-                return Err(e);
-            }
-        },
-    };
+    let token = if local.is_some() { None } else { token()? };
     let schema = s.db.schema()?;
     let prior = lock(&s.self_update.state).clone();
     if announces_checking(&prior) {
         set_state(app, UpdateState::Checking);
     }
-    let result = match (&local, &token) {
+    let result = match &local {
         #[cfg(feature = "update-e2e")]
-        (Some(dir), _) => e2e::offered(dir, schema),
-        (_, Some(token)) => {
+        Some(dir) => e2e::offered(dir, schema),
+        _ => {
             let ep = Endpoints::github();
-            find(&channel::client(&ep)?, &ep, ch.repo, token, &trust(ch, &key, schema)).await
+            find(&channel::client(&ep)?, &ep, ch.repo, token.as_ref(), &trust(ch, &key, schema)).await
         }
-        _ => Ok(None),
     };
     match &result {
         Ok(Some(f)) => {
@@ -337,7 +327,7 @@ pub async fn download(app: &AppHandle) -> Result<()> {
     let local = e2e::offer_dir();
     #[cfg(not(feature = "update-e2e"))]
     let local: Option<PathBuf> = None;
-    let token = if local.is_some() { None } else { Some(token()?) };
+    let token = if local.is_some() { None } else { token()? };
     let busy = begin(&s)?;
     std::mem::forget(busy);
     s.self_update.cancel.store(false, Ordering::SeqCst);
@@ -362,13 +352,12 @@ pub async fn download(app: &AppHandle) -> Result<()> {
                     set_state(&app, UpdateState::Downloading { version: version.clone(), done, total });
                 }
             };
-            match (&local, &token) {
-                (Some(dir), _) => {
+            match &local {
+                Some(dir) => {
                     std::fs::copy(dir.join(&m.file_name), &partial)?;
                     progress(m.size, m.size);
                 }
-                (None, Some(token)) => channel::download(&http, &ep, repo, token, found.exe_asset, m.size, &partial, &progress, &s.self_update.cancel).await?,
-                (None, None) => return Err(AppError::Internal("no update token".into())),
+                None => channel::download(&http, &ep, repo, token.as_ref(), found.exe_asset, m.size, &partial, &progress, &s.self_update.cancel).await?,
             }
             let (p, st, mm) = (partial.clone(), staged.clone(), m.clone());
             crate::launcher::update::blocking(move || channel::stage(&p, &st, &mm)).await
@@ -773,11 +762,7 @@ pub fn spawn(app: AppHandle) {
                 .inspect_err(|e| log::warn!("update check skipped, settings unreadable: {e}"))
                 .is_ok_and(|v| v.self_update);
             let idle = background_should_check(&lock(&app.state::<App>().self_update.state));
-            #[cfg(feature = "update-e2e")]
-            let local = e2e::offer_dir().is_some();
-            #[cfg(not(feature = "update-e2e"))]
-            let local = false;
-            if on && idle && (local || channel::load_token(&token_path()).is_ok_and(|t| t.is_some())) {
+            if on && idle {
                 match check(&app).await {
                     Ok(u) if u.available.is_some() => {
                         let _ = app.emit(UPDATE_EVENT, &u);

@@ -477,7 +477,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "لا يحتوي أحدث إصدار على معلومات إصدار AltHarbor موقّعة، لذا تم تجاهله. لم يُنزَّل أي شيء.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "ملف أحدث إصدار لا يطابق معلومات الإصدار الموقّعة، لذا تم تجاهله. لم يُنزَّل أي شيء.",
   "An AltHarbor update step is already running.": "هناك خطوة تحديث لـ AltHarbor قيد التشغيل بالفعل.",
-  "Add your update token first (Settings, About).": "أضف رمز التحديث أولاً (الإعدادات، حول).",
   "Check for updates first.": "ابحث عن التحديثات أولاً.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "لم يكتمل تحديث سابق لـ AltHarbor. أعد تشغيل AltHarbor أولاً.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "تعذّر على AltHarbor تشغيل مساعد التحديث ({why}). لم يتغيّر شيء.",

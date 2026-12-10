@@ -422,7 +422,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "Rilis terbaru tidak memiliki informasi rilis AltHarbor yang ditandatangani, jadi diabaikan. Tidak ada yang diunduh.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Berkas rilis terbaru tidak cocok dengan informasi rilis bertanda tangannya, jadi diabaikan. Tidak ada yang diunduh.",
   "An AltHarbor update step is already running.": "Langkah pembaruan AltHarbor sedang berjalan.",
-  "Add your update token first (Settings, About).": "Tambahkan token pembaruan dulu (Pengaturan, Tentang).",
   "Check for updates first.": "Periksa pembaruan dulu.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Pembaruan AltHarbor sebelumnya belum selesai. Mulai ulang AltHarbor dulu.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor tidak bisa memulai pembantu pembaruannya ({why}). Tidak ada yang diubah.",
