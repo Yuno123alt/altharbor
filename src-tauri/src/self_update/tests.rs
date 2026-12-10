@@ -166,7 +166,7 @@ fn nothing_newer_or_unsigned_or_mismatched_is_never_offered() {
     assert!(e.contains("doesn't match its signed release information"), "{e}");
 }
 
-/// RoALT's recorded release (installer assets, no manifest) is refused after reading only the list.
+/// The upstream project's recorded release (installer assets, no manifest) is refused after reading only the list.
 #[test]
 fn an_upstream_release_is_never_downloaded() {
     let path = format!("{}/../docs/research/fixtures/github-releases-latest.json", env!("CARGO_MANIFEST_DIR"));

@@ -1,6 +1,6 @@
 # Building AltHarbor on another Windows PC
 
-The source compiles and its tests pass on GitHub Actions (see ALTHARBOR.md for results). The PC it
+The source compiles and its tests pass on GitHub Actions. The PC it
 was written on had Smart App Control enforced at first. The evidence below is from that time. The
 user has since turned it off.
 
@@ -87,7 +87,7 @@ Output: `app\src-tauri\target\release\altharbor.exe`
 5. Run it once with no accounts. Open Tools → Lab and check that Resources fills in real numbers
    within a few seconds.
 
-The data folder is `%LOCALAPPDATA%\AltHarbor`, separate from any RoALT install.
+The data folder is `%LOCALAPPDATA%\AltHarbor`.
 
 ## Building on GitHub Actions (manual trigger)
 
@@ -98,8 +98,8 @@ The data folder is `%LOCALAPPDATA%\AltHarbor`, separate from any RoALT install.
 - read-only repository access, and the checkout token is not kept;
 - no release, signing or winget step.
 
-RoALT's own `ci.yml`, `release.yml` and `winget.yml` were removed from this copy. They would run
-on every push and publish under RoALT's name. The originals are still in `.research/RoALT`.
+The upstream `ci.yml`, `release.yml` and `winget.yml` are not part of this repo: they would run on
+every push and publish under another project's name.
 
 **What it does, in order:**
 
@@ -115,7 +115,7 @@ on every push and publish under RoALT's name. The originals are still in `.resea
    - `altharbor.exe` (unsigned)
    - `SHA256SUMS.txt`
    - `BUILD-INFO.txt`
-   - `LICENSE`, `NOTICE.md`, `ALTHARBOR.md`, `BUILD.md`
+   - `LICENSE`, `NOTICE.md`, `BUILD.md`
 8. Runs `cargo clippy -D warnings` last, so a lint failure doesn't stop the exe being uploaded.
    You can switch this off when starting the run.
 
@@ -185,8 +185,7 @@ exe was produced.
 
 ## Still untested
 
-- **Ignored tests not run**: `redacts_real_logs`, `real_client_window`, `online::live` (see
-  ALTHARBOR.md). Local `cargo test` passes once Strawberry Perl is installed: 529 passed.
+- **Ignored tests not run**: `redacts_real_logs`, `real_client_window`, `online::live`. Local `cargo test` passes once Strawberry Perl is installed: 529 passed.
 - **Launch pause**: whether it actually holds batch launches and auto-rejoins under real pressure.
   It does report "launches wait" under heavy real paging.
 - **Signup assistant end to end**: whether Roblox's signup page still uses `signup-username` and
@@ -200,6 +199,6 @@ exe was produced.
 - **Disabled outbound calls**: never contacting upstream's counter and updater was not observed
   on the network.
 - **Rebranding**: the release exe's name, window titles and log file name.
-- **RoALT behaviour carried over unchanged**: multi-instance, process tracking, reconnect
+- **Behaviour carried over unchanged**: multi-instance, process tracking, reconnect
   backoff, settings restore, whether FPS and graphics settings take effect, and live-preview
   defaults. None were re-verified here.

@@ -3,7 +3,7 @@
 //!
 //! **Channel:** `CHANNEL` names AltHarbor's private releases repository and release key (public
 //! half only). Set it to None to switch updates off: every entry point (`check`, `download`, `install`, the token commands and the start-up
-//! loop) refuses at `configured` before any network or file access. Upstream RoALT's release
+//! loop) refuses at `configured` before any network or file access. The upstream project's release
 //! address, key and installer are gone on purpose: its releases never install over AltHarbor.
 //!
 //! With a channel:

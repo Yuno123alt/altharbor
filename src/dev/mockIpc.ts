@@ -1578,7 +1578,7 @@ async function handle(cmd: string, args: Args): Promise<unknown> {
     case "news": {
       await sleep(700);
       const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-      const release = (v: string, hours: number, notes: string) => ({ id: `roalt:${v}`, source: "roalt", title: `AltHarbor ${v}`, summary: notes, url: `https://github.com/inspectsoftware/RoALT/releases/tag/v${v}`, published: at(hours), version: v });
+      const release = (v: string, hours: number, notes: string) => ({ id: `roalt:${v}`, source: "roalt", title: `AltHarbor ${v}`, summary: notes, url: `https://github.com/Yuno123alt/altharbor-releases/releases/tag/v${v}`, published: at(hours), version: v });
       const forum = (id: number, title: string, hours: number, summary: string) => ({ id: `devforum:${id}`, source: "devforum", title, summary, url: `https://devforum.roblox.com/t/topic/${id}`, published: at(hours), version: null });
       const month = new Date().toISOString().slice(0, 7);
       return {
