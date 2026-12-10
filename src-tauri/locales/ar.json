@@ -265,7 +265,6 @@
   "Idling": "خامل",
   "Playing {game}": "يلعب {game}",
   "Playing a Roblox game": "يلعب لعبة Roblox",
-  "Join Discord": "انضم إلى Discord",
   "Couldn't reach GitHub ({what}).": "تعذّر الوصول إلى GitHub ({what}).",
   "AltHarbor's HTTP client couldn't start.": "تعذّر بدء عميل HTTP في AltHarbor.",
   "GitHub answered HTTP {status}.": "أجاب GitHub بـ HTTP {status}.",

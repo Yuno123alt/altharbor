@@ -250,7 +250,6 @@
   "Idling": "Boşta",
   "Playing {game}": "{game} oynuyor",
   "Playing a Roblox game": "Bir Roblox oyunu oynuyor",
-  "Join Discord": "Discord'a katıl",
   "Couldn't reach GitHub ({what}).": "GitHub'a ulaşılamadı ({what}).",
   "AltHarbor's HTTP client couldn't start.": "AltHarbor'ın HTTP istemcisi başlatılamadı.",
   "GitHub answered HTTP {status}.": "GitHub HTTP {status} yanıtı verdi.",

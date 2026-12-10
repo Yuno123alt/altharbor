@@ -265,7 +265,6 @@
   "Idling": "闲置中",
   "Playing {game}": "正在玩 {game}",
   "Playing a Roblox game": "正在玩 Roblox 游戏",
-  "Join Discord": "加入 Discord",
   "Couldn't reach GitHub ({what}).": "无法连接 GitHub（{what}）。",
   "AltHarbor's HTTP client couldn't start.": "AltHarbor 的 HTTP 客户端无法启动。",
   "GitHub answered HTTP {status}.": "GitHub 返回 HTTP {status}。",

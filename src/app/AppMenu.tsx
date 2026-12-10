@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import type { VaultMode } from "../api";
 import { useOnline, useSettings } from "../data";
 import { fmtNum, t } from "../i18n";
-import { DISCORD_INVITE, SHOW_UPSTREAM_LINKS } from "../features/donate/links";
+import { SHOW_UPSTREAM_LINKS } from "../features/donate/links";
 import { Icon, Logo } from "../ui/Icon";
 import { MenuItem, MenuSeparator, Popover, useAnchor } from "../ui/Popover";
-import { toastError } from "../ui/Toast";
 import { pillLens } from "./glassLens";
 import { KillAllButton } from "./KillAll";
 import { requestNavigation } from "./navigation";
@@ -53,11 +51,6 @@ export function AppMenu({ unlocked, vaultMode, onRefresh, onDonate }: {
           <span className="title-sep online-count-sep" aria-hidden="true" />
         </>
       )}
-      {SHOW_UPSTREAM_LINKS && (
-        <button type="button" className="wc" aria-label={t("app.joinDiscord")} data-tip={t("app.joinDiscord")} onClick={() => openUrl(DISCORD_INVITE).catch(toastError)}>
-          <Icon name="discord" size={16} />
-        </button>
-      )}
       <Popover id={id} anchor={anchor.name} placement="below-start" role="menu" label="AltHarbor" onToggle={setOpen} className="w-[260px]">
         <div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2 text-[13px] text-fg-3" title={!unlocked ? t("vault.title") : vaultMode === "master" ? t("app.vaultUnlockedMaster") : t("app.vaultUnlockedDpapi")}>
           <Icon name="lock" size={14} />
@@ -72,11 +65,6 @@ export function AppMenu({ unlocked, vaultMode, onRefresh, onDonate }: {
         {unlocked && (
           <MenuItem icon="keyboard" onSelect={() => requestNavigation("settings", "shortcuts")}>
             {t("settings.section.shortcuts")}
-          </MenuItem>
-        )}
-        {SHOW_UPSTREAM_LINKS && (
-          <MenuItem icon="chat" onSelect={() => openUrl(DISCORD_INVITE).catch(toastError)}>
-            {t("app.joinDiscord")}
           </MenuItem>
         )}
         {SHOW_UPSTREAM_LINKS && (

@@ -265,7 +265,6 @@
   "Idling": "Parado",
   "Playing {game}": "Jogando {game}",
   "Playing a Roblox game": "Jogando um jogo do Roblox",
-  "Join Discord": "Entrar no Discord",
   "Couldn't reach GitHub ({what}).": "Não foi possível conectar ao GitHub ({what}).",
   "AltHarbor's HTTP client couldn't start.": "O cliente HTTP do AltHarbor não conseguiu iniciar.",
   "GitHub answered HTTP {status}.": "O GitHub respondeu HTTP {status}.",

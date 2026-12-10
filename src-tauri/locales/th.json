@@ -265,7 +265,6 @@
   "Idling": "ว่างอยู่",
   "Playing {game}": "กำลังเล่น {game}",
   "Playing a Roblox game": "กำลังเล่นเกม Roblox",
-  "Join Discord": "เข้าร่วม Discord",
   "Couldn't reach GitHub ({what}).": "เชื่อมต่อ GitHub ไม่ได้ ({what})",
   "AltHarbor's HTTP client couldn't start.": "ไคลเอนต์ HTTP ของ AltHarbor เริ่มไม่ได้",
   "GitHub answered HTTP {status}.": "GitHub ตอบกลับ HTTP {status}",

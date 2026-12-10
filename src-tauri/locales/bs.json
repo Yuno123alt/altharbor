@@ -250,7 +250,6 @@
   "Idling": "Neaktivan",
   "Playing {game}": "Igra {game}",
   "Playing a Roblox game": "Igra Roblox igru",
-  "Join Discord": "Pridruži se Discordu",
   "Couldn't reach GitHub ({what}).": "GitHub nije dostupan ({what}).",
   "AltHarbor's HTTP client couldn't start.": "AltHarbor-ov HTTP klijent se nije mogao pokrenuti.",
   "GitHub answered HTTP {status}.": "GitHub je odgovorio HTTP {status}.",

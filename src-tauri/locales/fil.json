@@ -265,7 +265,6 @@
   "Idling": "Idle",
   "Playing {game}": "Naglalaro ng {game}",
   "Playing a Roblox game": "Naglalaro ng Roblox game",
-  "Join Discord": "Sumali sa Discord",
   "Couldn't reach GitHub ({what}).": "Hindi maabot ang GitHub ({what}).",
   "AltHarbor's HTTP client couldn't start.": "Hindi makapagsimula ang HTTP client ng AltHarbor.",
   "GitHub answered HTTP {status}.": "Sumagot ang GitHub ng HTTP {status}.",

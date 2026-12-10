@@ -265,7 +265,6 @@
   "Idling": "Đang rảnh",
   "Playing {game}": "Đang chơi {game}",
   "Playing a Roblox game": "Đang chơi game Roblox",
-  "Join Discord": "Vào Discord",
   "Couldn't reach GitHub ({what}).": "Không kết nối được GitHub ({what}).",
   "AltHarbor's HTTP client couldn't start.": "HTTP client của AltHarbor không khởi động được.",
   "GitHub answered HTTP {status}.": "GitHub trả về HTTP {status}.",
