@@ -1,7 +1,7 @@
-//! The private release channel: a GitHub repository holding only releases, read with a
-//! fine-grained token (Contents: read) that you paste once.
+//! The release channel: a GitHub repository holding only releases. A public one is read with no
+//! credentials. A private one is read with a fine-grained token (Contents: read) that you paste once.
 //!
-//! - The token is kept DPAPI-wrapped in its own file, apart from the account vault, and is sent
+//! - The optional token is kept DPAPI-wrapped in its own file, apart from the account vault, and is sent
 //!   only in requests this module builds for the API host. reqwest drops `Authorization` when a
 //!   redirect changes host (GitHub sends asset downloads to its storage host), and redirects are
 //!   followed only to the allowlisted hosts.
@@ -167,10 +167,12 @@ struct ReleaseJson {
     assets: Vec<Asset>,
 }
 
-async fn send(http: &reqwest::Client, url: &str, token: &Token, accept: &'static str, timeout: Duration) -> Result<reqwest::Response> {
-    let resp = http
-        .get(url)
-        .header(AUTHORIZATION, token.bearer().as_str())
+async fn send(http: &reqwest::Client, url: &str, token: Option<&Token>, accept: &'static str, timeout: Duration) -> Result<reqwest::Response> {
+    let mut req = http.get(url);
+    if let Some(t) = token {
+        req = req.header(AUTHORIZATION, t.bearer().as_str());
+    }
+    let resp = req
         .header(ACCEPT, accept)
         .header("X-GitHub-Api-Version", "2022-11-28")
         .timeout(timeout)
@@ -199,7 +201,7 @@ async fn read_capped(mut resp: reqwest::Response, max: u64) -> Result<Vec<u8>> {
 }
 
 /// The latest release's assets.
-pub async fn latest(http: &reqwest::Client, ep: &Endpoints, repo: Repo, token: &Token) -> Result<Vec<Asset>> {
+pub async fn latest(http: &reqwest::Client, ep: &Endpoints, repo: Repo, token: Option<&Token>) -> Result<Vec<Asset>> {
     let url = format!("{}/repos/{}/{}/releases/latest", ep.api, repo.owner, repo.name);
     let body = read_capped(send(http, &url, token, "application/vnd.github+json", Duration::from_secs(20)).await?, MAX_RELEASE_JSON).await?;
     let r: ReleaseJson = serde_json::from_slice(&body).map_err(|_| AppError::Network(tr!("GitHub's answer about the latest release was unreadable.")))?;
@@ -211,7 +213,7 @@ fn asset_url(ep: &Endpoints, repo: Repo, id: u64) -> String {
 }
 
 /// A small asset (manifest, signature), at most `max` bytes.
-pub async fn small_asset(http: &reqwest::Client, ep: &Endpoints, repo: Repo, token: &Token, id: u64, max: u64) -> Result<Vec<u8>> {
+pub async fn small_asset(http: &reqwest::Client, ep: &Endpoints, repo: Repo, token: Option<&Token>, id: u64, max: u64) -> Result<Vec<u8>> {
     read_capped(send(http, &asset_url(ep, repo, id), token, "application/octet-stream", Duration::from_secs(30)).await?, max).await
 }
 
@@ -222,7 +224,7 @@ pub async fn download(
     http: &reqwest::Client,
     ep: &Endpoints,
     repo: Repo,
-    token: &Token,
+    token: Option<&Token>,
     id: u64,
     size: u64,
     partial: &Path,
@@ -419,6 +421,21 @@ pub(crate) mod tests {
     /// The token goes to the API host only; the redirect to the storage host carries none; a
     /// redirect outside the allowlist is refused.
     #[test]
+    fn a_public_repository_is_read_without_credentials() {
+        let api = Server::start(
+            Box::new(|p| (p == "/repos/o/r/releases/latest").then(|| response("200 OK", &[], br#"{"assets":[{"id":1,"name":"a","size":1}]}"#))),
+            false,
+        );
+        let ep = local(api.port);
+        let http = client(&ep).unwrap();
+        let assets = rt().block_on(latest(&http, &ep, REPO, None)).unwrap();
+        assert_eq!(assets.len(), 1);
+        let seen = api.seen.lock().unwrap().clone();
+        assert_eq!(seen.len(), 1);
+        assert!(!seen[0].1.contains_key("authorization"), "no Authorization header without a token");
+    }
+
+    #[test]
     fn the_token_never_follows_a_redirect_to_another_host() {
         let storage = Server::start(Box::new(|p| (p == "/blob/1").then(|| response("200 OK", &[], b"signature bytes"))), false);
         let sp = storage.port;
@@ -436,20 +453,20 @@ pub(crate) mod tests {
         let http = client(&ep).unwrap();
         let t = test_token();
         let rt = rt();
-        let assets = rt.block_on(latest(&http, &ep, REPO, &t)).unwrap();
+        let assets = rt.block_on(latest(&http, &ep, REPO, Some(&t))).unwrap();
         assert_eq!(assets, vec![Asset { id: 1, name: "altharbor-manifest.json.sig".into(), size: 15 }]);
-        assert_eq!(rt.block_on(small_asset(&http, &ep, REPO, &t, 1, 100)).unwrap(), b"signature bytes");
+        assert_eq!(rt.block_on(small_asset(&http, &ep, REPO, Some(&t), 1, 100)).unwrap(), b"signature bytes");
         let api_seen = api.seen.lock().unwrap().clone();
         assert!(api_seen.iter().all(|(_, h)| h.get("authorization").is_some_and(|a| a.starts_with("Bearer github_pat_"))), "API requests carry the token");
         let storage_seen = storage.seen.lock().unwrap().clone();
         assert_eq!(storage_seen.len(), 1, "the redirect was followed");
         assert!(!storage_seen[0].1.contains_key("authorization"), "no token on the storage host");
-        assert!(rt.block_on(small_asset(&http, &ep, REPO, &t, 2, 100)).is_err(), "redirect outside the allowlist");
-        let e = rt.block_on(small_asset(&http, &ep, REPO, &t, 3, 100)).unwrap_err().to_string();
+        assert!(rt.block_on(small_asset(&http, &ep, REPO, Some(&t), 2, 100)).is_err(), "redirect outside the allowlist");
+        let e = rt.block_on(small_asset(&http, &ep, REPO, Some(&t), 3, 100)).unwrap_err().to_string();
         assert!(e.contains("refused the update token"), "{e}");
-        let e = rt.block_on(small_asset(&http, &ep, REPO, &t, 4, 100)).unwrap_err().to_string();
+        let e = rt.block_on(small_asset(&http, &ep, REPO, Some(&t), 4, 100)).unwrap_err().to_string();
         assert!(e.contains("No AltHarbor release was found"), "{e}");
-        assert!(rt.block_on(small_asset(&http, &ep, REPO, &t, 1, 5)).is_err(), "over the size cap");
+        assert!(rt.block_on(small_asset(&http, &ep, REPO, Some(&t), 1, 5)).is_err(), "over the size cap");
     }
 
     fn blob_server(body: Vec<u8>, slow: bool) -> Server {
@@ -476,7 +493,7 @@ pub(crate) mod tests {
         let (partial, staged) = (dir.join("x.partial"), dir.join("x.exe"));
         let seen = Mutex::new(Vec::new());
         let never = AtomicBool::new(false);
-        rt().block_on(download(&http, &ep, REPO, &test_token(), 7, m.size, &partial, &|d, t| seen.lock().unwrap().push((d, t)), &never)).unwrap();
+        rt().block_on(download(&http, &ep, REPO, Some(&test_token()), 7, m.size, &partial, &|d, t| seen.lock().unwrap().push((d, t)), &never)).unwrap();
         assert_eq!(seen.lock().unwrap().last(), Some(&(m.size, m.size)));
         stage(&partial, &staged, &m).unwrap();
         assert!(!partial.exists() && std::fs::read(&staged).unwrap() == exe);
@@ -486,17 +503,17 @@ pub(crate) mod tests {
         drop(held);
 
         // A different hash in the manifest: refused at staging, partial deleted.
-        rt().block_on(download(&http, &ep, REPO, &test_token(), 7, m.size, &partial, &|_, _| {}, &never)).unwrap();
+        rt().block_on(download(&http, &ep, REPO, Some(&test_token()), 7, m.size, &partial, &|_, _| {}, &never)).unwrap();
         m.sha256[0] ^= 1;
         assert!(stage(&partial, &dir.join("y.exe"), &m).is_err());
         assert!(!partial.exists() && !dir.join("y.exe").exists());
         m.sha256[0] ^= 1;
         // A signed size smaller than what the server sends: refused, nothing left.
-        assert!(rt().block_on(download(&http, &ep, REPO, &test_token(), 7, m.size - 1, &partial, &|_, _| {}, &never)).is_err());
+        assert!(rt().block_on(download(&http, &ep, REPO, Some(&test_token()), 7, m.size - 1, &partial, &|_, _| {}, &never)).is_err());
         assert!(!partial.exists());
         // Right hash and size but another version inside: refused by identity.
         let other = Manifest { version: "0.3.0".into(), ..m.clone() };
-        rt().block_on(download(&http, &ep, REPO, &test_token(), 7, m.size, &partial, &|_, _| {}, &never)).unwrap();
+        rt().block_on(download(&http, &ep, REPO, Some(&test_token()), 7, m.size, &partial, &|_, _| {}, &never)).unwrap();
         assert!(stage(&partial, &dir.join("z.exe"), &other).is_err());
         assert!(!partial.exists());
         let _ = std::fs::remove_dir_all(dir);
@@ -511,7 +528,7 @@ pub(crate) mod tests {
         let http = client(&ep).unwrap();
         let partial = dir.join("c.partial");
         let cancel = AtomicBool::new(false);
-        let r = rt().block_on(download(&http, &ep, REPO, &test_token(), 7, 1_000_000, &partial, &|d, _| {
+        let r = rt().block_on(download(&http, &ep, REPO, Some(&test_token()), 7, 1_000_000, &partial, &|d, _| {
             if d > 100_000 {
                 cancel.store(true, Ordering::SeqCst)
             }
@@ -550,7 +567,7 @@ pub(crate) mod tests {
             c.store(true, Ordering::SeqCst);
         });
         let started = std::time::Instant::now();
-        let r = rt().block_on(download(&http, &ep, REPO, &test_token(), 7, 1_000_000, &partial, &|_, _| {}, &cancel));
+        let r = rt().block_on(download(&http, &ep, REPO, Some(&test_token()), 7, 1_000_000, &partial, &|_, _| {}, &cancel));
         assert!(matches!(r, Err(AppError::Cancelled)), "{r:?}");
         assert!(started.elapsed() < Duration::from_secs(5), "cancel took {:?}", started.elapsed());
         assert!(!partial.exists());

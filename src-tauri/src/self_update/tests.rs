@@ -60,7 +60,7 @@ fn discovery_background_checks_skip_busy_states() {
     ] {
         assert!(!background_should_check(&s), "{s:?}");
     }
-    for s in [UpdateState::Idle, UpdateState::UpToDate, UpdateState::NoToken, UpdateState::Available { version: "0.1.1".into(), notes: notes(), size: 1 }, UpdateState::Failed { why: "x".into() }] {
+    for s in [UpdateState::Idle, UpdateState::UpToDate, UpdateState::Available { version: "0.1.1".into(), notes: notes(), size: 1 }, UpdateState::Failed { why: "x".into() }] {
         assert!(background_should_check(&s), "{s:?}");
     }
 }
@@ -80,7 +80,7 @@ fn discovery_a_check_keeps_a_downloaded_update_ready() {
 fn discovery_an_offer_on_screen_is_not_replaced_by_checking() {
     assert!(!announces_checking(&UpdateState::Available { version: "0.1.1".into(), notes: Notes::default(), size: 1 }));
     assert!(!announces_checking(&UpdateState::Ready { version: "0.1.1".into(), notes: Notes::default(), roblox_clients: 0, install_on_quit: false }));
-    for s in [UpdateState::Idle, UpdateState::UpToDate, UpdateState::NoToken, UpdateState::Failed { why: "x".into() }] {
+    for s in [UpdateState::Idle, UpdateState::UpToDate, UpdateState::Failed { why: "x".into() }] {
         assert!(announces_checking(&s), "{s:?}");
     }
 }
@@ -130,13 +130,13 @@ fn check_download_and_stage_a_signed_release() {
     let srv = channel_server(mb, sb, exe.clone(), "altharbor-0.2.0-windows-x64.exe");
     let ep = local(srv.port);
     let http = channel::client(&ep).unwrap();
-    let found = rt().block_on(find(&http, &ep, TEST_REPO, &test_token(), &test_trust(&pk))).unwrap().unwrap();
+    let found = rt().block_on(find(&http, &ep, TEST_REPO, Some(&test_token()), &test_trust(&pk))).unwrap().unwrap();
     assert_eq!((found.manifest.version.as_str(), found.exe_asset), ("0.2.0", 13));
     assert!(!srv.seen.lock().unwrap().iter().any(|(p, _)| p.ends_with("/13")), "the check downloads no exe");
     let dir = tempfile_dir("e2e");
     let (partial, staged) = (dir.join("p"), dir.join("altharbor-0.2.0-windows-x64.exe"));
     let never = AtomicBool::new(false);
-    rt().block_on(channel::download(&http, &ep, TEST_REPO, &test_token(), 13, found.manifest.size, &partial, &|_, _| {}, &never)).unwrap();
+    rt().block_on(channel::download(&http, &ep, TEST_REPO, Some(&test_token()), 13, found.manifest.size, &partial, &|_, _| {}, &never)).unwrap();
     channel::stage(&partial, &staged, &found.manifest).unwrap();
     assert_eq!(std::fs::read(&staged).unwrap(), exe);
     let _ = std::fs::remove_dir_all(dir);
@@ -152,17 +152,17 @@ fn nothing_newer_or_unsigned_or_mismatched_is_never_offered() {
     let srv = channel_server(mb, sb, exe.clone(), "altharbor-0.1.0-windows-x64.exe");
     let ep = local(srv.port);
     let http = channel::client(&ep).unwrap();
-    assert_eq!(rt().block_on(find(&http, &ep, TEST_REPO, &test_token(), &test_trust(&pk))).unwrap(), None);
+    assert_eq!(rt().block_on(find(&http, &ep, TEST_REPO, Some(&test_token()), &test_trust(&pk))).unwrap(), None);
     // Signed by another key.
     let (mb, sb) = signed(&TestKey::new(), &manifest_json("0.2.0", "test-0000000000000000", "test"));
     let srv = channel_server(mb, sb, exe.clone(), "altharbor-0.2.0-windows-x64.exe");
     let ep = local(srv.port);
-    assert!(rt().block_on(find(&http, &ep, TEST_REPO, &test_token(), &test_trust(&pk))).is_err());
+    assert!(rt().block_on(find(&http, &ep, TEST_REPO, Some(&test_token()), &test_trust(&pk))).is_err());
     // The exe asset's size differs from the signed size.
     let (mb, sb) = signed(&k, &manifest_json("0.2.0", "test-0000000000000000", "test"));
     let srv = channel_server(mb, sb, exe, "altharbor-0.2.0-windows-x64.exe");
     let ep = local(srv.port);
-    let e = rt().block_on(find(&http, &ep, TEST_REPO, &test_token(), &test_trust(&pk))).unwrap_err().to_string();
+    let e = rt().block_on(find(&http, &ep, TEST_REPO, Some(&test_token()), &test_trust(&pk))).unwrap_err().to_string();
     assert!(e.contains("doesn't match its signed release information"), "{e}");
 }
 
@@ -175,7 +175,7 @@ fn an_upstream_release_is_never_downloaded() {
     let ep = local(srv.port);
     let http = channel::client(&ep).unwrap();
     let pk = TestKey::new().public();
-    let e = rt().block_on(find(&http, &ep, TEST_REPO, &test_token(), &test_trust(&pk))).unwrap_err().to_string();
+    let e = rt().block_on(find(&http, &ep, TEST_REPO, Some(&test_token()), &test_trust(&pk))).unwrap_err().to_string();
     assert!(e.contains("no signed AltHarbor release information"), "{e}");
     let seen = srv.seen.lock().unwrap();
     assert_eq!(seen.len(), 1, "only the release list was read");

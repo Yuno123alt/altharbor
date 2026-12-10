@@ -433,7 +433,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "Walang naka-sign na impormasyon ng release ng AltHarbor ang pinakabagong release, kaya binalewala ito. Walang na-download.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Hindi tugma ang file ng pinakabagong release sa naka-sign na impormasyon nito, kaya binalewala ito. Walang na-download.",
   "An AltHarbor update step is already running.": "May tumatakbo nang hakbang ng update ng AltHarbor.",
-  "Add your update token first (Settings, About).": "Idagdag muna ang iyong update token (Settings, About).",
   "Check for updates first.": "Mag-check muna ng mga update.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Hindi natapos ang naunang update ng AltHarbor. I-restart muna ang AltHarbor.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "Hindi masimulan ng AltHarbor ang update helper nito ({why}). Walang binago.",

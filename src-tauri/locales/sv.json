@@ -433,7 +433,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "Den senaste versionen saknar signerad AltHarbor-versionsinformation och ignorerades. Inget laddades ner.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "Filen i den senaste versionen stämmer inte med dess signerade versionsinformation och ignorerades. Inget laddades ner.",
   "An AltHarbor update step is already running.": "Ett AltHarbor-uppdateringssteg körs redan.",
-  "Add your update token first (Settings, About).": "Lägg först till din uppdateringstoken (Inställningar, Om).",
   "Check for updates first.": "Sök efter uppdateringar först.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "En tidigare AltHarbor-uppdatering blev inte klar. Starta om AltHarbor först.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor kunde inte starta sin uppdateringshjälpare ({why}). Inget ändrades.",

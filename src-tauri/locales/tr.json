@@ -433,7 +433,6 @@
   "The latest release has no signed AltHarbor release information, so it was ignored. Nothing was downloaded.": "En son sürümde imzalı AltHarbor sürüm bilgisi yok, bu yüzden yok sayıldı. Hiçbir şey indirilmedi.",
   "The latest release's file doesn't match its signed release information, so it was ignored. Nothing was downloaded.": "En son sürümün dosyası imzalı sürüm bilgisiyle eşleşmiyor, bu yüzden yok sayıldı. Hiçbir şey indirilmedi.",
   "An AltHarbor update step is already running.": "Bir AltHarbor güncelleme adımı zaten çalışıyor.",
-  "Add your update token first (Settings, About).": "Önce güncelleme belirtecinizi ekleyin (Ayarlar, Hakkında).",
   "Check for updates first.": "Önce güncellemeleri denetleyin.",
   "An earlier AltHarbor update hasn't finished. Restart AltHarbor first.": "Önceki bir AltHarbor güncellemesi tamamlanmadı. Önce AltHarbor'u yeniden başlatın.",
   "AltHarbor couldn't start its update helper ({why}). Nothing was changed.": "AltHarbor güncelleme yardımcısını başlatamadı ({why}). Hiçbir şey değiştirilmedi.",
