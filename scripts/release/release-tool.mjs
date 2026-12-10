@@ -10,7 +10,7 @@
 // passphrase typed at a masked prompt in a real terminal (ALTHARBOR_SIGNING_PASSPHRASE works for
 // test keys only, for automated tests); it is never printed, logged or passed on a command line. `publish` is a dry run unless --yes is given, refuses test
 // keys, a release not signed with the key compiled into the app (`CHANNEL` in src-tauri/src/self_update/mod.rs),
-// and a repository that isn't private.
+// and, for a test key, a repository that isn't private. AltHarbor's own release repository is public.
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, scryptSync, sign, verify } from "node:crypto";
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, writeSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
@@ -360,7 +360,7 @@ export function releaseNotesText(notes) {
 }
 
 /**
- * The `gh` calls that publish a verified release to a private repository. Dry run unless `yes`;
+ * The `gh` calls that publish a verified release to AltHarbor's release repository. Dry run unless `yes`;
  * `run(args)` executes gh and returns { status, stdout }.
  */
 export function publish({ dir, publicHex, repo, yes = false, allowTestKey = false, run, channel = sourceChannel() }) {
@@ -382,7 +382,10 @@ export function publish({ dir, publicHex, repo, yes = false, allowTestKey = fals
   if (!yes) return { published: false, commands: [["repo", "view", repo, "--json", "visibility", "--jq", ".visibility"], create] };
   const v = run(["repo", "view", repo, "--json", "visibility", "--jq", ".visibility"]);
   if (v.status !== 0) fail(`gh couldn't read ${repo}`);
-  if (String(v.stdout).trim() !== "PRIVATE") fail(`refusing to publish: ${repo} is not a private repository`);
+  // The release repository is public: that is where installed copies read it without a token. A test
+  // key's release still only goes to a private repository.
+  const visibility = String(v.stdout).trim();
+  if (visibility !== "PRIVATE" && !(visibility === "PUBLIC" && r.key_purpose !== "test")) fail(`refusing to publish: ${repo} is not a private repository`);
   const c = run(create);
   if (c.status !== 0) fail("gh release create failed; see its output above");
   return { published: true, commands: [create] };
