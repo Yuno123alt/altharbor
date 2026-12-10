@@ -166,9 +166,12 @@ function UpdateToken() {
 function Releases() {
   const row = useRow();
   return (
-    <Button size="md" iconEnd="external" aria-describedby={row.describedBy} onClick={() => openUrl(RELEASES).catch(row.fail)}>
-      {t("settings.openReleases")}
-    </Button>
+    <>
+      <Button size="md" iconEnd="external" aria-describedby={row.describedBy} onClick={() => openUrl(RELEASES).catch(row.fail)}>
+        {t("settings.openReleases")}
+      </Button>
+      <span className="text-fg-3">Inspired by RoALT. MIT license.</span>
+    </>
   );
 }
 
