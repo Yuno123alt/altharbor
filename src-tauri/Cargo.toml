@@ -1,6 +1,6 @@
 [package]
 name = "altharbor"
-version = "0.2.9"
+version = "0.2.10"
 description = "AltHarbor: local-only Roblox account manager (MIT)"
 authors = ["inspectsoftware", "AltHarbor contributors"]
 license = "MIT"
