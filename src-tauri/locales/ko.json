@@ -265,7 +265,6 @@
   "Idling": "대기 중",
   "Playing {game}": "{game} 플레이 중",
   "Playing a Roblox game": "Roblox 게임 플레이 중",
-  "Join Discord": "Discord 참가",
   "Couldn't reach GitHub ({what}).": "GitHub에 연결할 수 없어요 ({what}).",
   "AltHarbor's HTTP client couldn't start.": "AltHarbor의 HTTP 클라이언트를 시작할 수 없어요.",
   "GitHub answered HTTP {status}.": "GitHub 응답: HTTP {status}.",

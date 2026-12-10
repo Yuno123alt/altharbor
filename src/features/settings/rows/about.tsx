@@ -7,7 +7,7 @@ import { t } from "../../../i18n";
 import { Button } from "../../../ui/Button";
 import { Switch } from "../../../ui/controls";
 import { DonateDialog } from "../../donate/DonateDialog";
-import { DISCORD_INVITE, SHOW_UPSTREAM_LINKS } from "../../donate/links";
+import { SHOW_UPSTREAM_LINKS } from "../../donate/links";
 import { ActionButton } from "../kit/ActionButton";
 import { useRow } from "../kit/rowError";
 import { SettingRow } from "../kit/SettingRow";
@@ -165,7 +165,7 @@ function UpdateToken() {
 
 function Releases() {
   const row = useRow();
-  if (!SHOW_UPSTREAM_LINKS) return <span className="text-fg-3">Fork of RoALT by inspectsoftware (MIT). Releases are private.</span>;
+  if (!SHOW_UPSTREAM_LINKS) return <span className="text-fg-3">Inspired by RoALT. MIT license.</span>;
   return (
     <Button size="md" iconEnd="external" aria-describedby={row.describedBy} onClick={() => openUrl(RELEASES).catch(row.fail)}>
       {t("settings.openReleases")}
@@ -201,12 +201,10 @@ function WhatsNewButton() {
 }
 
 function Support() {
-  const row = useRow();
   const [donating, setDonating] = useState(false);
   if (!SHOW_UPSTREAM_LINKS) return null;
   return (
     <>
-      <Button size="md" iconEnd="external" onClick={() => openUrl(DISCORD_INVITE).catch(row.fail)}>{t("app.joinDiscord")}</Button>
       <Button size="md" icon="heart" onClick={() => setDonating(true)}>{t("donate.button")}</Button>
       <DonateDialog open={donating} onClose={() => setDonating(false)} />
     </>

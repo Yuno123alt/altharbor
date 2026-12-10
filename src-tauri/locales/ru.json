@@ -250,7 +250,6 @@
   "Idling": "Бездействует",
   "Playing {game}": "Играет в {game}",
   "Playing a Roblox game": "Играет в игру Roblox",
-  "Join Discord": "Зайти в Discord",
   "Couldn't reach GitHub ({what}).": "Не удалось связаться с GitHub ({what}).",
   "AltHarbor's HTTP client couldn't start.": "HTTP-клиент AltHarbor не запустился.",
   "GitHub answered HTTP {status}.": "GitHub ответил HTTP {status}.",

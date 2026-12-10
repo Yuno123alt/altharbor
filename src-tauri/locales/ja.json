@@ -265,7 +265,6 @@
   "Idling": "待機中",
   "Playing {game}": "{game} をプレイ中",
   "Playing a Roblox game": "Roblox のゲームをプレイ中",
-  "Join Discord": "Discord に参加",
   "Couldn't reach GitHub ({what}).": "GitHub に接続できません ({what})。",
   "AltHarbor's HTTP client couldn't start.": "AltHarbor の HTTP クライアントを起動できませんでした。",
   "GitHub answered HTTP {status}.": "GitHub の応答: HTTP {status}。",

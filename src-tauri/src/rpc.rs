@@ -18,8 +18,6 @@ use crate::model::{Instance, InstanceState};
 
 /// The "AltHarbor" application on Discord's Developer Portal; its art asset `roalt` is the logo.
 const CLIENT_ID: &str = "1565066775752741165";
-/// The same invite as the app's (`src/features/donate/links.ts`).
-const INVITE: &str = "https://discord.gg/roaltdev";
 /// Discord allows about 5 activity updates per 20 s; one is sent only when it changed.
 const TICK: Duration = Duration::from_secs(5);
 
@@ -129,9 +127,6 @@ fn activity((details, state): &(String, String), since_ms: i64) -> Value {
         "state": state,
         "timestamps": { "start": since_ms / 1000 },
         "assets": { "large_image": "roalt", "large_text": format!("AltHarbor · {}", tr!("Managing Roblox alts")) },
-        "buttons": [
-            { "label": tr!("Join Discord"), "url": INVITE },
-        ],
     })
 }
 
@@ -255,12 +250,10 @@ mod tests {
     }
 
     #[test]
-    fn activity_has_only_the_discord_button() {
+    fn activity_has_no_buttons() {
         let a = activity(&("Idling".into(), "Managing Roblox alts".into()), 5_000);
         assert_eq!(a["timestamps"]["start"], 5);
-        // No "Get AltHarbor" button: it pointed at upstream RoALT's releases.
-        assert_eq!(a["buttons"].as_array().unwrap().len(), 1);
-        assert_eq!(a["buttons"][0]["url"], INVITE);
-        assert!(!a.to_string().contains("RoALT/releases"));
+        // No buttons: there is no AltHarbor server or release page to point at yet.
+        assert!(a.get("buttons").is_none());
     }
 }
