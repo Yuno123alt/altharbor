@@ -56,14 +56,6 @@ download Rolimons' public item list.
 <td><img src="docs/images/performance.webp" alt="Performance: presets, For this PC, and fine-tuning"><br><sub><b>Performance:</b> presets, For this PC and fine-tuning</sub></td>
 <td><img src="docs/images/servers.webp" alt="Servers: a game's public servers by players, ping and FPS"><br><sub><b>Servers:</b> pick a server, send any accounts into it</sub></td>
 </tr>
-<tr>
-<td><img src="docs/images/monitor.webp" alt="Monitor: CPU, memory, commit, GPU and I/O per client, with totals"><br><sub><b>Monitor:</b> what every client uses</sub></td>
-<td><img src="docs/images/discord.webp" alt="Discord: rich presence, a webhook and which events it posts"><br><sub><b>Discord:</b> your status, and alerts in your own channel</sub></td>
-</tr>
-<tr>
-<td><img src="docs/images/settings.webp" alt="Settings: launching and recovery options, with a search for any setting"><br><sub><b>Settings:</b> launching, recovery, and a search for any setting</sub></td>
-<td><img src="docs/images/home-light.webp" alt="Overview in the light theme: four running clients"><br><sub><b>Light theme:</b> or dark, or follow Windows, with any accent</sub></td>
-</tr>
 </table>
 
 <br>
