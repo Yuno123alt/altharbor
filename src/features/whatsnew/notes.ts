@@ -13,6 +13,15 @@ export const fixedCount = (n: ReleaseNote) => n.changes.filter((c) => c.kind ===
 /** Newest first. Every change describes something this version actually does. */
 export const NOTES: ReleaseNote[] = [
   {
+    version: "0.2.11",
+    date: "2026-12-09",
+    changes: [
+      { kind: "added", text: "Quick tour: four short steps for a new install (add an account, pick a game, press Play, watch your clients). Skip it any time; open it again from the AltHarbor menu." },
+      { kind: "improved", text: "Backups are saved as .altharbor files. Backups saved as .roalt still open." },
+      { kind: "improved", text: "Settings > About shows the releases page button together with the license line." },
+    ],
+  },
+  {
     version: "0.2.10",
     date: "2026-12-09",
     changes: [
