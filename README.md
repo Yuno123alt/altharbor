@@ -207,8 +207,12 @@ master password if you set one, and AltHarbor deletes the file after 10 minutes.
 
 ## 📥 Install
 
-AltHarbor has no public download yet. Releases will be published here when they are ready; until then you can
+Download `altharbor-<version>-windows-x64.exe` from the
+[latest release](https://github.com/Yuno123alt/altharbor-releases/releases/latest) and run it. It is one file, with no
+installer. Each build is signed, and AltHarbor checks that signature before it updates itself. You can also
 [build it from source](#-build-from-source).
+
+The file is not code-signed with a Windows certificate, so Windows may ask you to confirm before it runs.
 
 | Requirement | |
 |---|---|
