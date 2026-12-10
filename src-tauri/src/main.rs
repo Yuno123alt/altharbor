@@ -471,7 +471,7 @@ fn init(app: &TauriApp, data_dir: &Path, moved_from: Option<&Path>) -> std::resu
         Some(rec) => vault::Vault::open(&rec).map_err(|e| {
             tr!(
                 "AltHarbor can't open its vault on this Windows account ({why}).\n\nIf this data folder came from another PC or \
-                 Windows account, rename {path} and import a .roalt backup.",
+                 Windows account, rename {path} and import an .altharbor backup.",
                 why = e.message(),
                 path = db_path.display()
             )

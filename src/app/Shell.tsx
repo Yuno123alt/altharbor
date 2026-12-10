@@ -23,6 +23,7 @@ import { Island } from "../ui/island/Island";
 import type { IslandLeaf, IslandModel } from "../ui/island/model";
 import { markViewEntering } from "../ui/motion";
 import { Divider, usePanelWidth } from "../ui/Resizer";
+import { Tour } from "../features/tour/Tour";
 import { WhatsNew } from "../features/whatsnew/WhatsNew";
 import { UpdateDialog, useUpdateOffers } from "../features/update/UpdateDialog";
 import { harborSkin, HarborMenu, HarborStatus } from "./Harbor";
@@ -439,6 +440,7 @@ export function Shell({ vault, settings, islandSlot }: { vault: VaultStatus; set
       />
       {/* After the splash, never over the unlock screen (the shell only exists unlocked). */}
       <WhatsNew ready={phase === "gone"} onGetStarted={() => (accounts.data!.length ? showAll() : openAdd())} />
+      <Tour ready={phase === "gone"} onGetStarted={() => (accounts.data!.length ? showAll() : openAdd())} />
       <UpdateDialog />
     </div>
     {harbor && <HarborStatus instances={instances} onSessions={() => go("sessions")} />}

@@ -165,7 +165,6 @@ function UpdateToken() {
 
 function Releases() {
   const row = useRow();
-  if (!SHOW_UPSTREAM_LINKS) return <span className="text-fg-3">Inspired by RoALT. MIT license.</span>;
   return (
     <Button size="md" iconEnd="external" aria-describedby={row.describedBy} onClick={() => openUrl(RELEASES).catch(row.fail)}>
       {t("settings.openReleases")}
